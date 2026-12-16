@@ -60,13 +60,20 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 <details><summary>Използвани</summary><div class="grid" id="c-used"></div></details>
 <details><summary>Отхвърлени (можеш да ги върнеш)</summary><div class="grid" id="c-rejected"></div></details></section>
 
+<section class="tab" id="t-contest">
+<div class="card"><b>Нов конкурс</b> <span class="mute small">пет двойки експерти пишат и атакуват, проверката отказва само невярно и неподходящо, гласуването е сляпо; накрая чака теб</span>
+<div class="row"><select id="ccard" class="btn" style="max-width:100%"></select></div>
+<textarea id="cidea" placeholder="какво искаш в сценария (по желание), напр. „сравни я с градски квартал“"></textarea>
+<div class="row"><button class="btn go" onclick="startContest()">Пусни конкурс</button></div></div>
+<h2>Конкурси</h2><div class="rlist" id="clist"></div><div id="cdetail"></div></section>
+
 <section class="tab" id="t-renders"><div class="split"><div><div class="rlist" id="rlist"></div><div id="rdetail"></div></div><div class="player" data-player></div></div></section>
 <section class="tab" id="t-hooks"><div class="split"><div id="hooks"></div><div class="player" data-player></div></div></section>
 <section class="tab" id="t-shots"><div class="split"><div id="shots"></div><div class="player" data-player></div></div></section>
 </main>
 <script>
 const T=new URLSearchParams(location.search).get('t')||'';
-const TABS=[['hound','Хрътка'],['topics','Теми'],['renders','Рендери'],['hooks','Куки'],['shots','Картина']];
+const TABS=[['hound','Хрътка'],['topics','Теми'],['contest','Конкурс'],['renders','Рендери'],['hooks','Куки'],['shots','Картина']];
 const ROLE={hook:'#e8a23a',setup:'#8a8f98',twist:'#e0605a',mechanism:'#6aa3e0',escalation:'#b07ad8',climax:'#e0605a',payoff:'#5cbf7a',loop:'#d9b44a'};
 let S=null,R=null,sel=localStorage.getItem('render')||'',tab=localStorage.getItem('tab')||'hound';
 const video=document.createElement('video');video.controls=true;video.preload='metadata';
@@ -90,7 +97,7 @@ function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm
 function cardHTML(c){const f=c.fact||{};const kind=c.kind||'hound';
  const btn=c.status==='rejected'?`<button class="btn" onclick="cardAct('${c.card_id}','restore')">Върни</button>`:
   c.status==='used'?'':`${c.status!=='chosen'?`<button class="btn go" onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
-  <button class="btn" onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn no" onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`;
+  <button class="btn" onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn" onclick="startContest('${c.card_id}')">Конкурс</button><button class="btn no" onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`;
  const dig=(c.dig&&c.dig.angles||[]).map(a=>`<li>${esc(a.angle)} <span class="${a.fact.verified?'ok':'warn'} small">${a.fact.verified?'✓ факт':'без проверен факт'}</span><div class="small mute">${esc(a.first_line)}</div></li>`).join('');
  return `<div class="card"><span class="score" title="${esc(c.score_why)}">${Math.round(c.score||0)}</span>
  <span class="chip k-${kind}">${{hound:'хрътка',combo:'комбинация',operator:'твоя идея'}[kind]||kind}</span>${(c.pull||[]).map(p=>`<span class="chip">${esc(p)}</span>`).join('')}
@@ -107,10 +114,10 @@ function cardHTML(c){const f=c.fact||{};const kind=c.kind||'hound';
  ${dig?`<div class="small" style="margin-top:8px"><b>изкопано още:</b><ul>${dig}</ul></div>`:''}
  <div class="row">${btn}<button class="btn" onclick="cardAct('${c.card_id}','note')">Бележка</button></div></div>`}
 
-function evLine(e){const p=e.payload||{};const txt=p.title||p.angle||p.reason||'';
+function evLine(e){const p=e.payload||{};const txt=(e.source==='contest'?[PAIR[p.pair]||p.pair||p.voter||'',p.title||p.winner||p.reason||p.note||p.error||(p.problems||[]).join('; ')||(p.blocking&&p.blocking.length?'отказ: '+p.blocking.join('; '):'')||p.topic||''].filter(Boolean).join(' — '):(p.title||p.angle||p.reason||''));
  const extra=e.kind==='later'?` <span class="mute">${esc((p.titles||[]).slice(0,5).join(' · '))}…</span>`:e.kind==='drop'||e.kind==='skip'||e.kind==='error'?` <span class="${e.kind==='error'?'bad':'warn'}">— ${esc(p.reason||'')}</span>`:e.kind==='card'||e.kind==='combo'?` <span class="mute">оценка ${esc(p.score)}</span>`:
  e.kind==='done'?` прочетени ${p.read}, отсяти ${p.dropped}, карти ${p.carded}, комбинации ${p.combos}, грешки ${p.errors}, ${p.seconds} s`:'';
- const K={start:'старт',later:'по-късно',read:'чете',drop:'отсява',skip:'пропуска',card:'карта',combo:'комбо',error:'грешка',done:'готово',dig:'копае',dug:'изкопа'};
+ const K={start:'старт',later:'по-късно',read:'чете',drop:'отсява',skip:'пропуска',card:'карта',combo:'комбо',error:'грешка',done:'готово',dig:'копае',dug:'изкопа',brief:'бриф',draft:'чернова',attack:'атака',check:'проверка',out:'отпадна',ballot:'бюлетина',ballot_problem:'бюлетина?',tally:'точки',awaiting:'чака теб',failed:'спря',accept:'приемаш',edit:'поправка',send_back:'върнат',reject:'отхвърлен'};
  return `<div><span class="mute small">${when(e.ts)}</span> <span class="k">${K[e.kind]||esc(e.kind)}</span> ${esc(txt)}${extra}</div>`}
 
 function draw(){if(!S)return;const h=S.hound||{};
@@ -127,6 +134,43 @@ function draw(){if(!S)return;const h=S.hound||{};
  for(const st of ['chosen','reserve','used','rejected'])document.getElementById('c-'+st).innerHTML=(S.cards[st]||[]).map(cardHTML).join('')||'<div class="mute small">празно</div>';
  if(!sel&&S.renders.length)sel=S.renders[0].id;
  document.getElementById('rlist').innerHTML=S.renders.map(r=>`<div class="${r.id===sel?'on':''}" onclick="pick('${esc(r.id)}')"><b>${esc(r.title)}</b><div class="small mute">${stat(r.status)} · ${esc(r.id.slice(-16))}</div></div>`).join('')}
+
+const PAIR={script:'сценарий',language:'език',visual:'картина',audio:'звук',platform:'платформа'};
+const PST={waiting:'чака',drafting:'пише',attacking:'атакува',repairing:'поправя',valid:'<span class=ok>валиден</span>',out:'<span class=bad>отпадна</span>'};
+const CST={running:'<span class=warn>тече</span>',awaiting_operator:'<span class=warn>чака теб</span>',accepted:'<span class=ok>приет</span>',rejected:'отхвърлен',rendered:'<span class=ok>рендериран</span>',failed:'<span class=bad>спря</span>'};
+let csel=localStorage.getItem('contest')||'',C=null;
+const spokenTxt=t=>String(t||'').replace(/\{[a-z]:[A-Za-z0-9_]+\|([^{}]+)\}/g,'$1');
+const n2=v=>v==null?'—':(Math.round(v*100)/100).toFixed(2);
+async function startContest(cardId){const id=cardId??document.getElementById('ccard').value;const idea=cardId?'':document.getElementById('cidea').value.trim();
+ const j=await act('/api/contest/start',{card_id:id,idea});if(j.started){document.getElementById('cidea').value='';csel='';show('contest')}}
+function cpick(id){csel=id;localStorage.setItem('contest',id);loadContest()}
+async function loadContest(){if(!csel)return;const r=await fetch('/api/contest/'+encodeURIComponent(csel));if(!r.ok)return;C=await r.json();drawContest()}
+async function cAct(body){if(body.action==='accept'&&!confirm('Приемаш сценарий '+body.letter+'? Записва се и започва рендерът (качването остава твой бутон).'))return;
+ if(body.action==='reject'){body.note=prompt('Защо ги отхвърляш всички? Картата се връща в резерва.')??'';}
+ if(body.action==='send_back'){body.note=prompt('Какво да поправят в '+body.letter+'?')??'';if(!body.note)return}
+ if(body.action==='edit'){const b=C.scripts[body.letter].doc.beats[body.beat-1];const t=prompt('Реплика '+body.beat+' (проверката минава веднага):',b.text);if(t==null||t===b.text)return;body.text=t}
+ const j=await act('/api/contest/'+encodeURIComponent(C.contest_id),{...body});if(j&&j.blocking&&j.blocking.length)alert('Проверката отказва: '+j.blocking.join('; '));await loadContest()}
+function drawContestList(){const cards=[...(S.cards.chosen||[]),...(S.cards.reserve||[])];const sc=document.getElementById('ccard');const cur=sc.value;
+ sc.innerHTML=cards.map(c=>`<option value="${esc(c.card_id)}">${c.status==='chosen'?'★ ':''}${esc(c.angle||c.topic).slice(0,90)}</option>`).join('')||'<option value="">няма карти</option>';if(cur)sc.value=cur;
+ const L=S.contests||[];if(!csel&&L.length){csel=L[0].contest_id;loadContest()}
+ document.getElementById('clist').innerHTML=L.map(c=>`<div class="${c.contest_id===csel?'on':''}" onclick="cpick('${esc(c.contest_id)}')"><b>${esc(c.topic)}</b><div class="small mute">${CST[c.status]||esc(c.status)}${c.winner?' · победител '+esc(c.winner):''} · ${esc(c.contest_id)}</div></div>`).join('')||'<div class="mute small">още няма</div>'}
+function drawContest(){const d=C,el=document.getElementById('cdetail');if(!d){el.innerHTML='';return}const wait=d.status==='awaiting_operator';
+ const ev=(S.events||[]).filter(e=>e.source==='contest'&&e.ref===d.contest_id).slice(0,12);
+ const pairs=Object.entries(d.pairs||{}).map(([p,v])=>`<tr><td>${PAIR[p]||esc(p)}</td><td>${PST[v.state]||esc(v.state)}</td><td>${esc(v.title||'')}</td><td class="small">${v.reason?`<span class=bad>${esc(v.reason)}</span>`:''}${(v.attacks||[]).length?`<details><summary>атака (${v.attacks.length})</summary>${v.attacks.map(a=>`<div>• ${esc(a)}</div>`).join('')}</details>`:''}</td></tr>`).join('');
+ const t=(d.tally||{}).scripts||{};const letters=Object.keys(d.scripts||{}).sort();
+ const tally=letters.length?`<h2>Точки (сляпо)</h2><table><tr><th>сценарий</th><th>двойка</th><th>експерти</th><th>водещ</th><th>всички</th><th>гласували</th></tr>${letters.map(L=>{const x=t[L]||{};return `<tr${L===d.winner?' style="font-weight:700"':''}><td>${L}${L===d.winner?' ★':''}</td><td>${PAIR[d.letters[L]]||''}</td><td>${n2(x.peer_mean)}</td><td>${n2(x.lead)}</td><td>${n2(x.all_mean)}</td><td>${(x.voters||[]).length}</td></tr>`}).join('')}</table>`:'';
+ const scripts=letters.map(L=>{const s=d.scripts[L],doc=s.doc||{};const votes=(d.ballots||[]).filter(b=>b.scores&&b.scores[L]).map(b=>{const v=b.scores[L];return `<div class="small"><b>${esc(b.voter)}</b> ${v.overall}/10 — <span class=ok>${esc(v.strongest||'')}</span> <span class=warn>${esc(v.flaw||'')}</span></div>`}).join('');
+  const lv=((d.lead||{}).scores||{})[L];
+  return `<div class="card" style="margin-top:12px"><span class="score">${L}</span><h3>${esc(spokenTxt(doc.title))}</h3><div class="small mute">кука: ${esc(spokenTxt(doc.hook_text))} · ${PAIR[s.pair]||''}${s.version?' · твоя версия '+s.version:''}</div>
+  <table>${(doc.beats||[]).map((b,i)=>`<tr${wait?` class="click" title="поправи репликата" onclick="cAct({action:'edit',letter:'${L}',beat:${i+1}})"`:''}><td class="mute small">${i+1}</td><td class="mute small">${esc(b.role)}</td><td>${esc(spokenTxt(b.text))}</td></tr>`).join('')}</table>
+  ${s.blocking.map(x=>`<div class="small bad">отказ: ${esc(x)}</div>`).join('')}${s.advice.map(x=>`<div class="small warn">съвет: ${esc(x)}</div>`).join('')}
+  ${lv?`<div class="small" style="margin-top:6px"><b>водещ</b> ${lv.overall}/10 — <span class=ok>${esc(lv.strongest||'')}</span> <span class=warn>${esc(lv.flaw||'')}</span></div>`:''}
+  ${votes?`<details><summary>бюлетини</summary>${votes}</details>`:''}
+  ${wait?`<div class="row"><button class="btn go" ${s.blocking.length?'disabled':''} onclick="cAct({action:'accept',letter:'${L}'})">Приемам</button><button class="btn" onclick="cAct({action:'send_back',letter:'${L}'})">Върни с бележка</button></div>`:''}</div>`}).join('');
+ el.innerHTML=`<div class="card" style="margin-top:12px"><h3>${esc(d.topic)}</h3><div class="small">${CST[d.status]||esc(d.status)}${d.note?' · '+esc(d.note):''}${d.script_path?' · сценарий: '+esc(d.script_path):''}${d.render_id?' · рендер: '+esc(d.render_id):''}</div>
+ ${wait?`<div class="row"><button class="btn no" onclick="cAct({action:'reject'})">Отхвърлям всички</button></div>`:''}
+ <h2>Двойки</h2><table>${pairs}</table>${ev.length?`<details${d.status==='running'?' open':''}><summary>какво става</summary><div class="feed">${ev.map(evLine).join('')}</div></details>`:''}
+ ${d.brief?`<details><summary>бриф</summary><pre class="small" style="white-space:pre-wrap">${esc(d.brief)}</pre></details>`:''}</div>${tally}${scripts}`}
 
 function pick(id){sel=id;localStorage.setItem('render',id);loadRender(id);draw()}
 async function loadRender(id,keepTime){if(!id)return;const r=await fetch('/api/render/'+encodeURIComponent(id));if(!r.ok)return;R=await r.json();
@@ -182,6 +226,6 @@ function drawShots(){const d=R,el=document.getElementById('shots');const sh=d.sh
  <td><span class="mute">${esc(s.query)}</span><div>${esc(s.title||s.asset)}</div></td>
  <td class="small"><span class="${s.fit==='match'?'ok':'warn'}">${esc(s.fit||'')}</span>${s.describe?`<div class="mute">видя: ${esc(s.describe)}</div>`:''}${s.hardware?'<div class="warn">техника</div>':''}<div class="mute">острота ${s.sharp_fraction??'?'}</div></td></tr>`).join('')}</table>`}
 
-async function poll(){try{const r=await fetch('/api/state');if(r.ok){S=await r.json();draw()}}catch(e){}}
+async function poll(){try{const r=await fetch('/api/state');if(r.ok){S=await r.json();draw();drawContestList();if(tab==='contest')await loadContest()}}catch(e){}}
 show(tab);poll().then(()=>{if(sel)loadRender(sel)});setInterval(poll,2000);
 </script></body></html>

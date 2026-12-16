@@ -1,0 +1,279 @@
+"""The automated five-pair script contest (docs/script-contest-procedure.md) on fake models and a real fact pack."""
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from studio import contest, hound_store, sources, writer
+from studio.config import channel
+from studio.ledger import Ledger
+
+try:
+    from test_studio_writer import ScriptedRunner
+except ImportError:  # run as tests.test_studio_contest
+    from tests.test_studio_writer import ScriptedRunner
+
+URL = "https://science.nasa.gov/sun/facts/"
+QUOTES = [
+    "A large solar flare can release enough energy to power the whole world for 20,000 years.",
+    "Solar flares happen when tangled magnetic fields on the Sun suddenly snap and realign.",
+    "The fastest coronal mass ejections race outward at more than 3,000 kilometers per second.",
+]
+SCORES = {"A": 8, "B": 7, "C": 6, "D": 5, "E": 4}
+
+
+class ContestRunner:
+    """Answers the contest's stages; drafts come from the writer test's scripted drafts."""
+
+    def __init__(self, *, refuse_pairs=(), fail_draft=(), bad_ballot_voter=None):
+        self.w = ScriptedRunner()
+        self.refuse_pairs, self.fail_draft, self.bad_ballot_voter = set(refuse_pairs), set(fail_draft), bad_ballot_voter
+        self.prompts: list[str] = []
+
+    def _slot_draft(self, prompt):
+        head = "\n".join(l for l in prompt.splitlines() if l.split(":")[0] in ("BLUEPRINT", "LENS", "OPENING_KIND", "SLOT_INDEX"))
+        return self.w.complete_json("STAGE:BLUEPRINT_WRITER\n" + head)
+
+    def complete_json(self, prompt, *, system="", timeout_sec=0):
+        self.prompts.append(prompt)
+        pair = (re.search(r"^PAIR:(\w+)", prompt, re.M) or [None, None])[1]
+        if "STAGE:CONTEST_DRAFT" in prompt:
+            if pair in self.fail_draft:
+                raise RuntimeError("model fell over")
+            return self._slot_draft(prompt)
+        if "STAGE:CONTEST_ATTACK" in prompt or "STAGE:CONTEST_REPAIR" in prompt:
+            final = self._slot_draft(prompt)
+            if pair in self.refuse_pairs:
+                final["beats"][1]["text"] = "Your instinct blames nuclear fire from the core. 999 Walk past a campfire."
+            return {"attacks": [f"{pair} attack"], "final": final}
+        if "STAGE:CONTEST_BALLOT" in prompt or "STAGE:CONTEST_LEAD" in prompt:
+            voter = (re.search(r"^VOTER:(\S+)", prompt, re.M) or [None, "lead"])[1]
+            letters = re.findall(r"^=== SCRIPT ([A-E]) ===", prompt, re.M)
+            if voter == self.bad_ballot_voter:
+                return {"scores": [{"letter": "Z", "overall": 9}, {"letter": letters[0], "overall": 42}]}
+            return {"scores": [{"letter": L, "hook": 7, "window": 7, "arc": 7, "ear": 7, "sense": 7, "honesty": 7,
+                                "picture": 7, "ending": 7, "overall": SCORES[L], "strongest": "s", "flaw": "f"} for L in letters]}
+        return self.w.complete_json(prompt, system=system, timeout_sec=timeout_sec)
+
+
+class ContestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.ledger = Ledger(self.base / "l.sqlite")
+        hound_store.ensure(self.ledger)
+        body = f"<html><body><main><p>{' '.join(QUOTES)}</p></main></body></html>".encode()
+        sha = sources.store_page_snapshot(self.ledger, URL, URL, "text/html", body)
+        self.page = sources.page_by_sha(self.ledger, URL, sha)
+        self.pack = writer.build_fact_pack("solar flare magnetic reconnection", pillar={"id": "sun", "keywords": ["sun"]},
+                                           ch=channel("mode_b"), ledger=self.ledger, runner=ScriptedRunner(),
+                                           pages_override=[self.page], footage_count_fn=lambda q: 20)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _run(self, runner=None, **kw):
+        runner = runner or ContestRunner()
+        cid = contest.run_contest(self.ledger, runner, topic="solar flare", pack=self.pack, out_root=self.base / "contests", **kw)
+        return cid, contest.load(self.ledger, cid), runner
+
+    def test_the_full_contest_ends_waiting_for_the_operator_with_every_artifact(self):
+        cid, c, _ = self._run(operator_ideas="mention the aurora over your city")
+        self.assertEqual(c["status"], "awaiting_operator")
+        folder = Path(c["folder"])
+        for name in ["brief.md", "letters.json", "tally.json", "lead.json"] + [f"{p}-{k}.json" for p in contest.PAIRS for k in ("draft", "final", "check")]:
+            self.assertTrue((folder / name).is_file(), name)
+        self.assertEqual(len(list(folder.glob("ballot-*.json"))), 10)
+        self.assertIn("the operator wants this", (folder / "brief.md").read_text(encoding="utf-8"))
+        self.assertIn("mention the aurora over your city", (folder / "brief.md").read_text(encoding="utf-8"))
+        self.assertEqual(c["tally"]["winner"], "A")
+
+    def test_a_script_still_refused_after_its_repair_is_out_and_not_lettered(self):
+        cid, c, runner = self._run(ContestRunner(refuse_pairs={"audio"}))
+        self.assertEqual(c["pairs"]["audio"]["state"], "out")
+        self.assertIn("FREE_CHAR", c["pairs"]["audio"]["reason"])
+        self.assertNotIn("audio", c["letters"].values())
+        self.assertEqual(sum("STAGE:CONTEST_REPAIR" in p and "PAIR:audio" in p for p in runner.prompts), 1)
+
+    def test_no_voter_sees_its_own_pairs_script_and_taste_reaches_the_ballot(self):
+        _, c, runner = self._run()
+        pair_of = c["letters"]
+        for p in runner.prompts:
+            if "STAGE:CONTEST_BALLOT" in p:
+                voter_pair = re.search(r"^VOTER:(\w+)-", p, re.M)[1]
+                shown = re.findall(r"^=== SCRIPT ([A-E]) ===", p, re.M)
+                self.assertEqual(len(shown), 4)
+                self.assertTrue(all(pair_of[L] != voter_pair for L in shown))
+                self.assertIn("ADVICE", p)
+
+    def test_the_lead_scores_without_seeing_any_ballot(self):
+        _, _, runner = self._run()
+        lead = [p for p in runner.prompts if "STAGE:CONTEST_LEAD" in p]
+        self.assertEqual(len(lead), 1)
+        self.assertNotIn("VOTER:", lead[0])
+        self.assertNotIn("strongest", lead[0].split("Return JSON")[0])
+
+    def test_a_failed_draft_drops_only_that_pair(self):
+        _, c, _ = self._run(ContestRunner(fail_draft={"visual"}))
+        self.assertEqual(c["pairs"]["visual"]["state"], "out")
+        self.assertEqual(len(c["letters"]), 4)
+        self.assertEqual(c["status"], "awaiting_operator")
+
+    def test_with_fewer_than_two_valid_scripts_there_is_no_vote(self):
+        _, c, runner = self._run(ContestRunner(refuse_pairs=set(contest.PAIRS)))
+        self.assertEqual(c["status"], "awaiting_operator")
+        self.assertIn("not enough valid scripts", c["note"])
+        self.assertFalse(any("STAGE:CONTEST_BALLOT" in p for p in runner.prompts))
+
+    def test_bad_ballot_scores_are_ignored_and_reported(self):
+        cid, c, _ = self._run(ContestRunner(bad_ballot_voter="script-S"))
+        events = [e for e in hound_store.recent_events(self.ledger, 200) if e["source"] == "contest" and e["kind"] == "ballot_problem"]
+        self.assertTrue(events)
+        self.assertNotIn("script-S", {v for s in c["tally"]["scripts"].values() for v in s["voters"]})
+
+    def test_tally_follows_the_procedure_on_the_manual_carrington_ballots(self):
+        rows = """visual-S,visual,,7,8,8,7
+audio-S,audio,8,7,,6,8
+platform-S,platform,8.5,7,8,,6.5
+language-S,language,9,7,8,6,
+script-S,script,8,,8,7,6
+audio-H,audio,8,8,,6,7
+script-H,script,8,,7.5,6.5,7
+platform-H,platform,8,7,7,,6
+visual-H,visual,,7,8,6,6
+language-H,language,7,6,8,5,"""
+        ballots = []
+        for line in rows.splitlines():
+            voter, pair, *vals = line.split(",")
+            ballots.append({"voter": voter, "pair": pair, "scores": {L: float(v) for L, v in zip("ABCDE", vals) if v}})
+        t = contest.tally(ballots, lead={"A": 8, "B": 7, "C": 8, "D": 6, "E": 6})
+        # pair score = mean of its 2 members; script score = mean of the pairs that scored it
+        self.assertAlmostEqual(t["scripts"]["A"]["peer_mean"], (8 + 8.25 + 8 + 8) / 4)
+        self.assertAlmostEqual(t["scripts"]["C"]["peer_mean"], (8 + 7.5 + 8 + 7.75) / 4)
+        self.assertAlmostEqual(t["scripts"]["A"]["all_mean"], (8 + 8.25 + 8 + 8 + 8) / 5)
+        self.assertEqual(t["winner"], "A")
+
+
+class OperatorActionTests(ContestTests):
+    """After scoring the contest waits for the operator (operator, 2026-12-16: "Да чака мен")."""
+
+    def _awaiting(self, runner=None):
+        card = hound_store.add_card(self.ledger, {"topic": "solar flare", "angle": "magnetic snap", "score": 8})
+        hound_store.set_status(self.ledger, card, "chosen")
+        runner = runner or ContestRunner()
+        cid = contest.run_contest(self.ledger, runner, card_id=card, pack=self.pack, out_root=self.base / "contests")
+        return cid, card, runner
+
+    def _act(self, cid, action, runner=None, **kw):
+        return contest.act(self.ledger, runner or ContestRunner(), cid, action, scripts_dir=self.base / "scripts", **kw)
+
+    def test_accept_writes_a_script_the_gate_passes_and_uses_the_card(self):
+        cid, card, _ = self._awaiting()
+        out = self._act(cid, "accept", letter="B")
+        path = Path(out["script_path"])
+        self.assertTrue(path.is_file())
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        _s, blocking, _a, _e, _c = writer.check_candidate(doc, ch_name="mode_b", ch=channel("mode_b"), ledger=self.ledger,
+                                                         pages=self.pack.pages, allow_repeat_cast=True)
+        self.assertEqual(blocking, [])
+        c = contest.load(self.ledger, cid)
+        self.assertEqual((c["status"], c["winner"]), ("accepted", "B"))
+        self.assertEqual(hound_store.get_card(self.ledger, card)["status"], "used")
+        self.assertTrue(any(d["target_id"] == cid and d["action"] == "accept" for d in hound_store.decisions(self.ledger)))
+
+    def test_an_edit_is_rechecked_and_a_refused_script_cannot_be_accepted(self):
+        cid, _, _ = self._awaiting()
+        good = self._act(cid, "edit", letter="A", beat=2, text="Your instinct blames nuclear fire from the core.")
+        self.assertEqual(good["blocking"], [])
+        bad = self._act(cid, "edit", letter="A", beat=2, text="Your instinct blames 999 fires from the core.")
+        self.assertTrue(any(p.startswith("FREE_CHAR") for p in bad["blocking"]))
+        with self.assertRaises(contest.ContestError):
+            self._act(cid, "accept", letter="A")
+        self.assertEqual(contest.load(self.ledger, cid)["status"], "awaiting_operator")
+
+    def test_send_back_makes_exactly_one_repair_call_with_the_note(self):
+        cid, _, _ = self._awaiting()
+        runner = ContestRunner()
+        out = self._act(cid, "send_back", runner, letter="A", note="name the aurora in the climax")
+        calls = [p for p in runner.prompts if "STAGE:CONTEST_REPAIR" in p]
+        self.assertEqual(len(calls), 1)
+        self.assertIn("name the aurora in the climax", calls[0])
+        self.assertEqual(out["blocking"], [])
+
+    def test_reject_returns_the_card_to_the_reserve(self):
+        cid, card, _ = self._awaiting()
+        self._act(cid, "reject", note="none of these")
+        self.assertEqual(contest.load(self.ledger, cid)["status"], "rejected")
+        self.assertEqual(hound_store.get_card(self.ledger, card)["status"], "reserve")
+
+    def test_actions_on_a_finished_contest_are_refused(self):
+        cid, _, _ = self._awaiting()
+        self._act(cid, "reject")
+        with self.assertRaises(contest.ContestError):
+            self._act(cid, "accept", letter="A")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class AutoTests(unittest.TestCase):
+    """`studio auto` never waits in-process: it skips while a contest waits, renders an accepted one, else starts one."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ledger = Ledger(Path(self.tmp.name) / "l.sqlite")
+        contest.ensure(self.ledger)
+        self.started, self.rendered = [], []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _step(self, topic=None):
+        from studio import cli
+
+        def run(ledger, *, card_id, topic):
+            self.started.append((card_id, topic))
+            cid = contest.start(ledger, card_id=card_id, topic=topic)
+            contest._save(ledger, cid, status="awaiting_operator")
+            return cid
+
+        def render(ledger, ch_name, cid):
+            self.rendered.append(cid)
+            return {"ok": True, "render_id": "r-1"}
+
+        return cli._auto_contest(self.ledger, "mode_b", topic, run=run, render=render)
+
+    def test_it_skips_while_a_contest_waits_for_the_operator(self):
+        cid = contest.start(self.ledger, card_id=None, topic="x")
+        contest._save(self.ledger, cid, status="awaiting_operator")
+        r_doc, rep = self._step()
+        self.assertIsNone(r_doc)
+        self.assertEqual((rep["skipped"], rep["contest"]), ("awaiting_operator", cid))
+        self.assertEqual((self.started, self.rendered), ([], []))
+
+    def test_it_renders_an_accepted_contest(self):
+        cid = contest.start(self.ledger, card_id=None, topic="x")
+        contest._save(self.ledger, cid, status="accepted", script_path="s.json")
+        r_doc, rep = self._step()
+        self.assertEqual(r_doc["render_id"], "r-1")
+        self.assertEqual(self.rendered, [cid])
+
+    def test_it_starts_a_contest_on_the_best_card_skipping_cards_whose_contest_failed(self):
+        bad = hound_store.add_card(self.ledger, {"topic": "bad", "score": 9})
+        good = hound_store.add_card(self.ledger, {"topic": "good", "score": 5})
+        failed = contest.start(self.ledger, card_id=bad, topic="bad")
+        contest._save(self.ledger, failed, status="failed")
+        r_doc, rep = self._step()
+        self.assertIsNone(r_doc)
+        self.assertEqual(self.started, [(good, None)])
+        self.assertEqual(rep["skipped"], "awaiting_operator")
+
+    def test_a_contest_left_running_by_a_dead_process_does_not_block_forever(self):
+        cid = contest.start(self.ledger, card_id=None, topic="x")
+        with self.ledger.connect() as con:
+            con.execute("UPDATE contests SET ts='2026-01-01T00:00:00+00:00' WHERE contest_id=?", (cid,))
+        self._step(topic="fresh")
+        self.assertEqual(contest.load(self.ledger, cid)["status"], "failed")
+        self.assertEqual(self.started, [(None, "fresh")])

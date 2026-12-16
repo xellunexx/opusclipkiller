@@ -1264,12 +1264,103 @@ def _hound_used(ledger: Ledger, card_id: str | None, res: dict) -> None:
         hound_store.set_status(ledger, card_id, "used", str(res.get("script") or ""))
 
 
+def _render_contest(ledger: Ledger, ch_name: str, contest_id: str, *, allow_repeat_cast: bool = False) -> dict:
+    """Render the script the operator accepted in a contest; the contest then records its render."""
+    import io
+    from contextlib import redirect_stdout
+    from . import contest
+
+    c = contest.load(ledger, contest_id)
+    if c["status"] != "accepted" or not c["script_path"]:
+        return {"ok": False, "problems": [f"contest {contest_id} is {c['status']}, not accepted"]}
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cmd_render(argparse.Namespace(channel=ch_name, script=c["script_path"], allow_existing_topic=False,
+                                           allow_repeat_cast=allow_repeat_cast, no_idea_gate=False))
+    doc = json.loads(buf.getvalue() or "{}")
+    if rc == 0 and doc.get("ok") and doc.get("render_id"):
+        contest._save(ledger, contest_id, status="rendered", render_id=doc["render_id"])
+    return doc
+
+
+def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, run, render) -> tuple[dict | None, dict]:
+    """The contest step of `studio auto`: (a render to publish, or None; the report). It never waits in-process:
+    while a contest waits for the operator it skips; an accepted contest is rendered; otherwise it starts a contest,
+    which ends waiting for the operator (operator, 2026-12-16: "Да чака мен")."""
+    from datetime import datetime, timedelta, timezone
+    from . import contest, hound_store
+
+    contest.ensure(ledger)
+    rows = contest.contests(ledger, 500)
+    stale = datetime.now(timezone.utc) - timedelta(hours=6)
+    for c in rows:
+        if c["status"] == "running" and datetime.fromisoformat(c["ts"]) < stale:
+            contest._save(ledger, c["contest_id"], status="failed", payload={"note": "stale: the process running it stopped"})
+            c["status"] = "failed"
+    live = [c for c in rows if c["status"] in ("running", "awaiting_operator")]
+    if live:
+        return None, {"ok": True, "skipped": "awaiting_operator", "contest": live[0]["contest_id"], "status": live[0]["status"]}
+    accepted = [c for c in rows if c["status"] == "accepted" and not c["render_id"]]
+    if accepted:
+        cid = accepted[0]["contest_id"]
+        doc = render(ledger, ch_name, cid)
+        if not doc.get("ok"):
+            return None, {"ok": False, "stage": "render", "contest": cid, "render": doc}
+        return doc, {"ok": True, "contest": cid}
+    card_id = None
+    if not (topic and topic.strip()):
+        failed = {c["card_id"] for c in rows if c["status"] == "failed" and c["card_id"]}
+        by = hound_store.cards(ledger)
+        card = next((c for c in by["chosen"] + by["reserve"] if c["card_id"] not in failed), None)
+        if card is None:
+            return None, {"ok": False, "stage": "contest", "problems": ["no topic: no usable hound card and no --topic"]}
+        card_id, topic = card["card_id"], None
+    cid = run(ledger, card_id=card_id, topic=topic)
+    c = contest.load(ledger, cid)
+    ok = c["status"] == "awaiting_operator"
+    return None, {"ok": ok, "skipped": "awaiting_operator" if ok else None, "stage": None if ok else "contest",
+                  "contest": cid, "status": c["status"], "winner": c["winner"], "note": c["note"]}
+
+
+def cmd_contest(a: argparse.Namespace) -> int:
+    """Run the five-pair script contest, list contests, or act on one as the operator."""
+    from . import contest, hound
+
+    led = Ledger()
+    contest.ensure(led)
+    if a.list:
+        return _out({"ok": True, "contests": contest.contests(led, 30)})
+    if a.act:
+        if not a.id:
+            raise SystemExit("--act needs --id")
+        try:
+            res = contest.act(led, hound.default_runner() if a.act == "send_back" else None, a.id, a.act,
+                              letter=a.letter, beat=a.beat, text=a.text or "", note=a.note or "", ch_name=a.channel)
+        except contest.ContestError as exc:
+            return _out({"ok": False, "problems": [str(exc)]})
+        if a.act == "accept":
+            res["render"] = _render_contest(led, a.channel, a.id)
+        return _out({"ok": True, **res})
+    topic, card_id = (a.topic, None) if a.topic else _hound_topic(led, None)
+    if a.card:
+        topic, card_id = None, a.card
+    if not (topic or card_id):
+        return _out({"ok": False, "problems": ["no topic: give --card or --topic, or choose a card on the board"]})
+    cid = contest.run_contest(led, hound.default_runner(), ch_name=a.channel, card_id=card_id, topic=topic,
+                              operator_ideas=a.idea or "", status=lambda m: _log(f"contest: {m}"))
+    c = contest.load(led, cid)
+    return _out({"ok": c["status"] == "awaiting_operator", "contest": cid, "status": c["status"], "note": c["note"],
+                 "folder": c.get("folder"), "pairs": {p: v.get("state") for p, v in c["pairs"].items()},
+                 "letters": c["letters"], "winner": c["winner"],
+                 "peer": {L: v["peer_mean"] for L, v in (c["tally"].get("scripts") or {}).items()}})
+
+
 def cmd_board(a: argparse.Namespace) -> int:
     """Open the local studio board: watch the hound and the renders, choose topics, add ideas, approve uploads."""
     import secrets
     from functools import lru_cache
 
-    from . import board, hound
+    from . import board, contest, hound, hound_store
     from .publish import publish_render
 
     ch = channel(a.channel)
@@ -1282,7 +1373,24 @@ def cmd_board(a: argparse.Namespace) -> int:
         cover = (lambda t, s: diversity.is_candidate_covered(t, s, led, a.channel, corpus=corpus)) if corpus else None
         return hound.run(led, runner(), domains=domains, cover_fn=cover, max_articles=int(a.max_articles), status=status)
 
+    def run_contest(status, card_id, idea):
+        if not card_id:
+            card = hound_store.next_topic(led)
+            if card is None:
+                raise contest.ContestError("no card chosen and none in the reserve")
+            card_id = card["card_id"]
+        return contest.run_contest(led, runner(), ch_name=a.channel, card_id=card_id, operator_ideas=idea,
+                                   status=lambda m: status.update(now=f"contest: {m}"))
+
+    def contest_act(status, cid, body):
+        status.update(now=f"contest {cid}: {body.get('action')}")
+        return contest.act(led, runner(), cid, str(body.get("action") or ""), letter=body.get("letter"),
+                           note=str(body.get("note") or "")[:2000], ch_name=a.channel)
+
     jobs = {
+        "contest": run_contest,
+        "contest_act": contest_act,
+        "render": lambda status, cid: _render_contest(led, a.channel, cid),
         "hound": run_hound,
         "dig": lambda status, cid: hound.dig(led, runner(), cid, domains=domains, status=status),
         "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
@@ -1380,6 +1488,20 @@ def cmd_auto(a: argparse.Namespace) -> int:
     if not getattr(a, "render_only", False) and not getattr(a, "force", False) and not slot.get("due", True):
         return _out({"ok": True, "skipped": "not_due", "channel": ch_name, "slot": slot, "sweep": sweep_res})
 
+    if getattr(a, "writer", "contest") == "contest":
+        from . import contest, hound
+
+        def start_contest(led, *, card_id, topic):
+            return contest.run_contest(led, hound.default_runner(), ch_name=ch_name, card_id=card_id, topic=topic,
+                                       status=lambda m: _log(f"contest: {m}"))
+
+        r_doc, step = _auto_contest(
+            ledger, ch_name, a.topic, run=start_contest,
+            render=lambda led, chn, cid: _render_contest(led, chn, cid, allow_repeat_cast=bool(getattr(a, "allow_repeat_cast", False))))
+        if r_doc is None:
+            return _out({**step, "channel": ch_name, "sweep": sweep_res})
+        return _publish_auto(a, ch_name, ch, ledger, sweep_res, step, r_doc)
+
     topic, card_id = _hound_topic(ledger, a.topic)
     try:
         wr_res = writer.run_writers_room(
@@ -1410,6 +1532,11 @@ def cmd_auto(a: argparse.Namespace) -> int:
     r_doc = json.loads(render_buf.getvalue() or "{}")
     if r_rc != 0 or not r_doc.get("ok"):
         return _out({"ok": False, "stage": "render", "write": wr_res, "render": r_doc})
+    return _publish_auto(a, ch_name, ch, ledger, sweep_res, wr_res, r_doc)
+
+
+def _publish_auto(a: argparse.Namespace, ch_name: str, ch, ledger: Ledger, sweep_res, wr_res: dict, r_doc: dict) -> int:
+    from . import publish
 
     pub_doc = None
     if not getattr(a, "render_only", False) and ledger.get_pin(ch_name) is not None:
@@ -1793,7 +1920,22 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument("--dry-run", action="store_true", help="check halts, council quota routing, and publish slot only")
     au.add_argument("--force", action="store_true", help="bypass min_gap_hours / daily_cap cadence gate")
     au.add_argument("--allow-repeat-cast", action="store_true")
+    au.add_argument("--writer", choices=("contest", "room"), default="contest",
+                    help="contest: five-pair contest that waits for the operator on the board (default); room: the old 3-draft writer")
     au.set_defaults(fn=cmd_auto)
+    co = sub.add_parser("contest", help="five-pair script contest that waits for the operator; or --list, or --act on one")
+    co.add_argument("--channel", default="mode_b")
+    co.add_argument("--card", help="hound card id (default: the chosen card, else the best in the reserve)")
+    co.add_argument("--topic", help="a topic instead of a card")
+    co.add_argument("--idea", help="what the operator wants in the script")
+    co.add_argument("--list", action="store_true")
+    co.add_argument("--act", choices=("accept", "edit", "send_back", "reject"))
+    co.add_argument("--id", help="contest id for --act")
+    co.add_argument("--letter")
+    co.add_argument("--beat", type=int)
+    co.add_argument("--text")
+    co.add_argument("--note")
+    co.set_defaults(fn=cmd_contest)
     so = sub.add_parser("source", help="fetch an allowlisted page and print its prose sentences (copy quotes here)")
     so.add_argument("--channel", required=True)
     so.add_argument("--url", required=True)

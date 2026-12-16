@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from studio import board, hound_store
+from studio import board, contest, hound_store
 from studio.ledger import Ledger
 
 TOKEN = "t0k3n"
@@ -27,6 +27,7 @@ class BoardTests(unittest.TestCase):
         (r / "secret.env").write_text("KEY=1", encoding="utf-8")
         self.gate = threading.Event()
         self.published = []
+        self.contests, self.rendered = [], []
 
         def slow_hound(status):
             status.update(running=True, now="reading: test")
@@ -35,7 +36,11 @@ class BoardTests(unittest.TestCase):
 
         self.b = board.Board(self.ledger, renders_dir=self.renders, token=TOKEN, ch_name="mode_b",
                              jobs={"hound": slow_hound, "dig": lambda status, cid: {}, "idea": lambda status, text: "hc-x",
-                                   "upload": lambda status, rid: self.published.append(rid) or {"ok": True}})
+                                   "upload": lambda status, rid: self.published.append(rid) or {"ok": True},
+                                   "contest": lambda status, card_id, idea: self.contests.append((card_id, idea)) or "ct-x",
+                                   "contest_act": lambda status, cid, body: {"ok": True},
+                                   "render": lambda status, cid: self.rendered.append(cid) or {"ok": True}},
+                             scripts_dir=base / "scripts")
         self.srv = board.make_server(0, self.b)
         self.port = self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
@@ -120,6 +125,48 @@ class BoardTests(unittest.TestCase):
     def test_render_detail_reads_the_render_folder(self):
         code, d = self._json("/api/render/mode_b-x-20261216T000000Z")
         self.assertEqual((code, d["script"]["title"], d["video"]), (200, "X title", "x.mp4"))
+
+    def _awaiting_contest(self):
+        cid = contest.start(self.ledger, card_id=None, topic="solar flare")
+        folder = Path(self.tmp.name) / "contests" / cid
+        folder.mkdir(parents=True)
+        doc = {"topic_key": "solar-flare", "title": "T", "beats": [{"role": "hook", "text": "x"}]}
+        (folder / "script-current.json").write_text(json.dumps({"doc": doc, "blocking": [], "advice": [], "slot": {}, "version": 0}))
+        contest._save(self.ledger, cid, status="awaiting_operator", payload={"folder": str(folder), "letters": {"A": "script"}})
+        return cid
+
+    def test_contest_start_needs_the_token_and_waits_for_the_hound(self):
+        self.assertEqual(self._req("/api/contest/start", body={"topic": "x"}, token=None)[0], 403)
+        self._req("/api/hound/run", body={})
+        code, raw, _ = self._req("/api/contest/start", body={"card_id": "", "idea": "more aurora"})
+        self.assertEqual(json.loads(raw), {"started": False, "busy": "hound"})
+        self.gate.set()
+        time.sleep(0.3)
+        code, raw, _ = self._req("/api/contest/start", body={"card_id": "hc-1", "idea": "more aurora"})
+        self.assertTrue(json.loads(raw)["started"])
+        time.sleep(0.2)
+        self.assertEqual(self.contests, [("hc-1", "more aurora")])
+
+    def test_contest_actions_refuse_unknown_and_unfinished_contests(self):
+        self.assertEqual(self._req("/api/contest/ct-none", body={"action": "reject"})[0], 404)
+        cid = contest.start(self.ledger, card_id=None, topic="solar flare")  # still running
+        self.assertEqual(self._req(f"/api/contest/{cid}", body={"action": "accept", "letter": "A"})[0], 409)
+
+    def test_accepting_writes_the_script_and_starts_the_render(self):
+        cid = self._awaiting_contest()
+        code, raw, _ = self._req(f"/api/contest/{cid}", body={"action": "accept", "letter": "A"})
+        self.assertEqual(code, 200, raw)
+        time.sleep(0.3)
+        self.assertEqual(self.rendered, [cid])
+        self.assertTrue(Path(json.loads(raw)["script_path"]).is_file())
+
+    def test_state_lists_contests_and_detail_shows_one(self):
+        cid = self._awaiting_contest()
+        state = json.loads(self._req("/api/state")[1])
+        self.assertEqual(state["contests"][0]["contest_id"], cid)
+        d = json.loads(self._req(f"/api/contest/{cid}")[1])
+        self.assertEqual(d["status"], "awaiting_operator")
+        self.assertEqual(d["scripts"]["A"]["doc"]["title"], "T")
 
 
 if __name__ == "__main__":

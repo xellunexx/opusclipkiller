@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
 
-from . import hound_store
+from . import contest, hound_store
 from .ledger import Ledger
 
 PAGE = Path(__file__).parent / "board" / "index.html"
@@ -38,17 +38,18 @@ def _read_json(p: Path) -> Any:
 
 class Board:
     def __init__(self, ledger: Ledger, *, renders_dir: Path, token: str, ch_name: str,
-                 jobs: dict[str, Callable[..., Any]]):
+                 jobs: dict[str, Callable[..., Any]], scripts_dir: Path | None = None):
         self.ledger, self.renders_dir, self.token, self.ch_name, self.jobs = ledger, Path(renders_dir), token, ch_name, jobs
+        self.scripts_dir = scripts_dir
         self.status: dict[str, Any] = {"running": False, "now": "idle"}
         self.upload_status: dict[str, Any] = {"running": False, "now": "idle"}
         self._lock = threading.Lock()
         self._busy: dict[str, bool] = {}
-        hound_store.ensure(ledger)
+        contest.ensure(ledger)
 
     # ---- jobs ------------------------------------------------------------------------------------
     def start(self, name: str, *args: Any) -> dict:
-        slot = "upload" if name == "upload" else "hound"
+        slot = "upload" if name in ("upload", "render") else "hound"  # one model job, one render-or-upload job
         with self._lock:
             if self._busy.get(slot):
                 return {"started": False, "busy": slot}
@@ -131,7 +132,23 @@ class Board:
     def state(self) -> dict:
         return {"hound": {k: v for k, v in self.status.items()}, "upload": dict(self.upload_status),
                 "events": hound_store.recent_events(self.ledger, 40), "cards": hound_store.cards(self.ledger),
-                "renders": self.renders(), "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name}
+                "renders": self.renders(), "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name,
+                "contests": contest.contests(self.ledger, 15)}
+
+    def contest_detail(self, cid: str) -> dict | None:
+        try:
+            c = contest.load(self.ledger, cid)
+        except contest.ContestError:
+            return None
+        folder = Path(c.get("folder") or "")
+        scripts = {}
+        for letter, pair in c["letters"].items():
+            cur = _read_json(folder / f"{pair}-current.json") or {}
+            scripts[letter] = {"pair": pair, "doc": cur.get("doc"), "blocking": cur.get("blocking", []),
+                               "advice": cur.get("advice", []), "version": cur.get("version", 0)}
+        ballots = [b for b in (_read_json(f) for f in sorted(folder.glob("ballot-*.json"))) if b] if folder.is_dir() else []
+        brief = (folder / "brief.md").read_text(encoding="utf-8") if (folder / "brief.md").is_file() else ""
+        return {**c, "scripts": scripts, "ballots": ballots, "lead": _read_json(folder / "lead.json"), "brief": brief}
 
     # ---- writes ----------------------------------------------------------------------------------
     def card_action(self, cid: str, body: dict) -> tuple[int, dict]:
@@ -149,6 +166,27 @@ class Board:
         out: dict[str, Any] = {"ok": True}
         if action == "choose":
             out["dig"] = self.start("dig", cid)  # a chosen card gets the hound's full attention
+        return 200, out
+
+    def contest_action(self, cid: str, body: dict) -> tuple[int, dict]:
+        action = str(body.get("action") or "")
+        try:
+            c = contest.load(self.ledger, cid)
+        except contest.ContestError:
+            return 404, {"error": "no such contest"}
+        if c["status"] != "awaiting_operator":
+            return 409, {"error": f"contest is {c['status']}, not waiting for you"}
+        if action == "send_back":  # a model call: runs in the model slot
+            return 200, self.start("contest_act", cid, body)
+        try:
+            beat = int(body["beat"]) if body.get("beat") not in (None, "") else None
+            out = contest.act(self.ledger, None, cid, action, letter=body.get("letter"), beat=beat,
+                              text=str(body.get("text") or "")[:2000], note=str(body.get("note") or "")[:2000],
+                              ch_name=self.ch_name, scripts_dir=self.scripts_dir)
+        except (contest.ContestError, ValueError) as exc:
+            return 409, {"error": str(exc)[:500]}
+        if action == "accept":
+            out["render"] = self.start("render", cid)
         return 200, out
 
     def render_action(self, rid: str, body: dict) -> tuple[int, dict]:
@@ -202,6 +240,9 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
             if len(parts) == 3 and parts[:2] == ["api", "render"]:
                 d = board.render_detail(parts[2])
                 return self._json(200, d) if d else self._json(404, {"error": "no such render"})
+            if len(parts) == 3 and parts[:2] == ["api", "contest"]:
+                d = board.contest_detail(parts[2])
+                return self._json(200, d) if d else self._json(404, {"error": "no such contest"})
             if len(parts) == 3 and parts[0] == "media":
                 p = board.media_path(parts[1], parts[2])
                 return self._file(p) if p else self._json(404, {"error": "not served"})
@@ -246,13 +287,15 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                     left -= len(chunk)
 
         def do_POST(self) -> None:
-            if not self._host_ok() or self.headers.get("X-Board-Token") != board.token:
-                return self._json(403, {"error": "missing or wrong token"})
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY:
+                self.close_connection = True
                 return self._json(413, {"error": "body too large"})
+            raw = self.rfile.read(n)  # read before any refusal: an unread body makes Windows reset the connection
+            if not self._host_ok() or self.headers.get("X-Board-Token") != board.token:
+                return self._json(403, {"error": "missing or wrong token"})
             try:
-                body = json.loads(self.rfile.read(n) or b"{}")
+                body = json.loads(raw or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError
             except ValueError:
@@ -263,6 +306,11 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
             if parts == ["api", "idea"]:
                 text = str(body.get("text") or "").strip()[:2000]
                 return self._json(200, board.start("idea", text)) if text else self._json(400, {"error": "empty idea"})
+            if parts == ["api", "contest", "start"]:
+                card_id = str(body.get("card_id") or "")
+                return self._json(200, board.start("contest", card_id, str(body.get("idea") or "")[:4000]))
+            if len(parts) == 3 and parts[:2] == ["api", "contest"]:
+                return self._json(*board.contest_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "card"]:
                 return self._json(*board.card_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "render"]:

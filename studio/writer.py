@@ -740,6 +740,21 @@ def _validate_candidate_doc(
     pages: dict[str, sources.Page],
     allow_repeat_cast: bool = False,
 ) -> tuple[Script | None, list[str], float | None, dict[str, Any] | None]:
+    script_obj, blocking, _advice, est_sec, score = check_candidate(
+        doc, ch_name=ch_name, ch=ch, ledger=ledger, pages=pages, allow_repeat_cast=allow_repeat_cast)
+    return script_obj, blocking, est_sec, score
+
+
+def check_candidate(
+    doc: dict[str, Any],
+    *,
+    ch_name: str,
+    ch: Channel,
+    ledger: Ledger,
+    pages: dict[str, sources.Page],
+    allow_repeat_cast: bool = False,
+) -> tuple[Script | None, list[str], list[str], float | None, dict[str, Any] | None]:
+    """The gate on a draft: (script, blocking problems, taste advice, estimated seconds, craft score)."""
     from . import cli, evidence
 
     raw_bytes = json.dumps(doc, ensure_ascii=False).encode("utf-8")
@@ -747,13 +762,13 @@ def _validate_candidate_doc(
     try:
         script_obj = Script.model_validate_json(raw_bytes)
     except Exception as exc:
-        return None, [f"SCRIPT_SCHEMA:{str(exc)[:360]}"], None, None
+        return None, [f"SCRIPT_SCHEMA:{str(exc)[:360]}"], [], None, None
 
     accessed = f"{datetime.now(timezone.utc):%Y-%m-%d}"
     ex, ev_probs = evidence.expand(script_obj, ch, series={}, series_sha={}, pages=pages, accessed=accessed)
     tmp_problems.extend(ev_probs)
     if tmp_problems:
-        return script_obj, tmp_problems, None, None
+        return script_obj, tmp_problems, [], None, None
 
     xs = ex.apply(script_obj)
     pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
@@ -796,8 +811,8 @@ def _validate_candidate_doc(
     tmp_problems.extend(craft.floor_problems(score, ch.craft_min_score))
     from . import gate
 
-    blocking, _advice = gate.split(tmp_problems)  # taste is for the panel and the operator, not a repair loop
-    return script_obj, blocking, est_sec, score
+    blocking, advice = gate.split(tmp_problems)  # taste is for the panel and the operator, not a repair loop
+    return script_obj, blocking, advice, est_sec, score
 
 
 def run_writers_room(

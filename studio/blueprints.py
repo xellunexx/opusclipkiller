@@ -48,8 +48,9 @@ def select_tournament_triad(
     channel: str,
     *,
     format_hint: str = "footage",
+    count: int = 3,
 ) -> list[dict[str, Any]]:
-    """Select 3 distinct non-resting blueprints paired with 3 distinct non-resting lenses and 3 distinct opening kinds."""
+    """Select `count` (default 3) distinct non-resting blueprints paired with 3 distinct non-resting lenses and 3 distinct opening kinds."""
     bp_lib = library()
     idea_lib = ideas.library()
     hist = ideas.history(ledger, channel)
@@ -63,13 +64,13 @@ def select_tournament_triad(
 
     verdict_rank = {"promising": 0, "untested": 1, "too_early": 2, "mixed": 3, "weak": 4}
     candidate_bps = [b for b in bp_lib["blueprints"] if b not in rest_bps]
-    if len(candidate_bps) < 3:
+    if len(candidate_bps) < count:
         # Fallback if history somehow exhausted >=3 blueprints: take least-recently-used resting ones last
         resting_ordered = sorted(rest_bps, key=lambda k: rest_bps[k])
         for b in resting_ordered:
             if b not in candidate_bps:
                 candidate_bps.append(b)
-            if len(candidate_bps) >= 3:
+            if len(candidate_bps) >= count:
                 break
 
     if format_hint == "ladder" and "unit_breaker_scale" in candidate_bps:
@@ -81,7 +82,7 @@ def select_tournament_triad(
     triad: list[dict[str, Any]] = []
 
     for bp_id in candidate_bps:
-        if len(triad) >= 3:
+        if len(triad) >= count:
             break
         bp = bp_lib["blueprints"][bp_id]
         allowed = list(bp["allowed_lenses"])

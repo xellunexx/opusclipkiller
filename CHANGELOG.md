@@ -2,6 +2,66 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-16: The script contest runs by itself, live on the board, and waits for the operator
+
+Spec `docs/superpowers/specs/2026-12-16-script-contest-live-design.md` (approved: "Одобрявам"), plan
+`docs/superpowers/plans/2026-12-16-script-contest-live.md`.
+
+- **`studio/contest.py`.** The manual procedure (`docs/script-contest-procedure.md`), automated for every new Short:
+  - **Facts.** The fact pack comes from the card's own verified pages, else from topic discovery.
+  - **Brief.** `brief.md` holds the card, the operator's card notes and ideas ("the operator wants this"), the fact
+    chips, the refusal rules and `docs/research/contest-brief-notes.md`.
+  - **Five pairs** (script, language, visual, audio, platform) run in parallel. The supporting member drafts. The
+    hostile member attacks and writes the final. The gate checks the final, and a refused final gets one repair; if
+    it is still refused, the pair is out with its reason.
+  - **Scoring.** Each of the 10 members scores the other pairs' scripts blind on the ballot's 8 criteria plus an
+    overall score. The lead scores without seeing any ballot. Code does the tally, and on the manual Carrington
+    ballots it gives A = 8.05, as the manual tally did.
+  - **Waits for the operator.** The contest then waits (operator: "Да чака мен").
+- **Operator actions** (`contest.act`, the board, `studio contest --act`):
+  - accept: writes the script (refused while it has a blocking problem), marks the card used, and starts the render
+    from the board;
+  - edit a line: re-checked at once and kept as a version;
+  - send back with a note: one repair call, re-checked;
+  - reject all: the card goes back to the reserve.
+- **`studio auto` uses the contest by default** (`--writer room` keeps the old 3-draft writer). It never waits
+  in-process:
+  - it skips while a contest is running or waiting;
+  - it renders and publishes an accepted contest;
+  - otherwise it starts a contest on the best card, skipping cards whose contest failed, and stops at waiting;
+  - a contest left "running" for more than 6 hours by a dead process is marked failed.
+- **Board tab "Конкурс":**
+  - start a contest with an idea, or from the "Конкурс" button on any card;
+  - each pair's state, attack and reason for being out;
+  - the event feed and the brief;
+  - the blind tally;
+  - each script's spoken lines (click a line to edit it), its refusals and advice, the lead's and each voter's score
+    with best point and flaw;
+  - the buttons.
+- **`writer.check_candidate`** returns the gate's taste advice too (the writer still drops it; the contest gives it
+  to the judges). `blueprints.select_tournament_triad(count=)` picks 5 slots.
+- **Research in the repo.** `docs/research/` holds the two research documents; the bible ends with the review's table
+  of its errors. The condensed brief notes leave those claims out.
+- **Fix: a POST without the token was sometimes answered with a dropped connection, not 403.** The server refused
+  before reading the body, and Windows reset the connection. The old test failed 3 of 6 runs; after the fix the body
+  is read first, and the test passed 8 of 8.
+- **Rulings.**
+  - The spec's "under 4 facts stops" became the writer's own floor (`build_fact_pack` refuses under 3): a second
+    threshold would refuse packs the writer already ships with.
+  - The idea box is used at start only (no mid-run "idea" action), because calls already made cannot take it.
+- Tests: `tests/test_studio_contest.py` (17), 4 new board tests. Full suite: 624 OK (225.7 s).
+- **Measured live contest** (`ct-20261216T204259-28dca9`, card "Voyager 1, nearly 50 years to one light-day",
+  started from the board):
+  - The run reached waiting for the operator in 4 min 21 s. It made 15 model calls (5 drafts, 5 attacks, 5 repairs)
+    and the fact pack had 7 facts.
+  - **0 of 5 scripts were valid**, so there was no vote. All five drafts were 182-186 words, as the writer's rule
+    "178 to 192 spoken words" asks. The gate estimated them at 77.5-87.1 s against an allowed 63.0-72.2 s
+    (`NARRATION_LENGTH`), and two hooks were also too tall (`HOOK_TOO_TALL`).
+  - The repair prompt carried the same stale word rule next to "cut about N words", and the finals stayed at
+    177-185 words.
+  - Open illness: the writer's word budget was not updated when the length estimate gained the 1.18 pause factor
+    today. It also affects `studio write`.
+
 ## 2026-12-16: Studio board and the hound: see and take part in how a Short is made
 
 Spec `docs/superpowers/specs/2026-12-16-studio-board-and-hound-design.md` (approved with the operator's four
