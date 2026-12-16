@@ -12,6 +12,7 @@ studio_data/research/
 studio_data/*.log
 studio_data/*.jpg
 studio_data/*.json
+studio_data/.board_token
 voice/
 __pycache__/
 *.pyc

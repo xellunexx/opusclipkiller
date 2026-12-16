@@ -46,6 +46,7 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 <header><b>studio board</b><span class="pill" id="ch"></span><span class="pill" id="hpill">хрътка: спи</span>
 <span class="now" id="now"></span><span class="pill" id="upill"></span>
 <button class="btn go" id="runbtn" onclick="act('/api/hound/run',{})">Пусни хрътката</button></header>
+<div id="tokenwarn" class="card bad" style="display:none;margin:8px 16px">Тази страница е отворена без ключа си, затова нищо не може да се запише. Отвори линка, който <b>studio board</b> пише при старт (с <b>?t=</b> накрая), и го запази като отметка: той не се сменя.</div>
 <nav id="nav"></nav>
 <main>
 <section class="tab" id="t-hound"><div class="kpis" id="counts"></div><h2>Какво прави сега</h2><div class="feed" id="feed"></div>
@@ -73,6 +74,8 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 </main>
 <script>
 const T=new URLSearchParams(location.search).get('t')||'';
+function tokenWarn(){document.getElementById('tokenwarn').style.display='block'}
+if(!T)addEventListener('DOMContentLoaded',tokenWarn);
 const TABS=[['hound','Хрътка'],['topics','Теми'],['contest','Конкурс'],['renders','Рендери'],['hooks','Куки'],['shots','Картина']];
 const ROLE={hook:'#e8a23a',setup:'#8a8f98',twist:'#e0605a',mechanism:'#6aa3e0',escalation:'#b07ad8',climax:'#e0605a',payoff:'#5cbf7a',loop:'#d9b44a'};
 let S=null,R=null,sel=localStorage.getItem('render')||'',tab=localStorage.getItem('tab')||'hound';
@@ -88,7 +91,7 @@ function show(t){tab=t;localStorage.setItem('tab',t);document.querySelectorAll('
  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
  const slot=document.querySelector('#t-'+t+' [data-player]');if(slot&&video.parentNode!==slot)slot.appendChild(video)}
 async function act(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify(body)});
- const j=await r.json().catch(()=>({}));if(!r.ok||j.started===false)alert(j.error||('заето: '+(j.busy||'')));await poll();if(R)await loadRender(sel,true);return j}
+ const j=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();scrollTo(0,0);return j}if(!r.ok||j.started===false)alert(j.error||('заето: '+(j.busy||'')));await poll();if(R)await loadRender(sel,true);return j}
 function cardAct(id,action){let note='';if(action==='note'||action==='reject'){note=prompt(action==='note'?'Бележка към картата':'Защо я отхвърляш? (по желание)')??'';if(action==='note'&&!note)return}act('/api/card/'+id,{action,note})}
 function sendIdea(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/idea',{text:t})}
 function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm('Да кача ли този рендер в YouTube като private с насрочено публикуване?'))return;

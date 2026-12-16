@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,21 @@ _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MEDIA_NAMES = {"vo.wav", "mix_master.wav", "contact_sheet.jpg", "craft_frame0.jpg"}
 MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", ".json": "application/json"}
 MAX_BODY = 64 * 1024
+
+
+def stable_token(path: Path) -> str:
+    """The board's write token, kept in a local file so the link survives a restart and can be bookmarked (operator,
+    2026-12-17: an open tab broke with "missing or wrong token" after every restart). A missing or broken file gets
+    a fresh token."""
+    try:
+        tok = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        tok = ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,}", tok):
+        tok = secrets.token_urlsafe(18)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(tok + "\n", encoding="utf-8")
+    return tok
 CARD_ACTIONS = {"choose": "chosen", "reject": "rejected", "restore": "reserve"}
 
 

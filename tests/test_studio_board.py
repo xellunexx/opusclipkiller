@@ -171,3 +171,29 @@ class BoardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BoardToken(unittest.TestCase):
+    """Operator, 2026-12-17: the board's link broke after a restart ("missing or wrong token") and had no bookmark."""
+
+    def test_the_token_stays_the_same_across_restarts(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "board_token"
+            first = board.stable_token(p)
+            self.assertGreaterEqual(len(first), 20)
+            self.assertEqual(board.stable_token(p), first)
+            self.assertEqual(p.read_text(encoding="utf-8").strip(), first)
+
+    def test_a_broken_token_file_gets_a_fresh_token(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "board_token"
+            for bad in ("", "short", "has spaces and $ymbols in it!!"):
+                p.write_text(bad, encoding="utf-8")
+                tok = board.stable_token(p)
+                self.assertRegex(tok, r"^[A-Za-z0-9_-]{20,}$")
+                self.assertEqual(board.stable_token(p), tok)
+
+    def test_the_page_says_plainly_when_its_link_has_no_or_a_wrong_token(self):
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="tokenwarn"', page)
+        self.assertIn("r.status===403", page)

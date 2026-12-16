@@ -2,6 +2,27 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: The board keeps one link across restarts, and says so when a page has no key
+
+Operator: "Да, направи го".
+
+- **What the operator saw.** "missing or wrong token" on every click in their own Chrome, at `127.0.0.1:8765`
+  without `?t=`.
+  - The page takes its write key only from the link.
+  - The key was new on every `studio board` start and was printed only in the terminal that started it.
+  - Every restart made open tabs and history entries useless, and the page did not say why.
+- **Fix.**
+  - `board.stable_token()` keeps the key in `studio_data/.board_token` (git-ignored). The link stays the same after a
+    restart and can be bookmarked. A missing or broken file gets a fresh key.
+  - The page shows a plain banner (`#tokenwarn`) when its link has no key, or when the server refuses the key (403),
+    instead of an alert on each click.
+- **Measured.**
+  - The board restarted with the same key: the printed link matches the one before.
+  - A write with the key reached the handler (400, empty idea; nothing started). A write without it got 403.
+  - In the browser, the banner is shown at `/` and hidden at `/?t=<key>`.
+- Tests: 3 new in `test_studio_board.py` (the key survives a restart; a broken file gets a fresh key; the page has
+  the banner and the 403 branch). Full suite: 649 OK.
+
 ## 2026-12-17: A contest on a card the hound has dug no longer fails at once
 
 - **What the operator saw.** "Пусни конкурс" on "Astronomers just solved a decade-old mystery behind blue cosmic

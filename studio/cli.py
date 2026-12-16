@@ -1357,7 +1357,6 @@ def cmd_contest(a: argparse.Namespace) -> int:
 
 def cmd_board(a: argparse.Namespace) -> int:
     """Open the local studio board: watch the hound and the renders, choose topics, add ideas, approve uploads."""
-    import secrets
     from functools import lru_cache
 
     from . import board, contest, hound, hound_store
@@ -1396,7 +1395,7 @@ def cmd_board(a: argparse.Namespace) -> int:
         "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
         "upload": lambda status, rid: publish_render(a.channel, ch, led, rid, log=lambda m: status.update(now=str(m)[:300])),
     }
-    token = secrets.token_urlsafe(18)
+    token = board.stable_token(DATA / ".board_token")  # same link after a restart; git-ignored
     b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs)
     srv = board.make_server(int(a.port), b)
     print(f"studio board: http://127.0.0.1:{srv.server_address[1]}/?t={token}  (Ctrl+C stops it)", flush=True)
