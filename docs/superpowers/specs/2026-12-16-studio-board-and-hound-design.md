@@ -1,6 +1,6 @@
 # Studio board and the hound: design (phase 1)
 
-Status: proposed 2026-12-16, waiting for the operator's approval. Phase 2, the automated script contest with live
+Status: approved 2026-12-16 with four amendments (see "Operator amendments"), "шипвай". Phase 2, the automated script contest with live
 participation, gets its own design after this one ships.
 
 ## Intent
@@ -20,6 +20,22 @@ and opportunist who reads the observatories and the science press and sniffs out
 
 The creative end has **no blockers** (operator, 2026-12-16; `studio/gate.py`). The hound and the board show taste
 findings as advice and never hide a topic because a rule guessed it.
+
+## Operator amendments (2026-12-16, binding)
+
+1. **No footage is no reason to drop a card.** The NASA footage count is information on the card, never a filter or
+   a score penalty.
+2. **No card is ever lost.**
+   - A card the operator has not chosen stays in the reserve, to be used when there is no fresher topic. There is no
+     "latest 60" cap.
+   - Rejected cards are kept too, in their own list. They can be brought back, but nothing automatic picks them.
+3. **The hound is combinatorial, associative and curious.** It may take something from here and something from
+   there and bend it toward a kind of video: a format, a series or a twist.
+   - After the single-article cards, each run makes one combining pass over the run's cards plus the reserve.
+   - That pass writes `combo` cards. Every source fact in a combo is verified separately.
+   - A card may also suggest a format idea, such as a ladder, a flight path, a listen moment or a comparison.
+4. **Length is not the hound's concern.** A card may propose a series (`parts`: 1, 2 or more), with what each part
+   covers. The 70 s window belongs to the script stage, not to the hound.
 
 ## Goals
 
@@ -99,14 +115,23 @@ A run has five steps. Each step writes events to `board_events`, so the page can
    - `first_line`;
    - `scale`: a familiar comparison, with no new number;
    - `fact`: a sentence id from the primary page's extracted sentences, chosen from a list the hound is given;
-   - `risks`: hype, unconfirmed preprint, no picture;
+   - `risks`: hype, unconfirmed preprint;
+   - `format_idea`: optional, such as a ladder, a flight path, a listen moment or a comparison;
+   - `parts`: 1 or more, with a line on what each part covers (amendment 4);
    - `score` 1-10 and `score_why`.
-5. **Verify and enrich.** Code, not the model, does three things:
+5. **Verify and enrich.** Code, not the model, does three things (none of them ever drops a card, amendment 1):
    - checks that `fact` is verbatim on the primary page (`sources.find_quote`);
    - counts NASA footage (the writer's `_default_footage_count`);
    - adds the archive similarity as an advice note.
 
    A card whose fact fails verification is shown flagged "no verified fact yet", not hidden.
+
+**Combining pass (amendment 3).** After the per-article cards, the hound makes one more model call over the run's
+cards plus the reserve. It is asked for up to 3 combinations ("A's fact + B's surprise → a story about X"). Each
+combo cites the card ids it uses and their facts, and code checks each fact as in step 5.
+
+**Topic order for `write`/`auto`:** the chosen card first, then the best-scoring card in the reserve, then today's
+behaviour. Rejected cards are never picked automatically.
 
 **Focus on a chosen card.** The hound builds the writer's fact pack for that topic (`writer.build_fact_pack`) and
 writes three alternative angles. The card's `status` becomes `chosen`. `studio write` and `studio auto` use the
@@ -160,8 +185,10 @@ The page refreshes `/api/state` every 2 s. A render's details load when it is op
 ### Storage (new ledger tables, created on first use)
 
 - `board_events(id, ts, source, kind, ref, payload_json)`: what the hound or the pipeline did. Appended only.
-- `hound_cards(card_id, ts, kind, status, topic, angle, payload_json)`. `kind` is `hound` or `operator`; `status` is
-  `new`, `chosen`, `rejected` or `dug`.
+- `hound_cards(card_id, ts, kind, status, topic, angle, score, payload_json)`.
+  - `kind` is `hound`, `combo` or `operator`.
+  - `status` is `reserve`, `chosen`, `used` or `rejected`.
+  - Rows are never deleted (amendment 2).
 - `operator_decisions(id, ts, target_kind, target_id, action, note)`: every click, kept as the record.
 
 ### Error handling
@@ -193,8 +220,8 @@ The page refreshes `/api/state` every 2 s. A render's details load when it is op
 ## Left to the builder
 
 - The exact persona prompt and the card's JSON schema, pinned by a test with a fake runner.
-- Caps: articles per run (proposed 20) and cards kept (proposed the latest 60). Pick them, test them, and report the
-  measured run.
+- The cap on articles per run (proposed 20). Pick it, test it, and report the measured run. There is no cap on cards
+  kept.
 - The page's look: dark, after the ponytail board, readable on a laptop screen.
 
 ## Phase 2 (separate design, after this ships)
