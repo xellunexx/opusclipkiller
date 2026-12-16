@@ -115,6 +115,15 @@ class ContestTests(unittest.TestCase):
         self.assertNotIn("audio", c["letters"].values())
         self.assertEqual(sum("STAGE:CONTEST_REPAIR" in p and "PAIR:audio" in p for p in runner.prompts), 1)
 
+    def test_a_dug_card_lends_its_verified_pages_to_the_fact_pack(self):
+        # live board 2026-12-17: every contest on a dug card failed at once ("'str' object has no attribute 'get'"):
+        # the hound stores dig as {"angles": [...], "pages": [...]} and the contest read it as a list
+        card = {"fact": {"quote": "", "url": "", "verified": False},
+                "dig": {"angles": [{"angle": "a1", "first_line": "f", "why": "w",
+                                    "fact": {"quote": QUOTES[0], "url": URL, "verified": True}}], "pages": [URL]}}
+        pages = contest._card_pages(self.ledger, card, channel("mode_b").source_domains)
+        self.assertEqual([pg.final_url for pg in pages], [URL])
+
     def test_a_false_claim_gets_one_repair_and_a_pair_that_keeps_it_is_out(self):
         cid, c, runner = self._run(ContestRunner(false_claims={"audio": "always", "visual": "once"}))
         self.assertEqual(c["pairs"]["audio"]["state"], "out")

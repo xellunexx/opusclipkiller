@@ -2,6 +2,27 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: A contest on a card the hound has dug no longer fails at once
+
+- **What the operator saw.** "Пусни конкурс" on "Astronomers just solved a decade-old mystery behind blue cosmic
+  flashes" said the hound was busy, while the header showed idle.
+  - The busy reply was the card's dig: the board digs every chosen card, which takes 12 s.
+  - Each later click started a contest that failed at second 0 with `'str' object has no attribute 'get'`.
+  - The list showed it only as a red "спря". There were 4 such failures.
+- **Illness.** `hound.dig` stores `dig` as `{"angles": [...], "pages": [...]}`, as the board reads it. The contest's
+  `_card_pages` (phase 2) read it as a list of angles. It walked the dict's keys and called `.get` on a string.
+  Every dug card, which is every chosen one, failed. The Voyager card worked only because it was never dug.
+- **Fix.** `_card_pages` reads `dig["angles"]`. The verified facts of the dug angles now lend their pages to the fact
+  pack.
+- **Measured on the same card.** Before: failed at 0 s, 4 times. After: `ct-...225704-6954f4` built a brief with 6
+  facts and reached "awaiting operator" in 3 min 24 s.
+  - 2 of 5 scripts are valid; winner B (audio) has a peer mean of 6.81 and a lead score of 8.
+  - Two pairs are out as too short (60.5-60.7 s for 161-165 words). This topic has few numbers, so it reads faster per
+    word than the Voyager scripts the budget's pace comes from. Still open.
+  - One pair is out on `CLAIM_FALSE`: "It cannot hide this blue flash" implies the flash can be seen by eye.
+- Test: `test_a_dug_card_lends_its_verified_pages_to_the_fact_pack` failed with the live error before the fix and
+  passes after it. Full suite: 646 OK.
+
 ## 2026-12-17: Claude fact-checks every machine-written script; a false claim refuses it, and warns the operator
 
 Operator: "Да, направи го" (blocks the machines, warns the operator) and "Да, на Claude".

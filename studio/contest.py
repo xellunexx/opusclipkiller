@@ -103,7 +103,8 @@ def _ev(ledger: Ledger, cid: str, kind: str, **payload: Any) -> None:
 
 def _card_pages(ledger: Ledger, card: dict, domains: dict) -> list[sources.Page]:
     urls: list[str] = []
-    for f in [card.get("fact") or {}, *(card.get("facts") or []), *[a.get("fact") or {} for a in card.get("dig") or []]]:
+    dug = (card.get("dig") or {}).get("angles") or []  # hound.dig stores {"angles": [...], "pages": [...]}
+    for f in [card.get("fact") or {}, *(card.get("facts") or []), *[a.get("fact") or {} for a in dug]]:  # facts: combo cards
         if f.get("verified") and f.get("url") and f["url"] not in urls:
             urls.append(f["url"])
     pages = []
