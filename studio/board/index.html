@@ -145,7 +145,7 @@ let csel=localStorage.getItem('contest')||'',C=null;
 const spokenTxt=t=>String(t||'').replace(/\{[a-z]:[A-Za-z0-9_]+\|([^{}]+)\}/g,'$1');
 const n2=v=>v==null?'—':(Math.round(v*100)/100).toFixed(2);
 async function startContest(cardId){const id=cardId??document.getElementById('ccard').value;const idea=cardId?'':document.getElementById('cidea').value.trim();
- const j=await act('/api/contest/start',{card_id:id,idea});if(j.started){document.getElementById('cidea').value='';csel='';show('contest')}}
+ const j=await act('/api/contest/start',{card_id:id,idea});if(j.started){document.getElementById('cidea').value='';cpick(j.contest_id);show('contest');await poll()}}
 function cpick(id){csel=id;localStorage.setItem('contest',id);loadContest()}
 async function loadContest(){if(!csel)return;const r=await fetch('/api/contest/'+encodeURIComponent(csel));if(!r.ok)return;C=await r.json();drawContest()}
 async function cAct(body){if(body.action==='accept'&&!confirm('Приемаш сценарий '+body.letter+'? Записва се и започва рендерът (качването остава твой бутон).'))return;

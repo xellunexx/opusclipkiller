@@ -37,7 +37,7 @@ class BoardTests(unittest.TestCase):
         self.b = board.Board(self.ledger, renders_dir=self.renders, token=TOKEN, ch_name="mode_b",
                              jobs={"hound": slow_hound, "dig": lambda status, cid: {}, "idea": lambda status, text: "hc-x",
                                    "upload": lambda status, rid: self.published.append(rid) or {"ok": True},
-                                   "contest": lambda status, card_id, idea: self.contests.append((card_id, idea)) or "ct-x",
+                                   "contest": lambda status, card_id, idea, cid: self.contests.append((card_id, idea, cid)) or cid,
                                    "contest_act": lambda status, cid, body: {"ok": True},
                                    "render": lambda status, cid: self.rendered.append(cid) or {"ok": True}},
                              scripts_dir=base / "scripts")
@@ -142,10 +142,46 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(json.loads(raw), {"started": False, "busy": "hound"})
         self.gate.set()
         time.sleep(0.3)
-        code, raw, _ = self._req("/api/contest/start", body={"card_id": "hc-1", "idea": "more aurora"})
-        self.assertTrue(json.loads(raw)["started"])
+        card = hound_store.add_card(self.ledger, {"topic": "aurora", "angle": "a", "score": 5})
+        code, raw, _ = self._req("/api/contest/start", body={"card_id": card, "idea": "more aurora"})
+        reply = json.loads(raw)
+        self.assertTrue(reply["started"])
         time.sleep(0.2)
-        self.assertEqual(self.contests, [("hc-1", "more aurora")])
+        self.assertEqual(self.contests, [(card, "more aurora", reply["contest_id"])])
+
+    def test_contest_start_returns_the_new_contest_which_already_exists(self):
+        """Operator, 2026-12-17: "пуснах конкурс през страницата и нищо не стана". The row was written inside the job
+        thread, so the page's first poll found the previous contest on the same card and opened that one."""
+        self.gate.set()
+        card = hound_store.add_card(self.ledger, {"topic": "aurora", "angle": "a", "score": 5})
+        old = contest.start(self.ledger, card_id=card, topic=None)
+        self.b.jobs["contest"] = lambda status, card_id, idea, cid: self.gate.wait(5)  # job not finished yet
+        self.gate.clear()
+        code, raw, _ = self._req("/api/contest/start", body={"card_id": card, "idea": ""})
+        reply = json.loads(raw)
+        self.assertTrue(reply["started"])
+        self.assertNotEqual(reply["contest_id"], old)
+        self.assertEqual(contest.contests(self.ledger, 1)[0]["contest_id"], reply["contest_id"])
+        self.assertEqual(contest.load(self.ledger, reply["contest_id"])["status"], "running")
+        self.gate.set()
+
+    def test_a_contest_with_no_card_takes_the_next_card_or_says_there_is_none(self):
+        self.gate.set()
+        reply = json.loads(self._req("/api/contest/start", body={"card_id": "", "idea": ""})[1])
+        self.assertEqual((reply["started"], reply["error"]), (False, "no card chosen and none in the reserve"))
+        card = hound_store.add_card(self.ledger, {"topic": "aurora", "angle": "a", "score": 5})
+        reply = json.loads(self._req("/api/contest/start", body={"card_id": "", "idea": ""})[1])
+        self.assertTrue(reply["started"])
+        self.assertEqual(contest.load(self.ledger, reply["contest_id"])["card_id"], card)
+
+    def test_a_contest_on_an_unknown_card_says_why_and_frees_the_hound(self):
+        self.gate.set()
+        code, raw, _ = self._req("/api/contest/start", body={"card_id": "hc-none", "idea": ""})
+        reply = json.loads(raw)
+        self.assertFalse(reply["started"])
+        self.assertIn("hc-none", reply["error"])
+        self.assertEqual(contest.contests(self.ledger, 5), [])
+        self.assertTrue(json.loads(self._req("/api/hound/run", body={})[1])["started"])
 
     def test_contest_actions_refuse_unknown_and_unfinished_contests(self):
         self.assertEqual(self._req("/api/contest/ct-none", body={"action": "reject"})[0], 404)

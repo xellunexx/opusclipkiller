@@ -2,6 +2,24 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: "Пусни конкурс" opens the contest it started
+
+- **What the operator saw.** "пуснах конкурс през страницата и нищо не стана". The contest had run (`ct-...233238-79c3fb`,
+  3 of 5 valid, winner B) and was waiting.
+- **Illness.** The contest row was written inside the job thread. Right after the click, the page asked for the newest
+  contest before that row existed. It opened the previous one, on the same card and also "чака теб", so nothing seemed
+  to happen.
+- **Fix.**
+  - `Board.start_contest` writes the row before it replies and returns `contest_id`; the page opens that contest.
+  - With no card picked, it takes the chosen card, then the best in the reserve (moved from the job).
+  - An unknown card, or no card at all, is refused with its reason, and nothing is written.
+  - If another job takes the slot in between, the row is marked failed with the reason; nothing runs.
+- **Measured live, without running models.** A start on an unknown card answered `no card hc-none`; contests stayed at
+  11 and the hound stayed free. The page loads the new start code (86 cards in the picker, no key banner).
+- Not measured: a real click that starts models. The first one you make is the live test.
+- Tests: 3 new in `test_studio_board.py` (the new contest exists and is returned before the job finishes; no card
+  takes the next card or says there is none; an unknown card says why and frees the hound). Full suite: 652 OK.
+
 ## 2026-12-17: The board keeps one link across restarts, and says so when a page has no key
 
 Operator: "Да, направи го".

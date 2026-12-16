@@ -87,6 +87,26 @@ class Board:
         threading.Thread(target=work, name=f"board-{name}", daemon=True).start()
         return {"started": True}
 
+    def start_contest(self, card_id: str, idea: str) -> dict:
+        """The contest row is written before the reply, so the page opens this contest (operator, 2026-12-17: the
+        row used to be written inside the job, and the page opened the previous contest on the same card)."""
+        with self._lock:
+            if self._busy.get("hound"):
+                return {"started": False, "busy": "hound"}
+        if not card_id:  # no card picked: the chosen card first, then the best in the reserve
+            card = hound_store.next_topic(self.ledger)
+            if card is None:
+                return {"started": False, "error": "no card chosen and none in the reserve"}
+            card_id = card["card_id"]
+        try:
+            cid = contest.start(self.ledger, card_id=card_id, topic=None)
+        except contest.ContestError as exc:
+            return {"started": False, "error": str(exc)}
+        out = self.start("contest", card_id, idea, cid)
+        if not out["started"]:  # another job took the slot in between: say so on the row, run nothing
+            contest._save(self.ledger, cid, status="failed", payload={"note": f"not started: {out.get('busy')} busy"})
+        return {**out, "contest_id": cid}
+
     # ---- reads -----------------------------------------------------------------------------------
     def _video_name(self, folder: Path) -> str | None:
         cp = _read_json(folder / "checkpoint.json") or {}
@@ -326,7 +346,7 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(200, board.start("idea", text)) if text else self._json(400, {"error": "empty idea"})
             if parts == ["api", "contest", "start"]:
                 card_id = str(body.get("card_id") or "")
-                return self._json(200, board.start("contest", card_id, str(body.get("idea") or "")[:4000]))
+                return self._json(200, board.start_contest(card_id, str(body.get("idea") or "")[:4000]))
             if len(parts) == 3 and parts[:2] == ["api", "contest"]:
                 return self._json(*board.contest_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "card"]:

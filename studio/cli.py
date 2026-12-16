@@ -1372,13 +1372,8 @@ def cmd_board(a: argparse.Namespace) -> int:
         cover = (lambda t, s: diversity.is_candidate_covered(t, s, led, a.channel, corpus=corpus)) if corpus else None
         return hound.run(led, runner(), domains=domains, cover_fn=cover, max_articles=int(a.max_articles), status=status)
 
-    def run_contest(status, card_id, idea):
-        if not card_id:
-            card = hound_store.next_topic(led)
-            if card is None:
-                raise contest.ContestError("no card chosen and none in the reserve")
-            card_id = card["card_id"]
-        return contest.run_contest(led, runner(), ch_name=a.channel, card_id=card_id, operator_ideas=idea,
+    def run_contest(status, card_id, idea, contest_id=None):  # the board resolves the card and writes the row
+        return contest.run_contest(led, runner(), ch_name=a.channel, card_id=card_id, operator_ideas=idea, contest_id=contest_id,
                                    status=lambda m: status.update(now=f"contest: {m}"))
 
     def contest_act(status, cid, body):
