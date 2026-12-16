@@ -2,6 +2,40 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-16: The hook limit is measured on screen, and a script carries only the facts it cites
+
+Operator: "Да, оправи ги". These are the two open items from the entry below.
+
+- **Hook height.**
+  - *Illness:* the writer prompt allowed "<= 36 characters", a number written by hand. The screen shows the hook in
+    capitals (`evidence.display_quote`). Capitals are wider, so "WHY VOYAGER'S SIGNAL TAKES ALL DAY" (34 characters)
+    wrapped to 3 lines and was refused `HOOK_TOO_TALL`.
+  - *Fix:* `assemble.hook_capacity(kind)` renders hooks with the same libass path as `hook_problems`. The text is
+    built from the channel's own hook words, in capitals as shown on screen. The limit is the shortest text that
+    overflows, minus one character, measured on several word runs.
+  - The writers now get that number (`writer.hook_chars_for`). For mode_b it is 31 characters today. It costs about
+    9 s, cached once per process.
+  - A `HOOK_TOO_TALL` refusal now names what fits, measured on the refused hook: "only 'WHY VOYAGER'S SIGNAL TAKES
+    ALL' (30 characters) fits the 2 lines".
+- **Unused facts.**
+  - *Illness:* `_assemble_script_doc` attached every pack fact (7) to every script. The gate refuses any fact the
+    script does not quote (`FACT_UNUSED`: it would publish as a source out of context). Its fix, "or delete it",
+    was out of the writer's hands.
+  - *Fix:* the assembled script keeps only the facts it cites. The gate rule is unchanged.
+- **Measured, same Voyager card:**
+
+  | | Before (`ct-...205355-224245`) | After (`ct-...213130-26e58f`, 6 min 23 s) |
+  |---|---|---|
+  | Pairs refused before repair | 5 of 5 (`FACT_UNUSED` in all 5) | 1 of 5 (one unknown word) |
+  | `HOOK_TOO_TALL` | 1 pair out | 0 |
+  | Valid scripts | 2 of 5 | 5 of 5 |
+  | Winner | A, peer 5.63, lead 6 | B (script pair), peer 6.88, lead 8 |
+
+  - The lead's flaw note on the winner: it still mixes the 24-hour one-way light time with a 48-hour reply. That is
+    a truth error the gate does not catch, and the operator decides.
+- Tests: 3 new (a too-tall hook names what fits, the measured capacity fits and stays under 34, a script keeps only
+  the facts it cites). The writer-prompt test asserts the measured hook limit. Full suite: 631 OK.
+
 ## 2026-12-16: The writers' word budget comes from the gate's own length model
 
 Operator: "Да, оправи го".

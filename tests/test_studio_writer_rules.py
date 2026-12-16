@@ -24,10 +24,12 @@ class WriterRules(unittest.TestCase):
     def test_writer_prompt_carries_whole_sentence_rules(self):
         pack = writer.FactPack(topic_key="pulsar", topic_query="pulsar", pillar_id="p", visual_mode="footage",
                                footage_query="pulsar", facts=[], pages={})
-        p = writer._writer_prompt(pack, SLOT, 0, [], budget=(150, 170))
+        p = writer._writer_prompt(pack, SLOT, 0, [], budget=(150, 170), hook_chars=24)
         self.assertIn("complete sentence", p)
         self.assertIn("150 to 170 spoken words", p)
         self.assertNotIn("178 to 192", p)  # the hand-written budget the live contest measured as too long
+        self.assertIn("<= 24 characters", p)
+        self.assertNotIn("36 characters", p)  # the hand-written hook limit a 34-character, 3-line hook passed
         self.assertIn("answer", p)
         self.assertIn("14 words", p)
         self.assertNotIn("open momentum", p)
@@ -36,6 +38,18 @@ class WriterRules(unittest.TestCase):
         from studio.config import channel
         lo, hi = writer.word_budget_for(channel("mode_b"), "mode_b", SLOT["roles_template"], None)
         self.assertTrue(100 < lo < hi < 200, (lo, hi))
+
+    def test_a_script_carries_only_the_facts_it_cites(self):
+        # live contest 2026-12-16: every draft was refused FACT_UNUSED because assembly attached all 7 pack facts,
+        # so the fix "or delete it" could not be done
+        facts = [writer.FactQuote(i, "A", f"Quote {i} with enough words in it.", "https://science.nasa.gov/x/") for i in ("f_a", "f_b", "f_c")]
+        pack = writer.FactPack(topic_key="t", topic_query="t", pillar_id="p", visual_mode="footage",
+                               footage_query="sun", facts=facts, pages={})
+        draft = {"blueprint_id": "mechanism_to_extreme", "lens": "detective", "title": "T {q:f_c|Quote f_c}",
+                 "hook_text": "H", "beats": [{"role": "hook", "text": "See {q:f_a|Quote f_a with enough words in it}."}],
+                 "description": "D"}
+        doc = writer._assemble_script_doc(draft, [draft], 0, pack, "mode_b")
+        self.assertEqual([f["id"] for f in doc["facts"]], ["f_a", "f_c"])
 
     def test_critic_scores_questions_answered(self):
         p = writer._critic_prompt([{"beats": [{"role": "hook", "text": "Can anything catch it?"}]}])

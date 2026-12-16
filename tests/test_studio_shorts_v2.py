@@ -146,6 +146,24 @@ class Hook(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(assemble.hook_problems("IT RAINS ON THE SUN", Path(d)), [])
 
+    def test_a_too_tall_hook_names_a_character_target_measured_on_it(self):
+        # live contest 2026-12-16: a 34-character hook wrapped to 3 lines though the writers were allowed 36
+        hook = "WHY VOYAGER'S SIGNAL TAKES ALL DAY"  # as the screen shows it: capitals are wider
+        with tempfile.TemporaryDirectory() as d:
+            probs = assemble.hook_problems(hook, Path(d))
+            tall = next(p for p in probs if p.startswith("HOOK_TOO_TALL"))
+            fit = tall.split("only '", 1)[1].rsplit("' (", 1)[0]
+            self.assertTrue(hook.startswith(fit) and len(fit) < len(hook), tall)
+            self.assertIn(f"about {len(fit)} characters", tall)
+            self.assertEqual(assemble.hook_problems(fit, Path(d)), [])
+
+    def test_hook_capacity_is_measured_and_its_text_fits(self):
+        cap, sample = assemble.hook_capacity("mode_b")
+        self.assertTrue(10 <= cap < 34, cap)  # below the 34 capitals that wrapped to 3 lines
+        self.assertLessEqual(len(sample), cap)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(assemble.hook_problems(sample, Path(d)), [])
+
     def test_hook_problems_flags_the_top_zone(self):
         old_top = assemble.ASS_HEADER.replace(f",{assemble.HOOK_MARGIN_V},1\n\n[Events]", ",230,1\n\n[Events]")
         self.assertNotEqual(old_top, assemble.ASS_HEADER)

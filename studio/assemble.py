@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -350,7 +351,7 @@ def hook_style(kind: str = "mode_b") -> tuple[int, int]:
 LINE_H = 1.25
 
 
-def hook_problems(hook_text: str, workdir: Path, kind: str = "mode_b") -> list[str]:
+def hook_problems(hook_text: str, workdir: Path, kind: str = "mode_b", *, _measure_fit: bool = True) -> list[str]:
     """Render the hook alone with libass and measure the rows and columns it paints: it must stay inside the hook
     band (2 rows) and inside the frame. A measured gate, because libass wraps long words into a 3rd row."""
     import matplotlib.image as mpimg
@@ -373,12 +374,69 @@ def hook_problems(hook_text: str, workdir: Path, kind: str = "mode_b") -> list[s
     top, bottom = hook_band(kind)
     probs = []
     if rows[0] < top or rows[-1] > bottom:
-        probs.append(f"HOOK_TOO_TALL:rows {rows[0]}..{rows[-1]} outside {top}..{bottom}; use fewer or shorter words")
+        fix = "use fewer or shorter words"
+        fit = _fitting_prefix(hook_text.split(), workdir, kind) if _measure_fit else ""
+        if fit:
+            fix = (f"only '{fit}' ({len(fit)} characters) fits the 2 lines, measured on this hook: keep it to about "
+                   f"{len(fit)} characters or use shorter words")
+        probs.append(f"HOOK_TOO_TALL:rows {rows[0]}..{rows[-1]} outside {top}..{bottom}; {fix}")
     if kind != "original" and rows[0] <= hook_top_min():
         probs.append(f"HOOK_IN_TOP_ZONE:row {rows[0]} <= {hook_top_min()} (top 20% of the frame)")
     if cols[0] < 6 or cols[-1] > media.W - 7:
         probs.append(f"HOOK_TOO_WIDE:cols {cols[0]}..{cols[-1]}; use shorter words")
     return probs
+
+
+def _fitting_prefix(words: list[str], workdir: Path, kind: str) -> str:
+    """The most leading words that still render inside the hook band (binary search; '' if not even one fits)."""
+    lo, hi = 0, len(words)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if hook_problems(" ".join(words[:mid]), workdir, kind=kind, _measure_fit=False):
+            hi = mid - 1
+        else:
+            lo = mid
+    return " ".join(words[:lo])
+
+
+_HOOK_SAMPLE = "Why does the sun sometimes go quiet before the biggest storms of the year hit Earth"
+
+
+@lru_cache(maxsize=4)
+def hook_capacity(kind: str = "mode_b", samples: int = 8) -> tuple[int, str]:
+    """(characters, a fitting text): the most hook characters that fit the 2-line band whatever the words, measured
+    with the same render as hook_problems on the channel's own hook words, shown in capitals as the screen shows them.
+    For several starting words it finds the shortest text that no longer fits; the limit is one character under the
+    shortest of those (word breaks make it vary: a 34-character hook wrapped to 3 lines under the old hand-written
+    "<= 36 characters", live contest 2026-12-16)."""
+    import json
+    import tempfile
+
+    from .config import DATA
+    from .evidence import display_quote
+
+    hooks = []
+    for p in sorted(DATA.glob("scripts/*/*.json"))[-40:]:
+        try:
+            raw = str(json.loads(p.read_text(encoding="utf-8")).get("hook_text") or "")
+        except (OSError, ValueError, AttributeError):
+            continue
+        hooks.append(re.sub(r"\{q:[A-Za-z0-9_]+\|([^{}]+)\}", r"\1", raw))
+    words = display_quote(" ".join(h for h in hooks if h) or _HOOK_SAMPLE).split()
+    best: tuple[int, str] | None = None
+    with tempfile.TemporaryDirectory(prefix="studio_hookcap_") as tmp:
+        for start in range(0, max(1, len(words) - 12), max(1, (len(words) - 12) // samples or 1))[:samples]:
+            run = words[start:start + 14]
+            fit = _fitting_prefix(run, Path(tmp), kind)
+            n_fit = len(fit.split()) if fit else 0
+            if n_fit >= len(run):
+                continue
+            limit = len(" ".join(run[:n_fit + 1])) - 1
+            if best is None or limit < best[0]:
+                best = (limit, fit)
+    if best is None:
+        raise RuntimeError("hook_capacity: no sample overflowed the hook band")
+    return best
 
 
 def caption_band(h: int = 1920) -> tuple[int, int]:

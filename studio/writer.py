@@ -560,8 +560,16 @@ def word_budget_for(ch: Channel, ch_name: str, roles: list[str], pack: FactPack 
     return word_budget(sample, pv, roles, lo, hi)
 
 
+def hook_chars_for(ch: Channel) -> int:
+    """The hook's character limit, measured by rendering hooks into the channel's 2-line hook band."""
+    from . import assemble
+
+    kind = "original_v2" if (ch.kind == "original" and ch.original_v2_hook) else ch.kind
+    return assemble.hook_capacity(kind)[0]
+
+
 def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directives: list[str], *,
-                   budget: tuple[int, int]) -> str:
+                   budget: tuple[int, int], hook_chars: int) -> str:
     facts_block = _facts_chips_block(pack.facts)
     roles_str = ", ".join(slot["roles_template"])
     dir_block = "\n".join(f"- {d}" for d in directives[:4]) if directives else "- Maintain crisp 0-5s magnitude stake and strong Act-3 escalation."
@@ -591,7 +599,7 @@ def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directiv
         "calendar month, or 'a/an + unit' ('a second', 'an hour', 'a kilometer') outside `{q:<fact_id>|<verbatim clause>}`.\n"
         "2. PRE-SLICED `{q:<fact_id>|<clause>}` CHIPS: Copy your `{q:...}` tags DIRECTLY from the `VALID CHIP:` lines listed under each fact below (you may lowercase the chip's first letter mid-sentence, NEVER slice mid-clause on your own!). "
         "Use `{q:...}` ONLY for the 2 to 4 concrete numeric/factual measurements — explain the physical mechanism in your own vivid, active spoken words instead of pasting dry press-release definitions!\n"
-        "3. `hook_text`: 3 to 6 words (<= 36 characters after expansion) posing a concrete open tension; if it uses `{q:<fact_id>|<excerpt>}`, that exact clause must be spoken in Beat 1 and `<excerpt>` must end at the clause end.\n"
+        f"3. `hook_text`: 3 to 6 words (<= {hook_chars} characters after expansion: the check renders it and it must fit 2 lines) posing a concrete open tension; if it uses `{{q:<fact_id>|<excerpt>}}`, that exact clause must be spoken in Beat 1 and `<excerpt>` must end at the clause end.\n"
         f"4. 70-SECOND WORD BUDGET & AUTHORITY: Write 9 to 10 beats totaling {budget[0]} to {budget[1]} spoken words. The length "
         "check measures sounds, not words: numbers and long words take longer, so a script with several numbers stays near "
         f"{budget[0]}. When a length refusal names a word target measured on your script, that target wins. "
@@ -718,7 +726,7 @@ def _assemble_script_doc(
                 )
             used_open_texts.append(first_sent)
         openings.append({"lens": str(d.get("lens") or "hidden_mechanism"), "text": first_sent[:160]})
-    return {
+    doc = {
         "schema_version": "studio.script.v2",
         "channel": ch_name,
         "duration_mode": "deep_70s",
@@ -753,6 +761,13 @@ def _assemble_script_doc(
             "chosen": winner_idx,
         },
     }
+    # only the facts the script cites: an uncited fact would publish as a source out of context (FACT_UNUSED), and a
+    # writer cannot delete a fact the assembly attaches (live contest 2026-12-16: every draft was refused for it)
+    from .evidence import PH_RE
+
+    cited = {m.group(2).split("|", 1)[0] for m in PH_RE.finditer(json.dumps(doc, ensure_ascii=False)) if m.group(1) == "q"}
+    doc["facts"] = [f for f in doc["facts"] if f["id"] in cited]
+    return doc
 
 
 def _validate_candidate_doc(
@@ -977,7 +992,8 @@ def run_writers_room(
 
     if active_provider == "council" and active_council is not None:
         prompts_and_slots = [(_writer_prompt(pack, s_cfg, s_idx, directives,
-                                             budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack)), s_cfg)
+                                             budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack),
+                                             hook_chars=hook_chars_for(ch)), s_cfg)
                              for s_idx, s_cfg in enumerate(triad)]
         drafts = [snap_draft_quotes(d, facts_by_id) for d in active_council.write_drafts(prompts_and_slots)]
         critic_res = active_council.judge_council(drafts, facts_chips)
@@ -1015,7 +1031,8 @@ def run_writers_room(
     else:
         def _run_slot(args_pair: tuple[int, dict[str, Any]]) -> dict[str, Any]:
             s_idx, s_cfg = args_pair
-            w_prompt = _writer_prompt(pack, s_cfg, s_idx, directives, budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack))
+            w_prompt = _writer_prompt(pack, s_cfg, s_idx, directives, budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack),
+                                      hook_chars=hook_chars_for(ch))
             d = llm.complete_json(w_prompt, system="Return strictly valid JSON only. Zero prose outside JSON.")
             if not isinstance(d, dict):
                 raise WriterError(f"WRITER_MALFORMED_DRAFT:slot {s_idx} returned non-object JSON")
