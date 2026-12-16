@@ -1,6 +1,6 @@
 # Live script contest: design (board phase 2)
 
-Status: proposed 2026-12-16, waiting for the operator's approval.
+Status: approved by the operator 2026-12-16 ("Одобрявам").
 
 ## Intent
 
