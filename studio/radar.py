@@ -172,8 +172,9 @@ def score_discovery_item(title: str, summary: str = "", *, is_primary: bool = Fa
     return round(min(100.0, score), 1)
 
 
-def parse_feed_xml(xml_text: str, source: FeedSource) -> list[RadarItem]:
-    """Parse RSS 2.0 or Atom XML into scored `RadarItem` entries."""
+def parse_feed_xml(xml_text: str, source: FeedSource, *, keep_all: bool = False) -> list[RadarItem]:
+    """Parse RSS 2.0 or Atom XML into scored `RadarItem` entries. `keep_all` keeps the items the word score zeroes
+    (the hound sieves them itself and records why)."""
     try:
         root = ET.fromstring(xml_text.strip())
     except ET.ParseError:
@@ -189,7 +190,7 @@ def parse_feed_xml(xml_text: str, source: FeedSource) -> list[RadarItem]:
         if not title or not link:
             continue
         sc = score_discovery_item(title, desc, is_primary=(source.kind == "primary"))
-        if sc <= 0:
+        if sc <= 0 and not keep_all:
             continue
         prim = [link] if domain_allowed(link) else []
         items.append(
@@ -235,7 +236,7 @@ def parse_feed_xml(xml_text: str, source: FeedSource) -> list[RadarItem]:
         if not title or not link:
             continue
         sc = score_discovery_item(title, desc, is_primary=(source.kind == "primary"))
-        if sc <= 0:
+        if sc <= 0 and not keep_all:
             continue
         prim = [link] if domain_allowed(link) else []
         items.append(
