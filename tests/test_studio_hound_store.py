@@ -64,6 +64,22 @@ class HoundStoreTests(unittest.TestCase):
         self.assertEqual(card["parts"], [{"n": 1, "covers": "x"}])
         self.assertEqual(card["status"], "reserve")
 
+    def test_write_takes_the_hound_topic_only_when_none_is_given(self):
+        from studio import cli
+        cid = self._card("pulsar spin", 7)
+        hound_store.set_status(self.ledger, cid, "chosen")
+        self.assertEqual(cli._hound_topic(self.ledger, None), ("pulsar spin", cid))
+        self.assertEqual(cli._hound_topic(self.ledger, "titan rain"), ("titan rain", None))
+
+    def test_a_card_is_used_only_after_a_good_write(self):
+        from studio import cli
+        cid = self._card("pulsar spin", 7)
+        cli._hound_used(self.ledger, cid, {"ok": False})
+        self.assertEqual(hound_store.get_card(self.ledger, cid)["status"], "reserve")
+        cli._hound_used(self.ledger, cid, {"ok": True, "script": "x.json"})
+        self.assertEqual(hound_store.get_card(self.ledger, cid)["status"], "used")
+        self.assertIsNone(cli._hound_topic(self.ledger, None)[0])
+
 
 if __name__ == "__main__":
     unittest.main()

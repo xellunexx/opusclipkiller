@@ -1246,15 +1246,36 @@ def cmd_radar(a: argparse.Namespace) -> int:
     return _out({"ok": True, "count": len(items), "items": [x.to_dict() for x in items]})
 
 
+def _hound_topic(ledger: Ledger, explicit: str | None) -> tuple[str | None, str | None]:
+    """The topic a write uses: the one given, else the operator's chosen hound card, else the best card in the reserve."""
+    if explicit and explicit.strip():
+        return explicit, None
+    from . import hound_store
+
+    hound_store.ensure(ledger)
+    card = hound_store.next_topic(ledger)
+    return (card["topic"], card["card_id"]) if card else (None, None)
+
+
+def _hound_used(ledger: Ledger, card_id: str | None, res: dict) -> None:
+    if card_id and res.get("ok"):
+        from . import hound_store
+
+        hound_store.set_status(ledger, card_id, "used", str(res.get("script") or ""))
+
+
 def cmd_write(a: argparse.Namespace) -> int:
     """Automated 3-Layer 70s Writers' Room tournament + 3-Seat Multi-Model Council + Evidence/Craft gate check."""
     from . import writer
 
+    led = Ledger()
+    topic, card_id = _hound_topic(led, a.topic)
     try:
         res = writer.run_writers_room(
             ch_name=a.channel,
-            topic=a.topic,
+            topic=topic,
             use_radar=bool(getattr(a, "use_radar", False)),
+            ledger=led,
             out_path=Path(a.out) if a.out else None,
             provider=a.provider,
             auto_fallback=not bool(getattr(a, "no_provider_fallback", False)),
@@ -1262,7 +1283,8 @@ def cmd_write(a: argparse.Namespace) -> int:
         )
     except writer.WriterError as exc:
         return _out({"ok": False, "stage": "writer", "problems": [str(exc)]})
-    return _out(res)
+    _hound_used(led, card_id, res)
+    return _out({**res, "hound_card": card_id} if card_id else res)
 
 
 def cmd_council_auth(a: argparse.Namespace) -> int:
@@ -1321,10 +1343,11 @@ def cmd_auto(a: argparse.Namespace) -> int:
     if not getattr(a, "render_only", False) and not getattr(a, "force", False) and not slot.get("due", True):
         return _out({"ok": True, "skipped": "not_due", "channel": ch_name, "slot": slot, "sweep": sweep_res})
 
+    topic, card_id = _hound_topic(ledger, a.topic)
     try:
         wr_res = writer.run_writers_room(
             ch_name=ch_name,
-            topic=a.topic,
+            topic=topic,
             use_radar=bool(getattr(a, "use_radar", False)),
             ledger=ledger,
             provider=a.provider,
@@ -1334,6 +1357,7 @@ def cmd_auto(a: argparse.Namespace) -> int:
         return _out({"ok": False, "stage": "write", "problems": [str(exc)]})
     if not wr_res.get("ok"):
         return _out(wr_res)
+    _hound_used(ledger, card_id, wr_res)
 
     render_buf = io.StringIO()
     with redirect_stdout(render_buf):
