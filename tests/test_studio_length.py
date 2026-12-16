@@ -45,3 +45,34 @@ class MeasuredGate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LengthTargets(unittest.TestCase):
+    """Measured 2026-12-16, live contest ct-20261216T204259-28dca9: all five drafts followed the writer's fixed
+    "178 to 192 spoken words" and the gate measured them at 77.5-87.1 s against 63.0-72.2 s. Length depends on the
+    sounds (numbers read as several words), so the target comes from the gate's own model and the script's own pace."""
+
+    def test_a_length_refusal_names_a_word_target_measured_on_that_script(self):
+        p = sc.length_problems(87.1, min_sec=58.0, max_sec=78.0, words=184)[0]
+        lo, hi = 58.0 / (1 - sc.EST_ERR), 78.0 / (1 + sc.EST_ERR)
+        self.assertIn(f"about {round(184 * (lo + hi) / 2 / 87.1)} spoken words", p)
+
+    def test_without_a_word_count_it_names_seconds_only(self):
+        p = sc.length_problems(87.1, min_sec=58.0, max_sec=78.0)[0]
+        self.assertIn("cut about 15 s", p)
+        self.assertNotIn("spoken words", p)
+
+    def test_the_word_budget_follows_the_gate_model(self):
+        roles = ["hook", "setup", "twist", "mechanism", "mechanism", "escalation", "climax", "payoff", "loop"]
+        text = "Your phone could not reach it before lunch, because light itself needs a whole day to get there."
+        lo, hi = sc.word_budget(text, 0.887, roles, 58.0, 78.0)
+        self.assertLess(lo, hi)
+        spw = sc.estimate_seconds(text) * 0.887 * sc.DEEP70S_PAUSE_FACTOR / len(text.split())
+        est_hi = hi * spw + sum(__import__("studio.voice", fromlist=["x"]).beat_gaps(len(roles), 2, climax=6, deep_70s=True))
+        self.assertLessEqual(est_hi, 78.0 / (1 + sc.EST_ERR))
+        old = sc.DEEP70S_PAUSE_FACTOR
+        try:  # the budget moves when the gate's model moves
+            sc.DEEP70S_PAUSE_FACTOR = old * 1.2
+            self.assertLess(sc.word_budget(text, 0.887, roles, 58.0, 78.0)[1], hi)
+        finally:
+            sc.DEEP70S_PAUSE_FACTOR = old

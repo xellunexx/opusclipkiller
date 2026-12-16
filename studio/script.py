@@ -458,16 +458,33 @@ def duration_bounds(script: Any, ch: Any = None) -> tuple[float, float]:
     return MIN_SEC, MAX_SEC
 
 
-def length_problems(est: float, *, min_sec: float = MIN_SEC, max_sec: float = MAX_SEC) -> list[str]:
+def length_problems(est: float, *, min_sec: float = MIN_SEC, max_sec: float = MAX_SEC, words: int | None = None) -> list[str]:
     """Refuse an estimate whose error band reaches outside [min_sec, max_sec]: a render that fails QC on length wastes
-    the whole picture step (measured 2026-12-04)."""
+    the whole picture step (measured 2026-12-04). With the script's word count the fix names a word target measured
+    on that script's own pace: the same word count is 77 s for one topic and 66 s for another (numbers, long words)."""
     lo, hi = min_sec / (1 - EST_ERR), max_sec / (1 + EST_ERR)
     if lo <= est <= hi:
         return []
-    # 2.9 spoken words per second: mean of the same 4 renders (2.73-3.02; spoken words, numbers read out)
-    fix = (f"cut about {math.ceil(est - hi)} s of narration (about {math.ceil((est - hi) * 2.9)} spoken words; a "
-           "number is read as several words)" if est > hi else f"add about {math.ceil(lo - est)} s of narration")
+    fix = f"cut about {math.ceil(est - hi)} s of narration" if est > hi else f"add about {math.ceil(lo - est)} s of narration"
+    if words and est > 0:
+        fix += (f": this script is {words} spoken words at {est:.1f} s, so write about {round(words * (lo + hi) / 2 / est)} "
+                "spoken words (measured on this script; a number is read as several words)")
     return [f"NARRATION_LENGTH:{est:.1f}s estimated, allowed {lo:.1f}-{hi:.1f}s | fix: {fix}"]
+
+
+def word_budget(sample_text: str, pace_val: float, roles: list, min_sec: float, max_sec: float) -> tuple[int, int]:
+    """Spoken words that fit the deep_70s window under this gate's own model: the seconds per word of `sample_text`
+    (the channel's own 70 s scripts) as total_estimated_seconds counts them, after the beat gaps. A word budget written
+    by hand went stale when the model gained DEEP70S_PAUSE_FACTOR (live contest 2026-12-16: 5 of 5 drafts too long)."""
+    from .voice import beat_gaps
+
+    n = len(sample_text.split())
+    spw = estimate_seconds(sample_text) * pace_val * DEEP70S_PAUSE_FACTOR / n
+    twist = roles.index("twist") if "twist" in roles else None
+    climax = roles.index("climax") if "climax" in roles else None
+    gaps = sum(beat_gaps(len(roles), twist, climax=climax, deep_70s=True))
+    lo, hi = min_sec / (1 - EST_ERR), max_sec / (1 + EST_ERR)
+    return math.ceil((lo - gaps) / spw), math.floor((hi - gaps) / spw)
 
 
 def measured_length_problems(audio_s: float, *, min_sec: float = MIN_SEC, max_sec: float = MAX_SEC) -> list[str]:
@@ -705,7 +722,9 @@ def validate(script, *, expected_channel: str, kind: str = "mode_b",
     if new_short:
         problems += duration_mode_problems(script, ch, kind=kind)
     min_s, max_s = duration_bounds(script, ch)
-    problems += length_problems(total_estimated_seconds(script, pace), min_sec=min_s, max_sec=max_s)
+    spoken = getattr(script, "narration", None) or " ".join(b.text for b in script.beats)
+    problems += length_problems(total_estimated_seconds(script, pace), min_sec=min_s, max_sec=max_s,
+                                words=len(spoken.split()))
     if enforce_beat1_punch:
         raw_b1 = raw_script.beats[0].text if (raw_script is not None and getattr(raw_script, "beats", None)) else None
         problems += beat1_punch_problems(script, pace, raw_beat1=raw_b1)

@@ -2,6 +2,42 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-16: The writers' word budget comes from the gate's own length model
+
+Operator: "Да, оправи го".
+
+- **Illness.** The writers' rule said "178 to 192 spoken words", written by hand. Today the length estimate gained the
+  pause factor (x1.18), and by that model 182-186 words came to 77-87 s against an allowed 63.0-72.2 s. The length
+  refusal's fix used a fixed 2.9 words per second. The repair prompt carried both the old budget and "cut N words",
+  and the finals kept their length.
+- **Fix, one source of truth for length.**
+  - `script.word_budget()` computes the spoken words that fit the window from the gate's own model: the seconds per
+    word of the channel's own 70 s scripts under `total_estimated_seconds`, after the beat gaps.
+  - `writer.word_budget_for()` feeds every writer prompt (writers room and contest). The budget is now 157-180 words,
+    and it moves when the model moves.
+  - `length_problems(words=)`: a length refusal names a word target measured on that script ("this script is 184
+    spoken words at 87.1 s, so write about 143"). The writer prompt says that target wins over the budget.
+- **Measured, same card (Voyager 1, one light-day):**
+
+  | | Before (`ct-...204259-28dca9`) | After (`ct-...205355-224245`, 6 min 3 s) |
+  |---|---|---|
+  | Drafts | 182-186 words | 160-162 words |
+  | Gate estimate | 77.5-87.1 s | 69.4-73.8 s |
+  | Out for length | 5 of 5 | 1 of 5 |
+  | Valid scripts | 0 | 2 |
+
+  - In the after run, the one out for length was in the window before its repair; the repair made it longer.
+  - 10 ballots and the lead scored. Winner A (audio pair) has a peer mean of 5.63, the lead gave it 6.0. The lead
+    caught a one-way versus round-trip light-time mix-up.
+  - The contest waits for the operator.
+- **Still open, not fixed here.**
+  - `HOOK_TOO_TALL`: a 34-character hook wraps to 3 rows. The writer's "<= 36 characters" rule is another hand-written
+    limit.
+  - `FACT_UNUSED` refuses every draft, because the script is assembled with all 7 pack facts, so "or delete it" cannot
+    be done.
+- Tests: 4 new (length targets, the budget moves with the model, the prompt carries the derived budget). Full suite:
+  628 OK.
+
 ## 2026-12-16: The script contest runs by itself, live on the board, and waits for the operator
 
 Spec `docs/superpowers/specs/2026-12-16-script-contest-live-design.md` (approved: "Одобрявам"), plan

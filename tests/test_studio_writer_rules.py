@@ -24,11 +24,18 @@ class WriterRules(unittest.TestCase):
     def test_writer_prompt_carries_whole_sentence_rules(self):
         pack = writer.FactPack(topic_key="pulsar", topic_query="pulsar", pillar_id="p", visual_mode="footage",
                                footage_query="pulsar", facts=[], pages={})
-        p = writer._writer_prompt(pack, SLOT, 0, [])
+        p = writer._writer_prompt(pack, SLOT, 0, [], budget=(150, 170))
         self.assertIn("complete sentence", p)
+        self.assertIn("150 to 170 spoken words", p)
+        self.assertNotIn("178 to 192", p)  # the hand-written budget the live contest measured as too long
         self.assertIn("answer", p)
         self.assertIn("14 words", p)
         self.assertNotIn("open momentum", p)
+
+    def test_the_budget_comes_from_the_channels_own_70s_scripts(self):
+        from studio.config import channel
+        lo, hi = writer.word_budget_for(channel("mode_b"), "mode_b", SLOT["roles_template"], None)
+        self.assertTrue(100 < lo < hi < 200, (lo, hi))
 
     def test_critic_scores_questions_answered(self):
         p = writer._critic_prompt([{"beats": [{"role": "hook", "text": "Can anything catch it?"}]}])

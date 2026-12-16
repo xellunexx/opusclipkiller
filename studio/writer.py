@@ -539,7 +539,29 @@ def _facts_chips_block(facts: list[FactQuote]) -> str:
     return "\n".join(lines)
 
 
-def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directives: list[str]) -> str:
+def word_budget_for(ch: Channel, ch_name: str, roles: list[str], pack: FactPack | None) -> tuple[int, int]:
+    """The writers' word budget from the gate's own length model, at the pace of the channel's own 70 s scripts
+    (the pack's quotes if there are none yet)."""
+    from .script import duration_bounds, word_budget
+
+    texts = []
+    for p in sorted((DATA / "scripts" / ch_name).glob("*.json"))[-12:]:
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if d.get("duration_mode") == "deep_70s":
+            texts.append(" ".join(_strip_q_markup(b.get("text")) for b in d.get("beats") or [] if isinstance(b, dict)))
+    sample = " ".join(texts) or " ".join(f.quote for f in (pack.facts if pack else []))
+    if not sample.strip():
+        raise WriterError("WORD_BUDGET:no 70 s script and no fact to measure the pace on")
+    pv = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine, deep_70s=True)
+    lo, hi = duration_bounds(type("S", (), {"duration_mode": "deep_70s"})(), ch)
+    return word_budget(sample, pv, roles, lo, hi)
+
+
+def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directives: list[str], *,
+                   budget: tuple[int, int]) -> str:
     facts_block = _facts_chips_block(pack.facts)
     roles_str = ", ".join(slot["roles_template"])
     dir_block = "\n".join(f"- {d}" for d in directives[:4]) if directives else "- Maintain crisp 0-5s magnitude stake and strong Act-3 escalation."
@@ -570,7 +592,9 @@ def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directiv
         "2. PRE-SLICED `{q:<fact_id>|<clause>}` CHIPS: Copy your `{q:...}` tags DIRECTLY from the `VALID CHIP:` lines listed under each fact below (you may lowercase the chip's first letter mid-sentence, NEVER slice mid-clause on your own!). "
         "Use `{q:...}` ONLY for the 2 to 4 concrete numeric/factual measurements — explain the physical mechanism in your own vivid, active spoken words instead of pasting dry press-release definitions!\n"
         "3. `hook_text`: 3 to 6 words (<= 36 characters after expansion) posing a concrete open tension; if it uses `{q:<fact_id>|<excerpt>}`, that exact clause must be spoken in Beat 1 and `<excerpt>` must end at the clause end.\n"
-        "4. 70-SECOND WORD BUDGET & AUTHORITY: Write 9 to 10 beats totaling 178 to 192 spoken words (~70-75 seconds on Kokoro `am_michael` with 0.34-0.42s natural breathing air between beats). "
+        f"4. 70-SECOND WORD BUDGET & AUTHORITY: Write 9 to 10 beats totaling {budget[0]} to {budget[1]} spoken words. The length "
+        "check measures sounds, not words: numbers and long words take longer, so a script with several numbers stays near "
+        f"{budget[0]}. When a length refusal names a word target measured on your script, that target wins. "
         "Include AT LEAST 2 distinct physical magnitude measurements (`{q:...}` containing a number + physical unit like years, kilometers, degrees, tons, or hours — not merely a calendar year!), one in Beat 1/2 and a bigger one in Act 3. "
         "Beat 1 (`hook`) <= 24 words when Beat 1 embeds `{q:...}` (or <= 15 words if Beat 1 is pure prose without `{q:...}`), opening strictly as `OPENING_KIND` (`question` ends with `?`; `command` starts with an imperative verb like Watch/Send/Picture/Step/Look; `you` addresses you/your in sentence 1; `scene` starts with Right now/Tonight/Here; `statement` makes a direct factual claim). "
         "Final beat (`loop`) MUST be ONE complete sentence of <= 8 words that repeats a key word of Beat 1 (an echo, "
@@ -952,7 +976,9 @@ def run_writers_room(
             return default
 
     if active_provider == "council" and active_council is not None:
-        prompts_and_slots = [(_writer_prompt(pack, s_cfg, s_idx, directives), s_cfg) for s_idx, s_cfg in enumerate(triad)]
+        prompts_and_slots = [(_writer_prompt(pack, s_cfg, s_idx, directives,
+                                             budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack)), s_cfg)
+                             for s_idx, s_cfg in enumerate(triad)]
         drafts = [snap_draft_quotes(d, facts_by_id) for d in active_council.write_drafts(prompts_and_slots)]
         critic_res = active_council.judge_council(drafts, facts_chips)
         winner_idx = _safe_int(critic_res.get("winner_index"), 0)
@@ -989,7 +1015,7 @@ def run_writers_room(
     else:
         def _run_slot(args_pair: tuple[int, dict[str, Any]]) -> dict[str, Any]:
             s_idx, s_cfg = args_pair
-            w_prompt = _writer_prompt(pack, s_cfg, s_idx, directives)
+            w_prompt = _writer_prompt(pack, s_cfg, s_idx, directives, budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack))
             d = llm.complete_json(w_prompt, system="Return strictly valid JSON only. Zero prose outside JSON.")
             if not isinstance(d, dict):
                 raise WriterError(f"WRITER_MALFORMED_DRAFT:slot {s_idx} returned non-object JSON")

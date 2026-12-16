@@ -183,7 +183,7 @@ def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger) -> d
 
 def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_name) -> dict | None:
     sup, hostile = PERSONAS[pair]
-    base = _strip_stage(writer._writer_prompt(pack, slot, idx, []))
+    base = _strip_stage(writer._writer_prompt(pack, slot, idx, [], budget=writer.word_budget_for(ch, ch_name, slot["roles_template"], pack)))
     head = f"PAIR:{pair}\n"
     try:
         _pair_state(ledger, cid, pair, state="drafting")
@@ -470,7 +470,8 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                                                                            pages=pack.pages, allow_repeat_cast=True)
                 chk = {"doc": doc, "blocking": blocking, "advice": advice, "est_sec": est}
             else:  # send_back: one repair call with the operator's note, re-checked, not re-scored
-                base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), []))
+                base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), [], budget=writer.word_budget_for(
+                    ch, ch_name, cur["slot"]["roles_template"], pack)))
                 try:
                     final = _draft_from(runner.complete_json(
                         f"STAGE:CONTEST_REPAIR\nPAIR:{pair}\nMEMBER:{pair}-H\nThe operator sends your script back with "
