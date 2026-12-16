@@ -39,10 +39,12 @@ class Pack(unittest.TestCase):
                          ["cosmic_deep_horizon", "cosmic_dissonant_horizon", "cosmic_tension_pulse",
                           "cosmic_wonder_drift", "economic_pulse_bed", "mystery_reveal_bed"])
         effects = sorted(k for k, v in kinds.items() if v == "sfx")
-        self.assertEqual([k for k in effects if not k.startswith("sfx_ladder_")],
+        self.assertEqual([k for k in effects if not k.startswith(("sfx_ladder_", "sfx_pulse_train_"))],
                          ["sfx_glitch_snap", "sfx_heartbeat_thump", "sfx_ras_transient",
                           "sfx_riser_dissonant", "sfx_riser_tension", "sfx_sub_drop",
                           "sfx_text_pop", "sfx_whoosh_fast"])
+        self.assertEqual([k for k in effects if k.startswith("sfx_pulse_train_")],   # a listen pause: real spin rates
+                         [sfxsynth.pulse_train_id(r) for r in sfxsynth.PULSE_RATES])
         steps = range(1, sfxsynth.LADDER_STEPS + 1)      # the zoom-out ladder: a build-up and a note per jump
         self.assertEqual([k for k in effects if k.startswith("sfx_ladder_")],
                          sorted(["sfx_ladder_count", *(sfxsynth.ladder_riser_id(k) for k in steps),

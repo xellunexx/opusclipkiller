@@ -300,3 +300,12 @@ tracks:
   license_url: https://creativecommons.org/publicdomain/zero/1.0/
   title: Ladder Note 8
   artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_pulse_train_716
+  kind: sfx
+  mood: sfx
+  path: sfx_pulse_train_716.wav
+  sha256: d880e90065e620e28a705cdc0c75393ec02c450cad99460bb8c4b213471b5564
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Pulse Train 716 per second
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)

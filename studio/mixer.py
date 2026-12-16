@@ -44,6 +44,7 @@ TWIST_DROPOUT_FADE_SEC = 0.015  # 15 ms smooth ramp eliminates hard-step +38..+4
 GAINS_DB = {"sfx_sub_drop": -8.0, "sfx_whoosh_fast": -13.0, "sfx_riser_tension": -12.0, "sfx_text_pop": -12.0,
             "sfx_glitch_snap": -11.0, "sfx_heartbeat_thump": -13.0, "sfx_ras_transient": -10.5,
             "sfx_riser_dissonant": -11.5}
+LISTEN_GAIN_DB = -9.0   # a listen-pause sound plays alone in the silence: under the hook hit's -8
 
 
 @dataclass(frozen=True)

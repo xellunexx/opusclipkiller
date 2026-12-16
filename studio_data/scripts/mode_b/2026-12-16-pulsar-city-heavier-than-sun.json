@@ -52,7 +52,7 @@
     {
       "role": "twist",
       "footage": "neutron star scale",
-      "text": "Only the core survives, a ball the size of a city, {q:f_city|but with up to twice the mass of the sun squeezed inside}."
+      "text": "Only the core survives, city-sized, {q:f_city|but with up to twice the mass of the sun squeezed inside}."
     },
     {
       "role": "mechanism",
@@ -62,27 +62,32 @@
     {
       "role": "escalation",
       "footage": "spinning pulsar beams",
-      "text": "Then it spins, sweeping beams from its magnetic poles. {q:f_beam|If that beam sweeps over Earth, we see it as a regular pulse of light}."
+      "text": "Then it spins, and {q:f_spin|the fastest spinning pulsar has been clocked at a rate of 716 times per second}. Picture your city spinning like that, in the blink of an eye, forever. Listen.",
+      "listen": {
+        "sound": "sfx_pulse_train_716",
+        "sec": 2.4,
+        "label": "One click per turn, at its real speed"
+      }
     },
     {
       "role": "escalation",
       "footage": "pulsar magnetic field",
-      "text": "What drives those beams? A magnet. {q:f_field|In a typical neutron star, the magnetic field is trillions of times that of the Earth's magnetic field}."
+      "text": "Each click is its beam sweeping past us. What drives those beams? A magnet. {q:f_field|In a typical neutron star, the magnetic field is trillions of times that of the Earth's magnetic field}."
     },
     {
       "role": "climax",
       "footage": "pulsar gravity wireframe",
-      "text": "What is stranger than that magnet? Its gravity. {q:f_warp|The pulsar is so dense its gravity warps nearby space-time}."
+      "text": "Stranger still? Its gravity. {q:f_warp|The pulsar is so dense its gravity warps nearby space-time}."
     },
     {
       "role": "payoff",
       "footage": "pulsar hot spots",
-      "text": "That warp lets NASA weigh a pulsar. A team {q:f_j0030|found that J0030 is 1.4 times the Sun’s mass}."
+      "text": "That warp lets us weigh it. NASA {q:f_j0030|found that J0030 is 1.4 times the Sun’s mass}."
     },
     {
       "role": "payoff",
       "footage": "neutron star core",
-      "text": "So pulsars test gravity and matter at their limits. Yet {q:f_mystery|the states of matter at neutron stars' inner cores remains a mystery}."
+      "text": "Yet {q:f_mystery|the states of matter at neutron stars' inner cores remains a mystery}."
     },
     {
       "role": "loop",
@@ -107,11 +112,6 @@
       "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
     },
     {
-      "id": "f_beam",
-      "quote": "If that beam sweeps over Earth, we see it as a regular pulse of light.",
-      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
-    },
-    {
       "id": "f_field",
       "quote": "In a typical neutron star, the magnetic field is trillions of times that of the Earth's magnetic field; however, in a magnetar, the magnetic field is another 1000 times stronger.",
       "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
@@ -130,6 +130,11 @@
       "id": "f_mystery",
       "quote": "The states of matter at neutron stars' inner cores remains a mystery.",
       "source_url": "https://svs.gsfc.nasa.gov/20267"
+    },
+    {
+      "id": "f_spin",
+      "quote": "Answer: The fastest spinning pulsar has been clocked at a rate of 716 times per second.",
+      "source_url": "https://public.nrao.edu/ask/how-fast-can-a-pulsar-spin/"
     }
   ],
   "description": "A pulsar is a ball the size of a city, {q:f_city|but with up to twice the mass of the sun squeezed inside}. NASA footage shows how it is born, spins and bends space-time.",

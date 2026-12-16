@@ -550,6 +550,26 @@ def sfx_ladder_count() -> np.ndarray:
     return _peak_norm(_fade(_stereo(x * np.sqrt(0.5 - 0.5 * pan), x * np.sqrt(0.5 + 0.5 * pan)), 0.001, 0.01), -4.0)
 
 
+PULSE_TRAIN_SEC = 2.0
+PULSE_RATES = (716,)   # shortcut: one entry per real spin rate a script quotes; add a rate, then `audio-pack --build`
+
+
+def sfx_pulse_train(rate_hz: float) -> np.ndarray:
+    """A pulsar heard the way radio astronomers play one: one short click per turn, at the measured rate, not sped
+    up. Above about 30 a second the clicks fuse into a tone whose pitch is the spin rate."""
+    n = int(PULSE_TRAIN_SEC * SR)
+    width = int(0.0005 * SR)
+    click = 0.5 - 0.5 * np.cos(TAU * np.arange(width) / width)
+    x = np.zeros(n)
+    for k in range(int(PULSE_TRAIN_SEC * rate_hz)):
+        _add(x, click, int(round(k * SR / rate_hz)))
+    return _peak_norm(_fade(_stereo(x, x), 0.08, 0.35), -6.0)
+
+
+def pulse_train_id(rate_hz: int) -> str:
+    return f"sfx_pulse_train_{rate_hz}"
+
+
 def ladder_riser_id(step: int) -> str:
     return f"sfx_ladder_riser_{step}"
 
@@ -584,6 +604,8 @@ PACK: dict[str, dict[str, Any]] = {
                             "title": f"Ladder Riser {k}"} for k in range(1, LADDER_STEPS + 1)},
     **{ladder_note_id(k): {"fn": partial(sfx_ladder_note, k), "kind": "sfx", "mood": "sfx",
                            "title": f"Ladder Note {k}"} for k in range(1, LADDER_STEPS + 1)},
+    **{pulse_train_id(r): {"fn": partial(sfx_pulse_train, r), "kind": "sfx", "mood": "sfx", "sec": PULSE_TRAIN_SEC,
+                           "title": f"Pulse Train {r} per second"} for r in PULSE_RATES},
 }
 
 

@@ -104,6 +104,28 @@ class Visual(BaseModel):
         return self
 
 
+class Listen(BaseModel):
+    """A pause after the beat: the voice stops for `sec` seconds, a studio sound (`sound`, a pack sfx id) plays in it
+    and `label` sits on screen. The label holds no digits: a number on screen must be a quoted clause of a beat."""
+    model_config = ConfigDict(extra="forbid")
+    sound: str
+    sec: float = Field(ge=1.0, le=3.0)
+    label: str = Field(min_length=3, max_length=48)
+
+    @model_validator(mode="after")
+    def _known(self):
+        from .sfxsynth import PACK
+
+        meta = PACK.get(self.sound)
+        if meta is None or meta["kind"] != "sfx":
+            raise ValueError(f"listen.sound {self.sound!r} is not a studio sound effect (studio/sfxsynth.py PACK)")
+        if self.sec < float(meta.get("sec", 0.0)):
+            raise ValueError(f"listen.sec {self.sec} is shorter than the sound ({meta['sec']} s)")
+        if any(c.isdigit() for c in self.label):
+            raise ValueError("listen.label may not hold digits: say the number in the beat, as a quote")
+        return self
+
+
 class Beat(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=3, max_length=1200)
@@ -112,6 +134,7 @@ class Beat(BaseModel):
     # What the beat does in the story. Optional on standard scripts; deep_70s requires two-wave twist + climax roles.
     role: BeatRole | None = None
     insert: SceneInsert | None = Field(default=None, description="Phase-2 Hybrid HyperFrames insert span (mode_b)")
+    listen: Listen | None = Field(default=None, description="a pause after the beat with a sound and a note")
 
     @field_validator("text")
     @classmethod
@@ -351,6 +374,8 @@ class Script(BaseModel):
         dup = {x for x in vids + fids if (vids + fids).count(x) > 1}
         if dup:
             raise ValueError(f"ids must be unique across visuals and facts: {sorted(dup)}")
+        if self.beats and self.beats[-1].listen is not None:
+            raise ValueError("the last beat cannot hold a listen pause: the Short would end in silence")
         return self
 
     @property
@@ -405,14 +430,22 @@ def total_estimated_seconds(script: Any, pace_val: float) -> float:
     """Whole-script spoken estimate including extra documentary breathing gaps between `deep_70s` beats."""
     text = getattr(script, "narration", None) or " ".join(b.text.strip() for b in (getattr(script, "beats", ()) or ()))
     base = estimate_seconds(text) * pace_val
+    holds = beat_holds(script)
     if getattr(script, "duration_mode", "standard") == "deep_70s":
         from .voice import beat_gaps  # the same gaps the voice puts between beats
 
         roles = [getattr(b, "role", None) for b in (getattr(script, "beats", ()) or ())]
         twist = roles.index("twist") if "twist" in roles else None
         climax = roles.index("climax") if "climax" in roles else None
-        base = base * DEEP70S_PAUSE_FACTOR + sum(beat_gaps(len(roles), twist, climax=climax, deep_70s=True))
-    return base
+        return base * DEEP70S_PAUSE_FACTOR + sum(beat_gaps(len(roles), twist, climax=climax, deep_70s=True,
+                                                           holds=holds))
+    return base + sum(holds)
+
+
+def beat_holds(script: Any) -> list[float]:
+    """Seconds of listen pause after each beat (0.0 where there is none)."""
+    return [float(b.listen.sec) if getattr(b, "listen", None) is not None else 0.0
+            for b in (getattr(script, "beats", ()) or ())]
 
 
 def duration_bounds(script: Any, ch: Any = None) -> tuple[float, float]:

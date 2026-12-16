@@ -62,6 +62,37 @@ render (`mode_b-ill-planet-felt-not-seen-20261216T164138Z`).
   planned shot because `max_hold` was the shot's own length. Now a shot may hold its longest sentence +
   `HOLD_SLACK_SEC` (1.5 s); a longer group is cut at its sentence ends (never under `SPLIT_FLOOR_SEC`, 0.8 s), and QC
   checks each shot against that same limit (`shot_hold_limits`). Tests in `test_studio_sentence_cuts.py`.
+- **Listen moment: a pause in which the viewer hears the pulsar spin (operator, 2026-12-16):**
+  - **The operator's idea:** "your city spinning 716 times in a blink of an eye, forever", with the sound of a
+    spinning neutron star.
+  - **Script:** a beat may carry `listen: {sound, sec, label}` (`studio/script.py` `Listen`):
+    - The voice holds `sec` seconds (1-3) of silence after the beat (`voice.beat_gaps(holds=)`). The length estimate
+      counts it, as `script.beat_holds`.
+    - The studio sound plays in that silence (`mixer.LISTEN_GAIN_DB` -9 dB).
+    - `label` shows as a badge for the pause and goes through QC's screen checks with the other badges.
+    - Refused:
+      - an unknown sound, or a sound longer than the pause;
+      - digits in the label: a number on screen must be a quoted clause;
+      - a pause on the last beat;
+      - a channel without vo_chain and sfx_enabled (LISTEN_NEEDS_MIX).
+  - **Sound:** `sfxsynth.sfx_pulse_train(716)` gives one 0.5 ms click per turn at the measured rate, not sped up. At
+    that rate the clicks fuse into a 716 Hz tone. It is in the studio's CC0 pack (`audio-pack --build`), and no
+    other pack file changed.
+  - **Not used:** the operator's own screen recording. Its sound is silent (-59 dBFS), and the picture is a capture
+    of another channel's video.
+  - **Fact:** NRAO, *"Answer: The fastest spinning pulsar has been clocked at a rate of 716 times per second."*
+    (public.nrao.edu/ask/how-fast-can-a-pulsar-spin).
+  - **Pulsar script:**
+    - The spin beat, then "Listen.", then 2.4 s of tone; the next beat opens "Each click is its beam sweeping past
+      us."
+    - Cut for length: the beam quote, "So pulsars test gravity and matter at their limits.", "a ball the size of a
+      city", and the "What is stranger" and "NASA weigh a pulsar" phrasing.
+  - **Measured on render `mode_b-pulsar-city-heavier-than-sun-20261216T190442Z`:**
+    - QC passed, voice 70.51 s, 18 shots, no cut mid-sentence.
+    - Pause 36.25-38.65 s (2.40 s); the loudest pitch in it is 715.7 Hz, at -20.1 dBFS against -17.3 for the Short.
+    - The note is on screen 36.30-38.60 s; one shot holds the pause and the next starts as the voice returns.
+  - Tests: `tests/test_studio_listen_moment.py`. `test_studio_viral_audio` now also lists the pulse trains. Full
+    suite 554 OK.
 - **The gate checks truth and fit, never taste (`studio/gate.py`; operator, 2026-12-16):**
   - **The operator's words:** "the creative end of the pipe must have no such rules; the script is approved by the
     panel and me, then goes to visualization".

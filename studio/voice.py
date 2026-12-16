@@ -333,6 +333,7 @@ def beat_gaps(
     climax: int | None = None,
     anchor_after: int | None = None,
     deep_70s: bool = False,
+    holds: list[float] | None = None,
 ) -> list[float]:
     base_gap = DEEP70S_BEAT_GAP_SEC if deep_70s else BEAT_GAP_SEC
     tw_gap = DEEP70S_TWIST_GAP_SEC if deep_70s else TWIST_GAP_SEC
@@ -347,6 +348,8 @@ def beat_gaps(
             out.append(base_gap)
     if anchor_after is not None and 0 <= anchor_after + 1 < n and (anchor_after + 1) not in (twist, climax):
         out[anchor_after + 1] = max(base_gap, POST_ANCHOR_GAP_SEC)
+    for i, hold in enumerate((holds or [])[: n - 1]):   # a listen pause after beat i is the silence before beat i+1
+        out[i + 1] = max(out[i + 1], float(hold))
     return out
 
 
@@ -376,6 +379,7 @@ def make_voice_beats(
     stability: float | None = None,
     similarity: float | None = None,
     deep_70s: bool | None = None,
+    holds: list[float] | None = None,
 ) -> tuple[Path, dict]:
     """Speak the Short beat by beat (one TTS child process), cut the dead air inside each beat, and join the beats with
     chosen gaps into vo.wav (24 kHz mono). Returns (wav, info): info["beats"] are the exact [start, end] of each
@@ -389,7 +393,7 @@ def make_voice_beats(
     (workdir / "narration.txt").write_text(" ".join(b.strip() for b in beats), encoding="utf-8")
     is_deep70s = bool(roles and any(r in ("escalation", "climax", "payoff") for r in roles if r)) if deep_70s is None else bool(deep_70s)
     speeds, stabs = role_prosody(roles, len(beats), speed, stability, twist=twist, climax=climax)
-    gaps = beat_gaps(len(beats), twist, climax=climax, anchor_after=anchor_after, deep_70s=is_deep70s)
+    gaps = beat_gaps(len(beats), twist, climax=climax, anchor_after=anchor_after, deep_70s=is_deep70s, holds=holds)
     insts = [instruct] * len(beats)
     plan = workdir / "vo_plan.json"
     plan.write_text(json.dumps({

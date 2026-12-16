@@ -15,7 +15,7 @@ from . import assemble, craft, diversity, gate, flight, hf, hook_audit, ideas, l
 from .config import DATA, MUSIC_FILE, channel, load_channels
 from .footage import nearest_first, pick_shot
 from .ledger import Ledger, utc_now
-from .script import duration_bounds, load_script, measured_length_problems, total_estimated_seconds, validate, word_count
+from .script import beat_holds, duration_bounds, load_script, measured_length_problems, total_estimated_seconds, validate, word_count
 from .script import pace as script_pace
 from .values import MONTHS_FULL
 
@@ -184,6 +184,8 @@ def _preflight(xs, ex, ch, series: dict) -> list[str]:
     from . import charts
 
     problems: list[str] = []
+    if any(beat_holds(xs)) and not (ch.vo_chain and ch.sfx_enabled):
+        problems.append("LISTEN_NEEDS_MIX:a listen pause needs a channel with vo_chain and sfx_enabled")
     hook_kind = "original_v2" if (ch.kind == "original" and ch.original_v2_hook) else ch.kind
     with tempfile.TemporaryDirectory(prefix="studio_hook_") as tmp:
         problems += assemble.hook_problems(ex.display["hook_text"], Path(tmp), kind=hook_kind)
@@ -405,6 +407,8 @@ def _voice_step(ch, xs, work: Path) -> dict:
     if ch.vo_chain:  # beat by beat, dead air cut, gaps chosen (voice.make_voice_beats)
         chain = dict(twist=twist, climax=climax, anchor_after=anchor_after, roles=[b.role for b in xs.beats],
                      deep_70s=is_deep70s)
+        if any(beat_holds(xs)):   # only then: every other script keeps its cached voice key
+            chain["holds"] = beat_holds(xs)
 
         def make():
             return voice.make_voice_beats(spoken_beats, work, **tts, **chain)[1]
@@ -753,13 +757,18 @@ def cmd_render(a: argparse.Namespace) -> int:
     _checkpoint(work, "footage_done", segments=len(segments), ladder=bool(rungs), flight=bool(route))
     if not drawn_video:
         assemble.concat(segments, video)
+    listens = [(i, b.listen) for i, b in enumerate(xs.beats) if b.listen is not None and vo_info is not None]
+    # a listen pause: its note on screen for the silence after the beat, drawn as a badge (no digits, see Listen)
+    notes = [{"text": ln.label, "start": round(float(vo_info["beats"][i][1]) + 0.05, 3),
+              "end": round(float(vo_info["beats"][i + 1][0]) - 0.05, 3), "row": 0, "with_hook": False}
+             for i, ln in listens]
     ass = work / "captions.ass"
     srt_path = work / "captions.srt"
     assemble.write_srt(cap_words, srt_path)
     burned_cap_words = assemble.signaling_words(cap_words) if ch.caption_mode == "signaling" else cap_words
     hook_kind = "original_v2" if (ch.kind == "original" and ch.original_v2_hook) else ch.kind
     assemble.build_ass(burned_cap_words, ex.display["hook_text"], until, kind=hook_kind, path=ass,
-                       kinetic=ch.kinetic_captions, badges=badges, twist_at=twist_at, climax_at=climax_at,
+                       kinetic=ch.kinetic_captions, badges=badges + notes, twist_at=twist_at, climax_at=climax_at,
                        deep_70s=is_deep70s)
     shown = video
     if ch.kind == "mode_b" and script.compare is not None:
@@ -811,6 +820,8 @@ def cmd_render(a: argparse.Namespace) -> int:
             cues = ladder.plan_cues(timeline) if rungs else flight.plan_cues(timeline) if route else \
                 mixer.plan_cues(spans, twist=twist, climax=climax, pops=[b["start"] for b in badges],
                                 documentary=bool(is_deep70s and ch.kind == "mode_b"))
+        cues = cues + [mixer.Cue(ln.sound, round(float(vo_info["beats"][i][1]) + 0.1, 3), mixer.LISTEN_GAIN_DB,
+                                 "listen") for i, ln in listens]
         mux_wav = work / "mix.wav"
         mix = mixer.master_mix(wav, mux_wav, bed=track, cues=cues, chain=ch.vo_chain, twist_at=twist_at,
                                climax_at=climax_at, breathing_spans=breathing_spans or None)
@@ -917,7 +928,7 @@ def cmd_render(a: argparse.Namespace) -> int:
     score = craft.combine(craft.script_score(xs, pace=pace), craft.media_score(_craft_measurements(
         work=work, final=final, wav=wav, picks=shots, moves=shot_moves, flashes=shot_flashes, loudness=loudness,
         mix=mix, cues=cues, twist_at=twist_at, words=words, audio_len=audio_len, kinetic=ch.kinetic_captions,
-        badges=badges, cap_words=burned_cap_words, allow_gap_windows=allow_gap_windows or None,
+        badges=badges + notes, cap_words=burned_cap_words, allow_gap_windows=allow_gap_windows or None,
         uncluttered=bool(is_deep70s and ch.kind == "mode_b"),
         min_gap_sec=0.50 if is_deep70s else None)))
     low = craft.floor_problems(score, ch.craft_min_score)
