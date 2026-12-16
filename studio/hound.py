@@ -1,8 +1,8 @@
-"""The hound: reads the radar's 25 sources like a science journalist and turns stories into topic cards.
+"""The hound: reads the radar's 24 sources like a science journalist and turns stories into topic cards.
 
 Every card says why it would spread, proves it with a sentence of the article, and carries one fact that code
 checks verbatim on a primary page. Nothing is dropped for taste, length or missing footage: those are notes on the
-card. The only drops are the sieve's (admin news, not about space), and each drop is recorded with its reason.
+card. The only drops are the hound's own editor pass over the headlines, and each drop is recorded with its reason.
 """
 from __future__ import annotations
 
@@ -21,12 +21,6 @@ from .ledger import Ledger
 
 LEVERS = ("curiosity_gap", "self_relevance", "prediction_error", "threat", "open_task", "human_scale",
           "isolation", "awe", "share_value", "strong_end")
-_SPACE_WORDS = tuple(radar._ASTRO_KEYWORDS) + (
-    "space", "planet", "star", "sun", "solar", "moon", "lunar", "mars", "venus", "mercury", "jupiter", "saturn",
-    "uranus", "neptune", "pluto", "orbit", "telescope", "universe", "cosmos", "nebula", "astronom", "astrophys",
-    "spacecraft", "rocket", "eclipse", "meteor", "gravit", "light-year", "big bang", "nasa", "esa", "jwst",
-    "hubble", "rover", "probe", "satellite", "astronaut", "radio burst", "dwarf", "kuiper", "oort", "particle",
-)
 MAX_SENTENCES = 80
 ARTICLE_CHARS = 5000
 
@@ -44,14 +38,32 @@ class HoundError(RuntimeError):
     pass
 
 
-def sieve(title: str, summary: str) -> str | None:
-    """The one place the hound drops a story: admin news, or nothing about space. Returns the reason."""
-    blob = f"{title} {summary}".lower()
-    if any(bad.lower() in blob for bad in radar._SKIP_HARDWARE_ADMIN):
-        return "admin news"
-    if not any(w in blob for w in _SPACE_WORDS):
-        return "not about space"
-    return None
+TRIAGE_MAX = 200
+
+
+def triage(runner, items: list[radar.RadarItem], *, read_first_max: int = 20) -> tuple[list[int], dict[int, str]]:
+    """The hound's editor pass over the headlines: what to read first, and what is not a story at all (with why).
+    Returns (0-based indexes to read first, {0-based index: drop reason}). Anything not dropped stays readable."""
+    listing = "\n".join(f"I{i}: [{it.source_label}] {it.title} — {it.summary[:160]}" for i, it in enumerate(items, 1))
+    raw = runner.complete_json(f"""TRIAGE. These are today's headlines from observatories and the science press:
+{listing}
+
+1. Drop only what is not a story about space, astronomy or physics of the cosmos that a viewer could care about:
+   admin and conference notices, award or art contests, welcome posts, and science that is not about space.
+   Give each drop a short reason. When in doubt, keep it.
+2. Pick up to {read_first_max} to read first, the ones most likely to stop a scroll, best first.
+Return JSON: {{"read_first": ["I-ids"], "drop": [{{"id": "I-id", "reason": "..."}}]}}""", system=SNIFF_SYSTEM)
+    if not isinstance(raw, dict) or not isinstance(raw.get("drop"), list) or not isinstance(raw.get("read_first"), list):
+        raise HoundError(f"triage answer has no read_first/drop lists: {str(raw)[:200]}")
+
+    def idx(v) -> int | None:
+        m = re.fullmatch(r"I(\d+)", str(v).strip().upper())
+        return int(m.group(1)) - 1 if m and 1 <= int(m.group(1)) <= len(items) else None
+
+    drops = {i: str(d.get("reason") or "not a story")[:200]
+             for d in raw["drop"] if isinstance(d, dict) and (i := idx(d.get("id"))) is not None}
+    first = [i for v in raw["read_first"] if (i := idx(v)) is not None and i not in drops]
+    return list(dict.fromkeys(first)), drops
 
 
 def default_runner():
@@ -104,6 +116,7 @@ Return JSON with exactly these keys:
  "fact_sid": "the S-number of the one sentence the Short rests on, or null if none fits",
  "risks": ["hype, unconfirmed, preprint, needs care ..."],
  "format_idea": "optional: ladder, flight path, listen moment, comparison, series ...",
+ "footage_query": "2-3 plain words to search NASA's image and video library for pictures of it",
  "parts": [{{"n": 1, "covers": "what part 1 covers"}}],
  "score": 1-10,
  "score_why": "why this score, one sentence"}}"""
@@ -126,6 +139,7 @@ def _card_from_model(raw: Any, sentences: list[str]) -> dict:
         "first_line": str(raw["first_line"]), "scale": str(raw["scale"]),
         "risks": [str(r) for r in (raw.get("risks") or [])], "format_idea": str(raw.get("format_idea") or ""),
         "parts": parts, "score": score, "score_why": str(raw["score_why"]),
+        "footage_query": str(raw.get("footage_query") or "").strip(),
         "_sentence": sentences[idx - 1] if 1 <= idx <= len(sentences) else None,
     }
 
@@ -165,11 +179,30 @@ def _poll(feeds, http_get, ledger) -> list[radar.RadarItem]:
             per_source.append(radar.parse_feed_xml(http_get(src.url), src, keep_all=True))
         except Exception as exc:
             hound_store.event(ledger, "hound", "skip", src.url, reason=f"{src.label}: {type(exc).__name__}: {exc}"[:300])
-    out, i = [], 0
-    while any(i < len(s) for s in per_source):  # round robin, so one loud feed does not take every slot
-        out.extend(s[i] for s in per_source if i < len(s))
-        i += 1
-    return out
+    return [it for s in per_source for it in s]
+
+
+def newest_first(items: list[radar.RadarItem]) -> list[radar.RadarItem]:
+    """Each source's freshest story first (undated last, in feed order), then the sources take turns, so one busy
+    feed cannot fill a run."""
+    from datetime import datetime, timezone
+    from email.utils import parsedate_to_datetime
+
+    def ts(it: radar.RadarItem) -> float:
+        raw = (it.published or "").strip()
+        for parse in (parsedate_to_datetime, lambda x: datetime.fromisoformat(x.replace("Z", "+00:00"))):
+            try:
+                d = parse(raw)
+                return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+            except (TypeError, ValueError, IndexError):
+                continue
+        return float("-inf")
+
+    groups: dict[str, list[radar.RadarItem]] = {}
+    for it in items:
+        groups.setdefault(it.source_id, []).append(it)
+    ordered = [sorted(g, key=ts, reverse=True) for g in groups.values()]
+    return [g[i] for i in range(max(map(len, ordered), default=0)) for g in ordered if i < len(g)]
 
 
 def _seen_urls(ledger: Ledger) -> set[str]:
@@ -180,7 +213,7 @@ def run(ledger: Ledger, runner, *, feeds=radar.RADAR_FEEDS, domains: dict | None
         page_fetch: Callable | None = None, footage_count_fn: Callable[[str], int] | None = None,
         cover_fn: Callable[[str, str], dict | None] | None = None, max_articles: int = 20, workers: int = 3,
         status: dict | None = None) -> dict:
-    """One hound run: poll, sieve, read, sniff, verify and enrich, then one combining pass. Returns the counts."""
+    """One hound run: poll, triage, read, sniff, verify and enrich, then one combining pass. Returns the counts."""
     hound_store.ensure(ledger)
     domains = domains or radar.PRIMARY_OBSERVATORY_DOMAINS
     http_get = http_get or _http_get
@@ -197,19 +230,32 @@ def run(ledger: Ledger, runner, *, feeds=radar.RADAR_FEEDS, domains: dict | None
         with lock:
             counts[key] += 1
 
-    seen, titles, todo = _seen_urls(ledger), set(), []
+    seen, titles, cands = _seen_urls(ledger) | hound_store.event_refs(ledger, "drop"), set(), []
     for item in _poll(feeds, http_get, ledger):
         key = re.sub(r"[^a-z0-9]+", " ", item.title.lower()).strip()
-        if key in titles or item.url in seen:
-            continue
-        titles.add(key)
-        reason = sieve(item.title, item.summary)
-        if reason:
-            counts["dropped"] += 1
-            hound_store.event(ledger, "hound", "drop", item.url, title=item.title, feed=item.source_label, reason=reason)
-            continue
-        todo.append(item)
-    todo = todo[:max_articles]
+        if key and key not in titles and item.url not in seen:
+            titles.add(key)
+            cands.append(item)
+    cands = newest_first(cands)
+    st["now"] = f"reading {min(len(cands), TRIAGE_MAX)} of {len(cands)} new headlines like an editor"
+    first, drops = [], {}
+    try:
+        if cands:
+            first, drops = triage(runner, cands[:TRIAGE_MAX], read_first_max=max_articles)
+    except Exception as exc:  # a failed triage drops nothing: every story stays readable
+        bump("errors")
+        hound_store.event(ledger, "hound", "error", "triage",
+                          reason=f"triage failed, keeping every story: {type(exc).__name__}: {exc}"[:400])
+    for i, reason in drops.items():
+        bump("dropped")
+        it = cands[i]
+        hound_store.event(ledger, "hound", "drop", it.url, title=it.title, feed=it.source_label, reason=reason)
+    order = first + [i for i in range(len(cands)) if i not in drops and i not in first]
+    todo = [cands[i] for i in order[:max_articles]]
+    if order[max_articles:]:  # one line, not one event each: they stay for the next run
+        rest = [cands[i] for i in order[max_articles:]]
+        hound_store.event(ledger, "hound", "later", "", count=len(rest), titles=[r.title for r in rest[:10]],
+                          reason=f"{len(rest)} stories not read this run; they stay for the next one")
 
     def sniff_one(item: radar.RadarItem) -> dict | None:
         st["now"] = f"reading: {item.title}"
@@ -227,8 +273,9 @@ def run(ledger: Ledger, runner, *, feeds=radar.RADAR_FEEDS, domains: dict | None
             return None
         card.update(kind="hound", sources=[{"title": item.title, "url": item.url, "feed": item.source_label}],
                     primary_urls=primaries, published=item.published)
-        card["footage_count"] = _safe(footage_count_fn, card["topic"], default=None)
-        cov = _safe(cover_fn, item.title, item.summary, default=None) if cover_fn else None
+        card["footage_query"] = card["footage_query"] or item.footage_query or card["topic"]
+        card["footage_count"] = _safe(footage_count_fn, card["footage_query"], default=None)  # information only
+        cov = _safe(cover_fn, item.title, item.summary, default=None)
         if cov:
             card.setdefault("advice", []).append(f"close to video {cov.get('video_id') or ''}: {cov.get('title') or cov}")
         card.setdefault("advice", [])
@@ -381,6 +428,8 @@ def operator_idea(ledger: Ledger, runner, text: str, *, domains: dict, page_fetc
 
 
 def _safe(fn, *args, default=None):
+    if fn is None:
+        return default
     try:
         return fn(*args)
     except Exception:
@@ -392,6 +441,8 @@ def _http_get(url: str) -> str:
 
     r = requests.get(url, headers={"User-Agent": radar.USER_AGENT}, timeout=12)
     r.raise_for_status()
+    if "charset" not in (r.headers.get("Content-Type") or "").lower():
+        r.encoding = "utf-8"  # requests guesses Latin-1 for text/* without a charset; feeds are UTF-8
     return r.text
 
 

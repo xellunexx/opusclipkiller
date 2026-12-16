@@ -2,6 +2,41 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-16: Studio board and the hound: see and take part in how a Short is made
+
+Spec `docs/superpowers/specs/2026-12-16-studio-board-and-hound-design.md` (approved with the operator's four
+amendments), plan `docs/superpowers/plans/2026-12-16-studio-board-and-hound.md`.
+
+- **The hound** (`studio/hound.py`, `studio/hound_store.py`): reads the radar's 24 feeds (14 observatories, 10 science
+  press) like a journalist and writes topic cards. Each card has the angle, the levers that pull (closed list from
+  `ideas.yaml`) with the article sentence that proves it, the first line, a scale, one fact checked verbatim on a
+  primary page by code, risks, a format idea, a series split when the story needs it, a score with its reason, and a
+  NASA footage count for 2-3 plain search words. A combining pass joins cards into up to 3 `combo` cards per run.
+  No card is ever deleted; rejected cards can be restored; footage and archive likeness are notes, never drops.
+  "Dig" reads more pages for a chosen card; "my idea" turns operator text into a card at once.
+- **Triage instead of a word sieve.** The design had a keyword sieve for "is this about space". Measured run 1: it
+  dropped 68 headlines, many of them space ("radio galaxies" does not contain "galaxy", a nova superremnant, a Milky
+  Way cloud). Now one model call per run judges the new headlines like an editor: drops only what is not a space
+  story, each with a reason, and orders what to read first. A failed triage keeps everything. Headlines it already
+  dropped are not judged again; what does not fit the 20-article cap is one "later" line and waits for the next run.
+- **One busy feed filled a run.** Measured run 3 read 20 of 20 from ScienceDaily (sorted by date only). Fix:
+  `newest_first` sorts each source by date, then sources take turns. Run 4: 11 sources, at most 5 from one.
+- **Feeds without a charset came out as "NASAâs".** `requests` guesses Latin-1 for `text/*`; the hound reads them as
+  UTF-8 (test).
+- **The board** (`studio board`, `studio/board.py`, `studio/board/index.html`): one local page, stdlib server on
+  127.0.0.1, foreign Host refused, every POST needs the start-up token. Tabs: Hound (live status, event feed, drops
+  with reasons), Topics (cards; choose, reject, restore, dig, note, my idea), Renders (video with sound, QC, refusals
+  apart from advice, script, description, upload approval only for QC_PASSED, reject with a note), Hooks (0-70 s
+  timeline of beats, wave marks, sound cues and silences; a click seeks the video and shows what is applied, why and
+  the proof from `hook_audit.json`), Pictures (contact sheet, per shot: line, search, asset, fit, what vision saw).
+  Every click is an `operator_decisions` row. Approve calls the existing `publish_render` (private, scheduled).
+- **write and auto take the operator's chosen card**, then the best card in the reserve, then today's behaviour; a card
+  becomes `used` only after a good write.
+- Measured live runs (council model path): run 2: 310.3 s, read 20, dropped 36, 20 cards, 3 combos, 0 errors;
+  run 3: 262.9 s, 20/7/20/3/0; run 4: 279.1 s, 20/2/20/3/0. Model calls per run: 1 triage + 20 sniff + 1 combine.
+  Verified facts: 29 of the first 60 hound cards (the rest are flagged "no verified fact yet", not hidden).
+- Tests: `test_studio_hound.py` (22), `test_studio_hound_store.py` (9), `test_studio_board.py` (10).
+
 ## 2026-12-16: Whole-sentence Shorts: cuts and captions follow sentences, endings close, 70 s by default, a softer opening
 
 Spec `docs/superpowers/specs/2026-12-16-whole-sentence-shorts-design.md` (approved), plan

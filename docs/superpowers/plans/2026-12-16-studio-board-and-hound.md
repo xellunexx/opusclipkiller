@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A hound that turns the 25 radar feeds into topic cards with reasons, and a local page (`studio board`) where
+**Goal:** A hound that turns the 24 radar feeds into topic cards with reasons, and a local page (`studio board`) where
 the operator sees the hound, the cards and every render, and chooses, rejects and adds ideas.
 
 **Architecture:**

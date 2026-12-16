@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,7 +35,7 @@ CARD_KEYS = {"topic": "pulsar spin", "angle": "A city-sized star spinning faster
              "pull": ["human_scale", "awe", "not_a_lever"], "pull_evidence": "spins 716 times per second",
              "first_line": "This dead star spins 716 times a second.", "scale": "like a city in a blender",
              "risks": ["none"], "format_idea": "listen moment", "parts": [{"n": 1, "covers": "spin"}],
-             "score": 8, "score_why": "number plus a sound"}
+             "score": 8, "score_why": "number plus a sound", "footage_query": "neutron star"}
 
 
 def fake_http(feeds_down=()):
@@ -52,13 +53,20 @@ def fake_pages(ledger, url):
 
 
 class FakeRunner:
-    def __init__(self, sid="S1", bad_for=(), combo=None):
-        self.sid, self.bad_for, self.combo, self.prompts = sid, bad_for, combo, []
+    def __init__(self, sid="S1", bad_for=(), combo=None, triage=None):
+        self.sid, self.bad_for, self.combo, self.triage, self.prompts = sid, bad_for, combo, triage, []
 
     def complete_json(self, prompt, *, system="", timeout_sec=240.0):
         self.prompts.append(prompt)
         if "COMBINE" in prompt:
             return self.combo or {"combos": []}
+        if "TRIAGE" in prompt:
+            if self.triage is not None:
+                return self.triage
+            ids = re.findall(r"^(I\d+): \[[^]]*\] (.*)$", prompt, re.M)
+            drop = [{"id": i, "reason": "admin news" if "budget" in tl else "a bake sale, not a story"}
+                    for i, tl in ids if "budget" in tl or "Bake" in tl]
+            return {"read_first": [i for i, tl in ids if "magnetar" in tl], "drop": drop}
         if any(b in prompt for b in self.bad_for):
             return {"oops": True}
         return {**CARD_KEYS, "fact_sid": self.sid}
@@ -81,15 +89,26 @@ class HoundTests(unittest.TestCase):
     def _events(self, kind):
         return [e for e in hound_store.recent_events(self.ledger, 100) if e["kind"] == kind]
 
-    def test_the_sieve_names_its_reason(self):
-        self.assertEqual(hound.sieve("NASA budget committee hearing", ""), "admin news")
-        self.assertEqual(hound.sieve("Bake sale results announced", "Cookies"), "not about space")
-        self.assertIsNone(hound.sieve("Pulsar spins", ""))
-
-    def test_dropped_items_are_recorded_with_their_reason(self):
+    def test_the_hound_drops_only_what_its_triage_drops_and_records_why(self):
         res = self._run()
         self.assertEqual(res["dropped"], 2)
-        self.assertEqual(sorted(e["payload"]["reason"] for e in self._events("drop")), ["admin news", "not about space"])
+        self.assertEqual(sorted(e["payload"]["reason"] for e in self._events("drop")), ["a bake sale, not a story", "admin news"])
+
+    def test_triage_order_decides_what_is_read_first(self):
+        self._run(max_articles=1)
+        self.assertEqual([e["payload"]["title"] for e in self._events("read")], ["Strange magnetar flare puzzles astronomers"])
+        self.assertEqual(self._events("later")[0]["payload"]["titles"], ["Pulsar spins 716 times a second"])
+
+    def test_what_did_not_fit_is_read_on_the_next_run(self):
+        self._run(max_articles=1)
+        res = self._run(max_articles=1)
+        self.assertEqual(res["carded"], 1)
+        self.assertEqual(len(self._events("card")), 2)
+
+    def test_a_failed_triage_keeps_every_story(self):
+        res = self._run(FakeRunner(triage={"nonsense": 1}))
+        self.assertEqual((res["dropped"], res["carded"]), (0, 4))
+        self.assertTrue(any("triage" in e["payload"]["reason"] for e in self._events("error")))
 
     def _all_cards(self):
         return [c for group in hound_store.cards(self.ledger).values() for c in group]
@@ -112,7 +131,7 @@ class HoundTests(unittest.TestCase):
         runner = FakeRunner()
         res = self._run(runner)
         self.assertEqual(res["carded"], 0)
-        self.assertEqual([p for p in runner.prompts if "COMBINE" not in p], [])
+        self.assertEqual([p for p in runner.prompts if "STORY:" in p], [])  # no article is sniffed twice
 
     def test_no_footage_never_drops_a_card(self):
         res = self._run()
@@ -185,6 +204,56 @@ class HoundTests(unittest.TestCase):
         cid = hound.operator_idea(self.ledger, FakeRunner(bad_for=("cosmic",)), "cosmic clocks", domains={},
                                   page_fetch=fake_pages, discover=lambda q: [])
         self.assertEqual(hound_store.get_card(self.ledger, cid)["angle"], "cosmic clocks")
+
+    def test_footage_is_counted_for_the_hounds_plain_search_words(self):
+        asked = []
+        hound.run(self.ledger, FakeRunner(), feeds=(FEED_A,), page_fetch=fake_pages, http_get=fake_http(),
+                  footage_count_fn=lambda q: asked.append(q) or 31, cover_fn=None, workers=1)
+        card = hound_store.cards(self.ledger)["reserve"][0]
+        self.assertEqual((asked, card["footage_query"], card["footage_count"]), (["neutron star"], "neutron star", 31))
+
+    def test_a_dropped_headline_is_not_judged_again(self):
+        self._run()
+        runner = FakeRunner()
+        self._run(runner)
+        triage = [p for p in runner.prompts if "TRIAGE" in p]
+        self.assertTrue(all("budget" not in p and "Bake" not in p for p in triage))
+
+    def test_what_waits_is_one_summary_line_not_one_event_each(self):
+        self._run(max_articles=1)
+        later = self._events("later")
+        self.assertEqual(len(later), 1)
+        self.assertEqual(later[0]["payload"]["count"], 1)
+
+    def test_newest_headlines_are_triaged_first(self):
+        from studio.radar import RadarItem
+        old = RadarItem("a", "A", "primary", "old", "https://x/old", "", published="Mon, 01 Jan 2024 00:00:00 GMT")
+        new = RadarItem("a", "A", "primary", "new", "https://x/new", "", published="2026-12-15T10:00:00Z")
+        undated = RadarItem("a", "A", "primary", "undated", "https://x/u", "")
+        self.assertEqual([i.title for i in hound.newest_first([old, undated, new])], ["new", "old", "undated"])
+
+    def test_a_feed_without_a_charset_is_read_as_utf8(self):
+        from unittest import mock
+
+        class Resp:
+            headers = {"Content-Type": "text/xml"}
+            content = "NASA’s DART".encode("utf-8")
+            encoding = "ISO-8859-1"
+
+            def raise_for_status(self):
+                pass
+
+            @property
+            def text(self):
+                return self.content.decode(self.encoding)
+        with mock.patch("requests.get", return_value=Resp()):
+            self.assertEqual(hound._http_get("https://x"), "NASA’s DART")
+
+    def test_sources_take_turns_so_one_busy_feed_cannot_fill_the_run(self):
+        from studio.radar import RadarItem
+        a = [RadarItem("a", "A", "scout", f"a{i}", f"https://a/{i}", "", published=f"2026-12-16T1{i}:00:00Z") for i in range(3)]
+        b = [RadarItem("b", "B", "primary", "b0", "https://b/0", "", published="2026-12-01T00:00:00Z")]
+        self.assertEqual([i.title for i in hound.newest_first(a + b)], ["a2", "b0", "a1", "a0"])
 
 
 if __name__ == "__main__":

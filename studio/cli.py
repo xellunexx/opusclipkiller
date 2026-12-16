@@ -1264,6 +1264,43 @@ def _hound_used(ledger: Ledger, card_id: str | None, res: dict) -> None:
         hound_store.set_status(ledger, card_id, "used", str(res.get("script") or ""))
 
 
+def cmd_board(a: argparse.Namespace) -> int:
+    """Open the local studio board: watch the hound and the renders, choose topics, add ideas, approve uploads."""
+    import secrets
+    from functools import lru_cache
+
+    from . import board, hound
+    from .publish import publish_render
+
+    ch = channel(a.channel)
+    led = Ledger()
+    domains = dict(ch.source_domains)
+    runner = lru_cache(maxsize=1)(hound.default_runner)  # the model is picked on first use, so the page opens without one
+
+    def run_hound(status):
+        corpus = diversity.channel_archive_corpus(led, a.channel)
+        cover = (lambda t, s: diversity.is_candidate_covered(t, s, led, a.channel, corpus=corpus)) if corpus else None
+        return hound.run(led, runner(), domains=domains, cover_fn=cover, max_articles=int(a.max_articles), status=status)
+
+    jobs = {
+        "hound": run_hound,
+        "dig": lambda status, cid: hound.dig(led, runner(), cid, domains=domains, status=status),
+        "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
+        "upload": lambda status, rid: publish_render(a.channel, ch, led, rid, log=lambda m: status.update(now=str(m)[:300])),
+    }
+    token = secrets.token_urlsafe(18)
+    b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs)
+    srv = board.make_server(int(a.port), b)
+    print(f"studio board: http://127.0.0.1:{srv.server_address[1]}/?t={token}  (Ctrl+C stops it)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+    return 0
+
+
 def cmd_write(a: argparse.Namespace) -> int:
     """Automated 3-Layer 70s Writers' Room tournament + 3-Seat Multi-Model Council + Evidence/Craft gate check."""
     from . import writer
@@ -1729,6 +1766,11 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--limit", type=int, default=12)
     rd.add_argument("--no-resolve", action="store_true", help="skip resolving Tier-2 scout links to primary URLs")
     rd.set_defaults(fn=cmd_radar)
+    bo = sub.add_parser("board", help="local page: the hound, topic cards, renders, hooks and pictures; choose and approve")
+    bo.add_argument("--channel", default="mode_b")
+    bo.add_argument("--port", type=int, default=8765)
+    bo.add_argument("--max-articles", type=int, default=20, help="articles the hound reads per run")
+    bo.set_defaults(fn=cmd_board)
     wr = sub.add_parser("write", help="automated 70s 3-Model Council tournament -> verified script.json")
     wr.add_argument("--channel", default="mode_b")
     wr.add_argument("--topic", help="optional topic query override (defaults to uncovered pillar/radar lead)")

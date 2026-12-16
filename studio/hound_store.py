@@ -40,6 +40,11 @@ def recent_events(ledger: Ledger, limit: int = 30) -> list[dict]:
     return [{**{k: r[k] for k in ("id", "ts", "source", "kind", "ref")}, "payload": json.loads(r["payload_json"])} for r in rows]
 
 
+def event_refs(ledger: Ledger, kind: str) -> set[str]:
+    with ledger.connect() as con:
+        return {r["ref"] for r in con.execute("SELECT DISTINCT ref FROM board_events WHERE kind=?", (kind,))}
+
+
 def _row(r) -> dict:
     return {**json.loads(r["payload_json"]), "card_id": r["card_id"], "ts": r["ts"], "kind": r["kind"],
             "status": r["status"], "topic": r["topic"], "angle": r["angle"], "score": r["score"]}

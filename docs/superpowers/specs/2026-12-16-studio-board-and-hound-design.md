@@ -39,7 +39,7 @@ findings as advice and never hide a topic because a rule guessed it.
 
 ## Goals
 
-1. **The hound.** It reads the 25 sources the radar already polls. For every story worth a Short, it writes a card
+1. **The hound.** It reads the 24 sources the radar already polls. For every story worth a Short, it writes a card
    with the angle, the reason it would spread, the first line, a familiar-scale comparison, the verbatim fact and
    its primary source, the risks, the available footage, and a 1-10 score with the reason.
 2. **The board.** `studio board` opens one local page. It shows:
@@ -61,8 +61,9 @@ findings as advice and never hide a topic because a rule guessed it.
 
 ## Anti-goals (it has failed, even if it works)
 
-- **The hound guesses virality by counting words.** That is the same illness removed from the gate today. The word
-  count stays only as a sieve for "is this about space at all".
+- **The hound guesses by counting words.** That is the same illness removed from the gate today. The first
+  measured run proved it: a word sieve for "is this about space" dropped 68 headlines, many of them real space
+  stories ("radio galaxies" does not contain "galaxy"). The hound's own editor pass decides instead.
 - **A topic disappears because it looks like an old video.** It is shown with a note "close to video X" instead.
   Today's `scan_radar(exclude_covered=True)` drops such topics. The hound calls it with `exclude_covered=False`, and
   the similarity becomes advice on the card.
@@ -99,9 +100,11 @@ findings as advice and never hide a topic because a rule guessed it.
 
 A run has five steps. Each step writes events to `board_events`, so the page can show it live.
 
-1. **Poll.** The 25 `RADAR_FEEDS` (14 primary, 11 science press) are parsed as today, with no archive exclusion.
-2. **Sieve.** An item is dropped only when it is admin news (`_SKIP_HARDWARE_ADMIN`) or has no space subject. Each
-   drop is recorded with its reason, and the page shows the dropped list.
+1. **Poll.** The 24 `RADAR_FEEDS` (14 primary, 10 science press) are parsed as today, with no archive exclusion.
+2. **Triage (ruling 2026-12-16, after the first measured run).** One model call reads every new headline like an
+   editor. It drops only what is not a space story a viewer could care about, each with a reason, and orders the rest
+   by what to read first. A failed triage drops nothing. Stories past the per-run cap get a "later" event and are read
+   on the next run.
 3. **Read.** The hound fetches the article text (read-only GET, the same timeout as the radar) and resolves its
    primary URLs (the existing `resolve_scouts`). The primary page goes through `sources.fetch_page`, so its
    sentences are snapshot and checkable.
@@ -203,7 +206,8 @@ The page refreshes `/api/state` every 2 s. A render's details load when it is op
 ## Testing
 
 - **Hound:**
-  - the sieve drops admin and non-space items and records the reason;
+  - triage drops only what the model drops, each with its reason; a failed triage keeps everything; what does not
+    fit the cap is read on the next run;
   - archive similarity becomes advice, never a drop;
   - a model card whose fact is not verbatim is flagged, not kept as verified;
   - a fake runner and fake feeds give the expected cards and events.
