@@ -149,7 +149,7 @@ async function cAct(body){if(body.action==='accept'&&!confirm('Приемаш с
  if(body.action==='reject'){body.note=prompt('Защо ги отхвърляш всички? Картата се връща в резерва.')??'';}
  if(body.action==='send_back'){body.note=prompt('Какво да поправят в '+body.letter+'?')??'';if(!body.note)return}
  if(body.action==='edit'){const b=C.scripts[body.letter].doc.beats[body.beat-1];const t=prompt('Реплика '+body.beat+' (проверката минава веднага):',b.text);if(t==null||t===b.text)return;body.text=t}
- const j=await act('/api/contest/'+encodeURIComponent(C.contest_id),{...body});if(j&&j.blocking&&j.blocking.length)alert('Проверката отказва: '+j.blocking.join('; '));await loadContest()}
+ const j=await act('/api/contest/'+encodeURIComponent(C.contest_id),{...body});if(j&&j.blocking&&j.blocking.length)alert('Проверката отказва: '+j.blocking.join('; '));else if(j&&j.warnings&&j.warnings.length)alert('Проверката на фактите смята това за невярно (ти решаваш): '+j.warnings.join('; '));await loadContest()}
 function drawContestList(){const cards=[...(S.cards.chosen||[]),...(S.cards.reserve||[])];const sc=document.getElementById('ccard');const cur=sc.value;
  sc.innerHTML=cards.map(c=>`<option value="${esc(c.card_id)}">${c.status==='chosen'?'★ ':''}${esc(c.angle||c.topic).slice(0,90)}</option>`).join('')||'<option value="">няма карти</option>';if(cur)sc.value=cur;
  const L=S.contests||[];if(!csel&&L.length){csel=L[0].contest_id;loadContest()}
@@ -163,7 +163,7 @@ function drawContest(){const d=C,el=document.getElementById('cdetail');if(!d){el
   const lv=((d.lead||{}).scores||{})[L];
   return `<div class="card" style="margin-top:12px"><span class="score">${L}</span><h3>${esc(spokenTxt(doc.title))}</h3><div class="small mute">кука: ${esc(spokenTxt(doc.hook_text))} · ${PAIR[s.pair]||''}${s.version?' · твоя версия '+s.version:''}</div>
   <table>${(doc.beats||[]).map((b,i)=>`<tr${wait?` class="click" title="поправи репликата" onclick="cAct({action:'edit',letter:'${L}',beat:${i+1}})"`:''}><td class="mute small">${i+1}</td><td class="mute small">${esc(b.role)}</td><td>${esc(spokenTxt(b.text))}</td></tr>`).join('')}</table>
-  ${s.blocking.map(x=>`<div class="small bad">отказ: ${esc(x)}</div>`).join('')}${s.advice.map(x=>`<div class="small warn">съвет: ${esc(x)}</div>`).join('')}
+  ${s.facts_checked?'':`<div class="small warn">фактите не са проверени</div>`}${(s.warnings||[]).map(x=>`<div class="small bad">невярно? ${esc(x)}</div>`).join('')}${s.blocking.map(x=>`<div class="small bad">отказ: ${esc(x)}</div>`).join('')}${s.advice.map(x=>`<div class="small warn">съвет: ${esc(x)}</div>`).join('')}
   ${lv?`<div class="small" style="margin-top:6px"><b>водещ</b> ${lv.overall}/10 — <span class=ok>${esc(lv.strongest||'')}</span> <span class=warn>${esc(lv.flaw||'')}</span></div>`:''}
   ${votes?`<details><summary>бюлетини</summary>${votes}</details>`:''}
   ${wait?`<div class="row"><button class="btn go" ${s.blocking.length?'disabled':''} onclick="cAct({action:'accept',letter:'${L}'})">Приемам</button><button class="btn" onclick="cAct({action:'send_back',letter:'${L}'})">Върни с бележка</button></div>`:''}</div>`}).join('');

@@ -15,7 +15,7 @@ from pathlib import Path
 from statistics import mean
 from typing import Any, Callable
 
-from . import blueprints, diversity, hound_store, sources, writer
+from . import blueprints, diversity, factcheck, hound_store, sources, writer
 from .config import DATA, TOOLS, channel
 from .ledger import Ledger, utc_now
 
@@ -167,7 +167,10 @@ def _draft_from(res: Any) -> dict:
     return final
 
 
-def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger) -> dict:
+def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger, runner=None, *, head: str = "",
+           claims_block: bool = True) -> dict:
+    """The gate, then the fact check. A false claim refuses a pair's script (claims_block); on the operator's own
+    versions it is a warning only (operator, 2026-12-16)."""
     draft = writer.snap_draft_quotes(draft, {f.id: f.quote for f in pack.facts})
     draft.setdefault("blueprint_id", slot["blueprint_id"])
     draft.setdefault("lens", slot["lens"])
@@ -177,8 +180,19 @@ def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger) -> d
                                                                   pages=pack.pages, allow_repeat_cast=True)
     except Exception as exc:  # a malformed draft is a refusal for this pair, not a crash of the contest
         return {"doc": None, "blocking": [f"DRAFT_MALFORMED:{str(exc)[:300]}"], "advice": [], "est_sec": None}
-    return {"doc": doc, "blocking": blocking, "advice": advice, "est_sec": est,
+    fc = _fact_check(runner, doc, pack, head)
+    return {"doc": doc, "blocking": blocking + (fc["problems"] if claims_block else []), "advice": advice,
+            "warnings": [] if claims_block else fc["problems"], "est_sec": est,
+            "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")},
             "craft": (score or {}).get("total") if isinstance(score, dict) else None}
+
+
+def _fact_check(runner, doc: dict, pack, head: str = "") -> dict:
+    checker = factcheck.checker_for(runner)
+    if checker is None:
+        return {"ran": False, "problems": [], "claims": [], "dropped": 0, "cleared": 0,
+                "error": "no model to check facts with"}
+    return factcheck.check(checker, doc, factcheck.pack_facts(pack), head=head)
 
 
 def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_name) -> dict | None:
@@ -208,7 +222,7 @@ def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_
         return None
     _write(folder, f"{pair}-final.json", final)
     _ev(ledger, cid, "attack", pair=pair, attacks=attacks[:8])
-    chk = _check(final, slot, pack, ch, ch_name, ledger)
+    chk = _check(final, slot, pack, ch, ch_name, ledger, runner, head=head)
     repaired = False
     if chk["blocking"]:
         _pair_state(ledger, cid, pair, state="repairing", attacks=attacks, problems=chk["blocking"])
@@ -221,7 +235,7 @@ def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_
                 'Return JSON {"final": {...the script JSON...}}', system="You repair a script and return JSON.", timeout_sec=300))
             repaired = True
             _write(folder, f"{pair}-final.json", final)
-            chk = _check(final, slot, pack, ch, ch_name, ledger)
+            chk = _check(final, slot, pack, ch, ch_name, ledger, runner, head=head)
         except Exception as exc:
             chk["blocking"] = chk["blocking"] + [f"REPAIR_FAILED:{str(exc)[:200]}"]
     _write(folder, f"{pair}-check.json", {**chk, "repaired": repaired, "attacks": attacks, "slot": slot})
@@ -469,7 +483,9 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                 doc["beats"][int(beat) - 1]["text"] = text.strip()
                 _s, blocking, advice, est, _score = writer.check_candidate(doc, ch_name=ch_name, ch=ch, ledger=ledger,
                                                                            pages=pack.pages, allow_repeat_cast=True)
-                chk = {"doc": doc, "blocking": blocking, "advice": advice, "est_sec": est}
+                fc = _fact_check(runner, doc, pack, f"PAIR:{pair}\n")
+                chk = {"doc": doc, "blocking": blocking, "advice": advice, "warnings": fc["problems"], "est_sec": est,
+                       "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")}}
             else:  # send_back: one repair call with the operator's note, re-checked, not re-scored
                 base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), [], budget=writer.word_budget_for(
                     ch, ch_name, cur["slot"]["roles_template"], pack), hook_chars=writer.hook_chars_for(ch)))
@@ -482,11 +498,13 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                         timeout_sec=300))
                 except Exception as exc:
                     raise ContestError(f"the repair call failed: {str(exc)[:200]}") from exc
-                chk = _check(final, cur["slot"], pack, ch, ch_name, ledger)
+                chk = _check(final, cur["slot"], pack, ch, ch_name, ledger, runner, head=f"PAIR:{pair}\n",
+                             claims_block=False)
             new = _save_version(folder, pair, cur, chk)
             _pair_state(ledger, contest_id, pair, blocking=new["blocking"], advice=new["advice"], version=new["version"],
                         title=(new["doc"] or {}).get("title", ""))
-            out.update(letter=letter, blocking=new["blocking"], advice=new["advice"], version=new["version"])
+            out.update(letter=letter, blocking=new["blocking"], advice=new["advice"], warnings=new.get("warnings", []),
+                       version=new["version"])
     detail = " ".join(x for x in (letter or "", f"beat {beat}" if beat else "", text or note) if x)
     hound_store.decide(ledger, "contest", contest_id, action, detail)
     _ev(ledger, contest_id, action, **{k: v for k, v in out.items() if k != "contest_id"})

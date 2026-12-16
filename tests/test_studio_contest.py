@@ -26,10 +26,27 @@ SCORES = {"A": 8, "B": 7, "C": 6, "D": 5, "E": 4}
 class ContestRunner:
     """Answers the contest's stages; drafts come from the writer test's scripted drafts."""
 
-    def __init__(self, *, refuse_pairs=(), fail_draft=(), bad_ballot_voter=None):
+    checks_facts = True  # answers STAGE:FACT_CHECK itself instead of the real Claude CLI
+
+    def __init__(self, *, refuse_pairs=(), fail_draft=(), bad_ballot_voter=None, false_claims=None, fact_check_fails=False):
         self.w = ScriptedRunner()
         self.refuse_pairs, self.fail_draft, self.bad_ballot_voter = set(refuse_pairs), set(fail_draft), bad_ballot_voter
+        self.false_claims = dict(false_claims or {})  # pair -> "once" | "always" (or "*": every script)
+        self.fact_check_fails = fact_check_fails
         self.prompts: list[str] = []
+
+    def _fact_check(self, prompt, pair):
+        if self.fact_check_fails:
+            raise RuntimeError("fact checker fell over")
+        how = self.false_claims.get(pair) or self.false_claims.get("*")
+        if not how:
+            return {"errors": []}
+        if how == "once":
+            self.false_claims[pair] = None
+        line = re.search(r"^beat 1: (.+)$", prompt, re.M)[1]
+        return {"errors": [{"beat": 1, "quote": " ".join(line.split()[:4]), "verdict": "false", "contradicts": "f_x: one way",
+                            "why": "one-way time sold as a reply",
+                            "fix": "say it takes two days"}]}
 
     def _slot_draft(self, prompt):
         head = "\n".join(l for l in prompt.splitlines() if l.split(":")[0] in ("BLUEPRINT", "LENS", "OPENING_KIND", "SLOT_INDEX"))
@@ -38,6 +55,8 @@ class ContestRunner:
     def complete_json(self, prompt, *, system="", timeout_sec=0):
         self.prompts.append(prompt)
         pair = (re.search(r"^PAIR:(\w+)", prompt, re.M) or [None, None])[1]
+        if "STAGE:FACT_CHECK" in prompt:
+            return self._fact_check(prompt, pair)
         if "STAGE:CONTEST_DRAFT" in prompt:
             if pair in self.fail_draft:
                 raise RuntimeError("model fell over")
@@ -95,6 +114,24 @@ class ContestTests(unittest.TestCase):
         self.assertIn("FREE_CHAR", c["pairs"]["audio"]["reason"])
         self.assertNotIn("audio", c["letters"].values())
         self.assertEqual(sum("STAGE:CONTEST_REPAIR" in p and "PAIR:audio" in p for p in runner.prompts), 1)
+
+    def test_a_false_claim_gets_one_repair_and_a_pair_that_keeps_it_is_out(self):
+        cid, c, runner = self._run(ContestRunner(false_claims={"audio": "always", "visual": "once"}))
+        self.assertEqual(c["pairs"]["audio"]["state"], "out")
+        self.assertIn("CLAIM_FALSE", c["pairs"]["audio"]["reason"])
+        self.assertEqual(c["pairs"]["visual"]["state"], "valid")
+        repair = next(p for p in runner.prompts if "STAGE:CONTEST_REPAIR" in p and "PAIR:visual" in p)
+        self.assertIn("CLAIM_FALSE:beat[1]", repair)
+        self.assertIn("say it takes two days", repair)
+        chk = json.loads((Path(c["folder"]) / "visual-check.json").read_text(encoding="utf-8"))
+        self.assertTrue(chk["fact_check"]["ran"])
+
+    def test_a_failed_fact_check_leaves_the_script_valid_and_marked(self):
+        cid, c, _ = self._run(ContestRunner(fact_check_fails=True))
+        self.assertEqual({v["state"] for v in c["pairs"].values()}, {"valid"})
+        chk = json.loads((Path(c["folder"]) / "audio-check.json").read_text(encoding="utf-8"))
+        self.assertFalse(chk["fact_check"]["ran"])
+        self.assertIn("fell over", chk["fact_check"]["error"])
 
     def test_no_voter_sees_its_own_pairs_script_and_taste_reaches_the_ballot(self):
         _, c, runner = self._run()
@@ -191,6 +228,16 @@ class OperatorActionTests(ContestTests):
         with self.assertRaises(contest.ContestError):
             self._act(cid, "accept", letter="A")
         self.assertEqual(contest.load(self.ledger, cid)["status"], "awaiting_operator")
+
+    def test_for_the_operator_a_false_claim_is_a_warning_not_a_lock(self):
+        # operator, 2026-12-16: the fact check blocks the machines; the operator sees it and stays the judge
+        cid, _, _ = self._awaiting()
+        flagging = ContestRunner(false_claims={"*": "always"})
+        out = self._act(cid, "edit", flagging, letter="A", beat=2, text="Your instinct blames nuclear fire from the core.")
+        self.assertEqual(out["blocking"], [])
+        self.assertTrue(any(w.startswith("CLAIM_FALSE:beat[1]") for w in out["warnings"]), out)
+        self.assertTrue(any("STAGE:FACT_CHECK" in p for p in flagging.prompts))
+        self.assertTrue(Path(self._act(cid, "accept", letter="A")["script_path"]).is_file())
 
     def test_send_back_makes_exactly_one_repair_call_with_the_note(self):
         cid, _, _ = self._awaiting()

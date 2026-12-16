@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-from . import blueprints, craft, diversity, flight, ideas, ladder, nasa, scale, sources, telemetry
+from . import blueprints, craft, diversity, factcheck, flight, ideas, ladder, nasa, scale, sources, telemetry
 from .config import DATA, Channel, channel
 from .ledger import Ledger, utc_now
 from .script import BLUEPRINT_IDS, Script, duration_bounds, estimate_seconds, load_script
@@ -1119,6 +1119,10 @@ def run_writers_room(
     _, problems, est_sec, craft_score = _validate_candidate_doc(
         doc, ch_name=ch_name, ch=ch, ledger=led, pages=pack.pages, allow_repeat_cast=allow_repeat_cast
     )
+    # a false claim the gate cannot see (one-way light time sold as a reply) is repaired like a gate problem
+    fact_checker = factcheck.checker_for(llm)
+    fact_check = factcheck.check(fact_checker, doc, factcheck.pack_facts(pack))
+    problems = problems + fact_check["problems"]
 
     repair_passes = 0
     while problems and repair_passes < 3:
@@ -1128,7 +1132,7 @@ def run_writers_room(
             f"BLUEPRINT:{winning_slot['blueprint_id']}\n"
             f"LENS:{winning_slot['lens']}\n"
             f"OPENING_KIND:{winning_slot['opening_kind']}\n\n"
-            "Fix ONLY the mechanical gate errors listed below in this 70s script draft while keeping its story, "
+            "Fix ONLY the gate errors listed below (a CLAIM_FALSE line is a false statement: replace it with its true version) in this 70s script draft while keeping its story, "
             "Given->New mental image chain, and Wave-2 climax escalation intact. Copy any `{q:...}` ONLY from `VALID CHIP:` lines, "
             "and NEVER write raw digits (0-9) or chemical formulas (O2, CO2, Fe56 — spell out oxygen, iron) outside `{q:...}`.\n"
             f"GATE_PROBLEMS:\n" + "\n".join(f"- {p}" for p in problems) + "\n\n"
@@ -1151,6 +1155,8 @@ def run_writers_room(
         _, problems, est_sec, craft_score = _validate_candidate_doc(
             doc, ch_name=ch_name, ch=ch, ledger=led, pages=pack.pages, allow_repeat_cast=allow_repeat_cast
         )
+        fact_check = factcheck.check(fact_checker, doc, factcheck.pack_facts(pack))
+        problems = problems + fact_check["problems"]
 
     if problems:
         return {
@@ -1180,6 +1186,7 @@ def run_writers_room(
         "repair_passes": repair_passes,
         "narration_seconds_estimate": est_sec,
         "craft_score": craft_score["score"] if craft_score else None,
+        "fact_check": {k: fact_check[k] for k in ("ran", "claims", "dropped", "cleared", "error")},
         "facts": [asdict(f) for f in pack.facts],
         "critic": {
             "winner_index": winner_idx,

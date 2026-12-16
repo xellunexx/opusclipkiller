@@ -2,6 +2,60 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: Claude fact-checks every machine-written script; a false claim refuses it, and warns the operator
+
+Operator: "Да, направи го" (blocks the machines, warns the operator) and "Да, на Claude".
+
+- **Illness.** The gate proves every figure and quote, but not what a sentence claims with them. On 2026-12-16 the
+  winning contest script said "Earth spins through night and morning before replies return": its cited fact gives
+  24 hours one way, so a reply takes 48. Only the lead's taste note caught it.
+- **Fix: `studio/factcheck.py`.**
+  - A model reads the spoken lines against all the pack's verified facts. It lists false claims: wrong arithmetic,
+    including one-way versus round trip; a wrong time, size, distance or order of events; wrong cause and effect.
+  - A finding counts only when all three hold:
+    - it quotes its beat word for word;
+    - it rules the line `"false"`;
+    - it names what the line contradicts.
+  - The rest are `dropped` or `cleared`. The first live build counted findings whose own reason said "this matches
+    f_mech, it is not an error".
+  - A counted finding is `CLAIM_FALSE:beat[n].text:'...' | fix: ...`.
+- **Where it blocks.**
+  - In a contest pair it joins the gate's problems in the one repair; a pair that keeps the claim is out.
+  - In `studio write` the repair loop fixes it like a gate problem, and the receipt keeps the result.
+  - On the operator's own versions (edit, send back) it is a warning on the board ("невярно?"), not a lock.
+  - A failed call blocks nothing; the board shows "фактите не са проверени".
+- **The checker is Claude** (`factcheck.checker_for`), whatever model wrote the script. The writer's model checks only
+  when there is no Claude CLI.
+- **Measured.**
+
+  | Checker on 9 contest scripts | Findings | Real | False alarms | Real ones missed |
+  |---|---|---|---|---|
+  | Council model, first build | about 40 over 3 runs | | most | |
+  | Council model, with `verdict` and `contradicts` | 12 | about 5 | about 7 | 2 |
+  | Claude | 4 | 4 | 0 | 2, including the 48-hour reply |
+
+  - Claude also caught an error I had labelled true: past the heliopause the plasma gets denser, not thinner.
+
+  | Contest on the Voyager card | Valid | Note |
+  |---|---|---|
+  | Run 3, no fact check | 5 of 5 | the winner held the 48-hour error |
+  | Run 4, council checker | 2 of 5 | false alarms took out good scripts |
+  | Run 5, Claude checker (`ct-...222437-54bf28`, 3 min 7 s) | 3 of 5 | see below |
+
+  - Run 5's two outs:
+    - visual: the gate repair rewrote "a bright point" into "our Sun is only a faint speck in a black sky". That is
+      false: from Voyager the Sun still outshines a full Moon. A real error, introduced by a repair.
+    - audio: "about 38,000 mph, it would barely creep". This is borderline.
+  - Winner B (language pair): peer 7.12, lead 7, the highest of the five runs.
+- **Known limits.**
+  - One Claude pass misses about half the real errors, including the 48-hour mix-up on its first probe. The lead's
+    flaw note on the board stays the operator's second net.
+  - A claim the one repair introduces cannot be repaired again.
+  - A board edit now waits for one Claude call (not measured).
+- Tests: 8 new across factcheck, contest, writer and council (`test_studio_factcheck.py`; contest repair and out,
+  failed check is not a block, operator warning; writers room repair). Every model double answers `STAGE:FACT_CHECK`
+  itself (`checks_facts`), so no test calls the real CLI.
+
 ## 2026-12-16: The hook limit is measured on screen, and a script carries only the facts it cites
 
 Operator: "Да, оправи ги". These are the two open items from the entry below.

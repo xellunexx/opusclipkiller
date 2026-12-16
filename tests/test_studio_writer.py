@@ -36,12 +36,21 @@ class FakeSession:
 
 
 class ScriptedRunner:
-    def __init__(self, bad_first_draft: bool = False):
+    checks_facts = True  # answers STAGE:FACT_CHECK itself instead of the real Claude CLI
+
+    def __init__(self, bad_first_draft: bool = False, false_claim_once: bool = False):
         self.calls: list[str] = []
         self.bad_first_draft = bad_first_draft
+        self.false_claim_once = false_claim_once
 
     def complete_json(self, prompt: str, *, system: str = "", timeout_sec: float = 180.0) -> dict:
         self.calls.append(prompt)
+        if "STAGE:FACT_CHECK" in prompt:
+            if not self.false_claim_once:
+                return {"errors": []}
+            self.false_claim_once = False
+            first = prompt.split("beat 1: ", 1)[1].splitlines()[0]
+            return {"errors": [{"beat": 1, "quote": " ".join(first.split()[:3]), "verdict": "false", "contradicts": "f_x", "why": "wrong", "fix": "say the true thing"}]}
         if "STAGE:FACT_MINER" in prompt:
             return {
                 "topic_key": "solar-superflare-magnetic-snap",
@@ -250,6 +259,29 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(len(receipt["drafts"]), 3)
             self.assertGreaterEqual(receipt["critic"]["winner_score"], 80)
             self.assertGreaterEqual(receipt["repair_passes"], 1)
+
+    def test_writers_room_repairs_a_false_claim_the_fact_check_finds(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            ledger = Ledger(base / "l.sqlite3")
+            quotes = [
+                "A large solar flare can release enough energy to power the whole world for 20,000 years.",
+                "Solar flares happen when tangled magnetic fields on the Sun suddenly snap and realign.",
+                "The fastest coronal mass ejections race outward at more than 3,000 kilometers per second.",
+            ]
+            body = f"<html><body><main><p>{' '.join(quotes)}</p></main></body></html>".encode("utf-8")
+            url = "https://science.nasa.gov/sun/facts/"
+            page = sources.page_by_sha(ledger, url, sources.store_page_snapshot(ledger, url, url, "text/html", body))
+            runner = ScriptedRunner(false_claim_once=True)
+            res = writer.run_writers_room(ch_name="mode_b", topic="solar flare magnetic reconnection",
+                                          out_path=base / "s.json", ledger=ledger, runner=runner,
+                                          pages_override=[page], footage_count_fn=lambda q: 20)
+            self.assertTrue(res["ok"], res)
+            repair = next(c for c in runner.calls if "STAGE:REPAIR" in c)
+            self.assertIn("CLAIM_FALSE:beat[1]", repair)
+            receipt = json.loads(Path(res["writer_receipt"]).read_text(encoding="utf-8"))
+            self.assertTrue(receipt["fact_check"]["ran"])
+            self.assertEqual(receipt["fact_check"]["claims"], [])
 
     def test_claude_runner_kills_process_tree_on_timeout_and_repairs_gate_error(self):
         runner = writer.ClaudeCliRunner(cmd=[sys.executable, "-c", "import time; time.sleep(0.6)"])

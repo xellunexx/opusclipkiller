@@ -205,7 +205,8 @@ class CouncilTests(unittest.TestCase):
         )
         self.assertTrue(plan_dead["exhausted"])
 
-    def test_writers_room_runs_3_model_council_and_auto_snaps_clauses(self):
+    @patch("studio.factcheck._claude_exe", return_value=None)  # never the real Claude CLI in a test
+    def test_writers_room_runs_3_model_council_and_auto_snaps_clauses(self, _no_claude):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
             ledger = Ledger(base / "l.sqlite3")

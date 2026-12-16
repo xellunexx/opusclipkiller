@@ -145,7 +145,9 @@ class Board:
         for letter, pair in c["letters"].items():
             cur = _read_json(folder / f"{pair}-current.json") or {}
             scripts[letter] = {"pair": pair, "doc": cur.get("doc"), "blocking": cur.get("blocking", []),
-                               "advice": cur.get("advice", []), "version": cur.get("version", 0)}
+                               "advice": cur.get("advice", []), "warnings": cur.get("warnings", []),
+                               "facts_checked": (cur.get("fact_check") or {}).get("ran", False),
+                               "version": cur.get("version", 0)}
         ballots = [b for b in (_read_json(f) for f in sorted(folder.glob("ballot-*.json"))) if b] if folder.is_dir() else []
         brief = (folder / "brief.md").read_text(encoding="utf-8") if (folder / "brief.md").is_file() else ""
         return {**c, "scripts": scripts, "ballots": ballots, "lead": _read_json(folder / "lead.json"), "brief": brief}
