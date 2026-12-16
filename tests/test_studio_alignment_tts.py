@@ -90,7 +90,8 @@ class AlignmentAndTtsConfigTests(unittest.TestCase):
 
     def test_make_voice_routes_kokoro_and_elevenlabs_via_venv_py(self):
         for eng in ("kokoro", "elevenlabs"):
-            with mock.patch("studio.voice.run") as mrun, mock.patch("studio.voice.trim_leading_silence"):
+            with mock.patch("studio.voice.run") as mrun, mock.patch("studio.voice.trim_leading_silence"), \
+                    mock.patch("studio.voice.level_opening"):
                 with tempfile.TemporaryDirectory() as d:
                     voice.make_voice("Hello world.", Path(d), voice="Brian", speed=1.0, engine=eng)
                     called_cmd = mrun.call_args[0][0]

@@ -120,7 +120,7 @@ class Deep70sContractTests(unittest.TestCase):
                 {
                     "role": "loop",
                     "footage": "solar flare",
-                    "text": "And the next knot is twisting right now...",
+                    "text": "And the next flare snaps right now.",
                 },
             ],
             "description": "How magnetic reconnection powers solar flares across {q:f2|1.4 million kilometers across}.",

@@ -227,8 +227,12 @@ def mode_b_checks(work: Path, picks: list[dict[str, Any]], final: Path, *, max_s
     problems: list[str] = []
     lens = [media.duration(work / p["segment"]) for p in picks]
     longest_shot = max(lens)
-    if longest_shot > max_shot + FRAME_TOL:
-        problems.append(f"SHOT_TOO_LONG:{longest_shot:.2f}s > {max_shot:.1f}s")
+    # each shot's own limit: a long sentence is one shot, planned as such (assemble.sentence_shots, "max_hold")
+    limits = [max(max_shot, float(p.get("max_hold") or max_shot)) for p in picks]
+    over = [(n, lim) for n, lim in zip(lens, limits) if n > lim + FRAME_TOL]
+    if over:
+        n, lim = max(over)
+        problems.append(f"SHOT_TOO_LONG:{n:.2f}s > {lim:.1f}s")
     spans = [p["span"] for p in picks]
     video = work / "video_noaudio.mp4"
     cuts = []
@@ -239,10 +243,22 @@ def mode_b_checks(work: Path, picks: list[dict[str, Any]], final: Path, *, max_s
         corr, colour = media.look_similarity(a, b)
         cuts.append({"t": round(t, 3), "corr": round(corr, 2), "colour": round(colour, 2),
                      "same": corr >= media.SAME_LOOK_CORR and colour >= media.SAME_LOOK_COLOUR})
-    holds = visual_holds(spans, [c["same"] for c in cuts])
+    same = [c["same"] for c in cuts]
+    holds = visual_holds(spans, same)
     longest_hold = max(holds)
-    if longest_hold > max_shot + FRAME_TOL:
-        problems.append(f"VISUAL_HOLD:{longest_hold:.2f}s > {max_shot:.1f}s")
+    # a run of same-look shots may last as long as the longest sentence-shot inside it, never longer
+    run_limits, cur = [], limits[0]
+    for k, s in enumerate(same):
+        if s:
+            cur = max(cur, limits[k + 1])
+        else:
+            run_limits.append(cur)
+            cur = limits[k + 1]
+    run_limits.append(cur)
+    over_hold = [(h, lim) for h, lim in zip(holds, run_limits) if h > lim + FRAME_TOL]
+    if over_hold:
+        h, lim = max(over_hold)
+        problems.append(f"VISUAL_HOLD:{h:.2f}s > {lim:.1f}s")
     seen: dict[tuple, float] = {}
     coverage = []
     for p in picks:

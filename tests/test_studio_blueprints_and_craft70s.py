@@ -131,7 +131,7 @@ class BlueprintsAndCraft70sTests(unittest.TestCase):
                 {
                     "role": "loop",
                     "footage": "sun corona",
-                    "text": "So step away from the surface, and ask why...",
+                    "text": "So the Sun grows hotter above its surface.",
                 },
             ],
             "description": "Parker Solar Probe and why the solar corona burns far hotter than the surface below.",

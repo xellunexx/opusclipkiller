@@ -63,12 +63,13 @@ Everything outside a placeholder is your own words ("free text"). Free text may 
 ## Lengths (after expansion)
 title 10-100 characters; hook at most 40 characters and two lines on screen; card 1-8 words and at most 60
 characters; label at most 28 characters; mark text at most 24 characters. Sentences: at most 15 of your own words;
-a quoted clause may be longer. 5-10 beats.
+a quoted clause may be longer. 5-10 beats (mode_b 70 s mode: 8-14, sentences at most 14 words).
 
 Narration length is measured in SECONDS, not words: numbers are spoken as several words ("$1.20" is "one dollar
 twenty", "June 2019" is "June twenty nineteen"), so a script full of values runs long. `studio check` prints
-`narration_seconds_estimate` (from what the voice will actually say; error up to 8%) and refuses outside
-27.2-50.9 s. The render measures the real voice and stops before drawing anything if it is outside 25-55 s.
+`narration_seconds_estimate` (from what the voice will actually say; error up to 8%) and refuses an estimate
+whose error band leaves the channel's band (it prints the band; mode_b makes 70 s Shorts). The render measures the
+real voice and stops before drawing anything if it is outside the band.
 
 ## Golden examples (both pass `studio check`)
 - `studio_data/test_scripts/v2/eggs-price.json` (original): counter, line, compare and card beats; hook

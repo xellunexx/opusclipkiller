@@ -110,6 +110,7 @@ class RadarItem:
     ras_score: float = 0.0
     footage_query: str = ""
     primary_urls: list[str] = field(default_factory=list)
+    covered_by: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -283,13 +284,20 @@ def scan_radar(
     *,
     feeds: tuple[FeedSource, ...] = RADAR_FEEDS,
     limit: int = 12,
+    max_per_source: int = 2,
     resolve_scouts: bool = True,
     allowed_domains: dict[str, str] | set[str] | None = None,
+    ledger: Any = None,
+    channel: str = "mode_b",
+    exclude_covered: bool = True,
     http_get: Callable[[str], str] | None = None,
     timeout: float = 10.0,
 ) -> list[RadarItem]:
-    """Poll configured discovery feeds, deduplicate stories, and optionally resolve scout links to primary URLs."""
+    """Poll configured discovery feeds, enforce cross-source diversity & channel-archive dedup, and resolve primary URLs."""
+    from . import diversity
+
     domains = set(allowed_domains or PRIMARY_OBSERVATORY_DOMAINS)
+    corpus = diversity.channel_archive_corpus(ledger, channel) if ledger is not None else []
 
     def _fetch(u: str) -> str:
         if http_get is not None:
@@ -305,14 +313,25 @@ def scan_radar(
             xml_txt = _fetch(src.url)
         except Exception:
             continue
-        for item in parse_feed_xml(xml_txt, src):
+        src_items = parse_feed_xml(xml_txt, src)
+        src_items.sort(key=lambda x: x.ras_score, reverse=True)
+        kept_for_src = 0
+        for item in src_items:
             t_key = re.sub(r"[^a-z0-9]+", " ", item.title.lower()).strip()
             if not t_key or t_key in seen_titles:
                 continue
+            cov = diversity.is_candidate_covered(item.title, item.summary, ledger, channel, corpus=corpus) if corpus else None
+            if cov is not None:
+                if exclude_covered:
+                    continue
+                item = RadarItem(**{**item.to_dict(), "covered_by": cov})
             seen_titles.add(t_key)
             collected.append(item)
+            kept_for_src += 1
+            if max_per_source > 0 and kept_for_src >= max_per_source:
+                break
 
-    collected.sort(key=lambda x: x.ras_score, reverse=True)
+    collected.sort(key=lambda x: (1 if x.primary_urls else 0, x.ras_score), reverse=True)
     top = collected[: max(1, limit * 2)]
 
     if resolve_scouts:

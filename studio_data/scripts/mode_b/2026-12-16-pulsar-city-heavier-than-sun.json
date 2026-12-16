@@ -1,0 +1,143 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "topic_key": "pulsar-city-heavier-than-sun",
+  "title": "This City-Sized Star Weighs More Than Our Sun",
+  "hook_text": "A city heavier than the Sun",
+  "idea": {
+    "lens": "swap",
+    "levers": [
+      "curiosity_gap",
+      "human_scale"
+    ],
+    "viewer": "curious adults who like real space footage and big-scale surprises",
+    "promise": "a ball the size of a city that outweighs our Sun",
+    "payoff": "it is a dead star's core, and its gravity lets NASA weigh it",
+    "openings": [
+      {
+        "lens": "swap",
+        "text": "This city-sized ball weighs more than our Sun. It is a dead star's core."
+      },
+      {
+        "lens": "detective",
+        "text": "What could weigh more than our Sun and still fit inside a city?"
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "You would think a star must be huge to outweigh our Sun."
+      },
+      {
+        "lens": "your_body",
+        "text": "Picture holding a sugar cube that weighs as much as a mountain."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "Right now a dead star spins like a lighthouse above our sky."
+      }
+    ],
+    "chosen": 0
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "neutron star over city",
+      "text": "This city-sized ball weighs more than our Sun. It is a dead star's core."
+    },
+    {
+      "role": "setup",
+      "footage": "supernova explosion",
+      "text": "When a giant star dies, {q:f_core|it collapses under its own weight, crushing its core and triggering a supernova explosion}."
+    },
+    {
+      "role": "twist",
+      "footage": "neutron star scale",
+      "text": "Only the core survives, a ball the size of a city, {q:f_city|but with up to twice the mass of the sun squeezed inside}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "neutron star interior",
+      "text": "So {q:f_cube|one sugar cube of neutron star material would weigh about 1 trillion kilograms}."
+    },
+    {
+      "role": "escalation",
+      "footage": "spinning pulsar beams",
+      "text": "Then it spins, sweeping beams from its magnetic poles. {q:f_beam|If that beam sweeps over Earth, we see it as a regular pulse of light}."
+    },
+    {
+      "role": "escalation",
+      "footage": "pulsar magnetic field",
+      "text": "What drives those beams? A magnet. {q:f_field|In a typical neutron star, the magnetic field is trillions of times that of the Earth's magnetic field}."
+    },
+    {
+      "role": "climax",
+      "footage": "pulsar gravity wireframe",
+      "text": "What is stranger than that magnet? Its gravity. {q:f_warp|The pulsar is so dense its gravity warps nearby space-time}."
+    },
+    {
+      "role": "payoff",
+      "footage": "pulsar hot spots",
+      "text": "That warp lets NASA weigh a pulsar. A team {q:f_j0030|found that J0030 is 1.4 times the Sun’s mass}."
+    },
+    {
+      "role": "payoff",
+      "footage": "neutron star core",
+      "text": "So pulsars test gravity and matter at their limits. Yet {q:f_mystery|the states of matter at neutron stars' inner cores remains a mystery}."
+    },
+    {
+      "role": "loop",
+      "footage": "neutron star over city",
+      "text": "And it all fits inside a city."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_core",
+      "quote": "When this type of star runs out of fuel, it collapses under its own weight, crushing its core and triggering a supernova explosion.",
+      "source_url": "https://svs.gsfc.nasa.gov/20267"
+    },
+    {
+      "id": "f_city",
+      "quote": "What remains is an ultra-dense sphere only about the size of a city across, but with up to twice the mass of the sun squeezed inside.",
+      "source_url": "https://svs.gsfc.nasa.gov/20267"
+    },
+    {
+      "id": "f_cube",
+      "quote": "One sugar cube of neutron star material would weigh about 1 trillion kilograms (or 1 billion tons) on Earth – about as much as a mountain.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "f_beam",
+      "quote": "If that beam sweeps over Earth, we see it as a regular pulse of light.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "f_field",
+      "quote": "In a typical neutron star, the magnetic field is trillions of times that of the Earth's magnetic field; however, in a magnetar, the magnetic field is another 1000 times stronger.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "f_warp",
+      "quote": "The pulsar is so dense its gravity warps nearby space-time – the “fabric” of the universe as described by Einstein’s general theory of relativity.",
+      "source_url": "https://svs.gsfc.nasa.gov/13240"
+    },
+    {
+      "id": "f_j0030",
+      "quote": "Another team, led by a researcher at the University of Maryland, found that J0030 is 1.4 times the Sun’s mass, about 16.2 miles (26 kilometers) wide and has two or three oval hot spots.",
+      "source_url": "https://svs.gsfc.nasa.gov/13240"
+    },
+    {
+      "id": "f_mystery",
+      "quote": "The states of matter at neutron stars' inner cores remains a mystery.",
+      "source_url": "https://svs.gsfc.nasa.gov/20267"
+    }
+  ],
+  "description": "A pulsar is a ball the size of a city, {q:f_city|but with up to twice the mass of the sun squeezed inside}. NASA footage shows how it is born, spins and bends space-time.",
+  "tags": [
+    "space",
+    "nasa",
+    "pulsar",
+    "neutron star",
+    "astrophysics"
+  ]
+}

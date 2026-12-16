@@ -1,0 +1,102 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "milky-way-never-seen-from-outside",
+  "title": "Our Galaxy Has Never Been Photographed",
+  "hook_text": "So who drew this spiral?",
+  "description": "{q:edge|This feature marks the central disk of our home galaxy seen edge on}. Every picture of the Milky Way as a spiral is an illustration, because we live inside it.",
+  "tags": [
+    "space",
+    "milky way",
+    "galaxy",
+    "astronomy",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "milky way",
+      "text": "Nobody has ever seen our galaxy from outside. Not once."
+    },
+    {
+      "role": "setup",
+      "footage": "milky way night sky",
+      "text": "So what is that pale band you see at night? {q:sky|The Milky Way looks like a faint, milky band of light arcing across the entire sky}."
+    },
+    {
+      "role": "twist",
+      "footage": "galactic center",
+      "text": "But that band is not the whole galaxy. {q:edge|This feature marks the central disk of our home galaxy seen edge on}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "spiral galaxy",
+      "text": "So why can't we step back? Because {q:arm|Earth is located along one of the galaxy’s spiral arms}. We are a speck inside the painting."
+    },
+    {
+      "role": "payoff",
+      "footage": "milky way illustration",
+      "text": "And you are riding it right now. {q:orbit|Our solar system takes about 240 million years to orbit the Milky Way just once}."
+    },
+    {
+      "role": "loop",
+      "footage": "milky way galaxy",
+      "text": "Every spiral you see is a guess, because"
+    }
+  ],
+  "facts": [
+    {
+      "id": "sky",
+      "quote": "From our perspective on Earth, the Milky Way looks like a faint, milky band of light arcing across the entire sky, which is how it got its name.",
+      "source_url": "https://science.nasa.gov/universe/galaxies/"
+    },
+    {
+      "id": "edge",
+      "quote": "This feature marks the central disk of our home galaxy seen edge on.",
+      "source_url": "https://science.nasa.gov/universe/galaxies/"
+    },
+    {
+      "id": "arm",
+      "quote": "Earth is located along one of the galaxy’s spiral arms, about halfway from the center.",
+      "source_url": "https://science.nasa.gov/universe/galaxies/"
+    },
+    {
+      "id": "orbit",
+      "quote": "Our solar system takes about 240 million years to orbit the Milky Way just once.",
+      "source_url": "https://science.nasa.gov/universe/galaxies/"
+    }
+  ],
+  "idea": {
+    "lens": "your_body",
+    "levers": [
+      "prediction_error",
+      "open_task"
+    ],
+    "viewer": "anyone who has seen the famous spiral picture of the Milky Way and assumed it was a photo",
+    "promise": "the picture of our galaxy you know by heart is not a photograph, and you find out why",
+    "payoff": "we live inside the disk, on a spiral arm, so the band in the night sky is the only view we get, while we ride around it",
+    "openings": [
+      {
+        "lens": "your_body",
+        "text": "Nobody has ever seen our galaxy from outside."
+      },
+      {
+        "lens": "message",
+        "text": "Every spiral picture of the Milky Way is a painting."
+      },
+      {
+        "lens": "object_diary",
+        "text": "Look up on a dark night: you are seeing our galaxy sideways."
+      },
+      {
+        "lens": "forecast",
+        "text": "Where will you be when your solar system finishes its lap?"
+      },
+      {
+        "lens": "other_sense",
+        "text": "What does our galaxy look like? Nobody knows for sure."
+      }
+    ],
+    "chosen": 0
+  }
+}

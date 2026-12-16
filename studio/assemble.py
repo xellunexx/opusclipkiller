@@ -160,14 +160,39 @@ def caption_lines(words: list[dict], max_words: int = 3, max_gap: float = 0.6,
         cur = lines[-1] if lines else None
         joined = len(" ".join(x["word"] for x in [*(cur or []), *u]))
         char_ok = (joined <= eff_max_chars) if single_line else (len(cur or []) + len(u) <= 2 or joined <= eff_max_chars)
+        weak_last_slot = cur is not None and _weak(u) and len(cur) + len(u) >= max_words
         fits = cur is not None and len(cur) + len(u) <= max_words and u[0]["start"] - cur[-1]["end"] <= max_gap and (
             char_ok) and not (
-            sentence_break and SENTENCE_END.search(str(cur[-1]["word"])))
+            sentence_break and SENTENCE_END.search(str(cur[-1]["word"]))) and not (
+            PHRASE_END.search(str(cur[-1]["word"]))) and not weak_last_slot
         if fits:
             cur.extend(u)
         else:
             lines.append(list(u))
+    # a line that still ends on a joining word (closed by a gap or the character limit) hands it to the next line
+    # when that line has room and the two are one phrase
+    for k in range(len(lines) - 1):
+        a, b = lines[k], lines[k + 1]
+        if len(a) > 1 and _weak([a[-1]]) and len(b) < max_words and b[0]["start"] - a[-1]["end"] <= max_gap:
+            joined = len(" ".join(x["word"] for x in [a[-1], *b]))
+            if joined <= eff_max_chars or (not single_line and len(b) + 1 <= 2):
+                b.insert(0, a.pop())
     return lines
+
+
+# a caption line never ends on one of these: the phrase it opens belongs on the next line ("NEEDS LIGHT, A" /
+# "DOT DIMMING A" / "STAR.", planet render 2026-12-16)
+WEAK_LINE_END = frozenset({"a", "an", "the", "of", "to", "in", "on", "at", "for", "by", "with", "from", "and", "or",
+                           "but", "as", "is", "that", "its", "their", "your"})
+PHRASE_END = re.compile(r"[,;:—–-][\"'”’)\]]*$")
+
+
+def _weak(unit: list[dict]) -> bool:
+    """A single joining word that is not part of a number group, and does not end a sentence or phrase ("is.",
+    "from?" close their line)."""
+    tok = str(unit[0]["word"]) if len(unit) == 1 else ""
+    return len(unit) == 1 and unit[0].get("g") is None and not SENTENCE_END.search(tok) and \
+        not PHRASE_END.search(tok) and re.sub(r"[^\w']", "", tok).lower() in WEAK_LINE_END
 
 
 # One source of truth for where burned-in text sits; charts.py keeps its drawings out of these bands.
@@ -593,16 +618,80 @@ def dispatch_segments(
             render_insert_fn(seg)
 
 
-def sub_shots_for_role(span: tuple[float, float], role: str | None, *, deep_70s: bool = False) -> list[float]:
+MIN_SHOT_SEC = 1.5  # whole-sentence Shorts (2026-12-16): short sentences are grouped so no shot is a flash
+
+
+def role_max_shot(role: str | None, *, deep_70s: bool = False) -> float:
     """Pattern-interrupt shot pacing for 70s Shorts: calmer 2.8-3.0s shots during physics mechanism comprehension,
     contrasted with faster 1.8-2.0s cuts during hook and escalation."""
-    if not deep_70s:
-        return sub_shots(span, MAX_SHOT_SEC)
-    if role in ("setup", "mechanism"):
-        return sub_shots(span, DEEP70S_CALM_MAX_SHOT_SEC)
-    if role in ("hook", "escalation"):
-        return sub_shots(span, DEEP70S_FAST_MAX_SHOT_SEC)
-    return sub_shots(span, MAX_SHOT_SEC)
+    if deep_70s and role in ("setup", "mechanism"):
+        return DEEP70S_CALM_MAX_SHOT_SEC
+    if deep_70s and role in ("hook", "escalation"):
+        return DEEP70S_FAST_MAX_SHOT_SEC
+    return MAX_SHOT_SEC
+
+
+def sub_shots_for_role(span: tuple[float, float], role: str | None, *, deep_70s: bool = False,
+                       words: list[dict] | None = None) -> list[float]:
+    """The beat's shots at its role's pace: cut between sentences when the aligned words are given (sentence_shots),
+    in equal slices otherwise."""
+    max_shot = role_max_shot(role, deep_70s=deep_70s)
+    return sentence_shots(span, words, max_shot) if words else sub_shots(span, max_shot)
+
+
+def sentence_shots(span: tuple[float, float], words: list[dict], max_shot: float,
+                   min_shot: float = MIN_SHOT_SEC) -> list[float]:
+    """Shots of one beat that change picture only between sentences (operator, 2026-12-16: "never change render mid
+    sentence"). `words`: the beat's aligned words, times relative to the beat start (beat_words). A cut sits in the
+    middle of the pause after a sentence's last word. From each cut the next is the latest pause within max_shot that
+    is at least min_shot away; when no pause is that close, the sentence is long and holds one shot (its camera move
+    keeps the picture moving). A cut that would leave a tail under min_shot is dropped. No words: equal slices."""
+    s, e = span
+    if not words:
+        return sub_shots(span, max_shot)
+    pauses = [s + (w["end"] + nxt["start"]) / 2 for w, nxt in zip(words, words[1:])
+              if SENTENCE_END.search(str(w["word"]))]
+    cuts, at = [], s
+    while True:
+        ok = [p for p in pauses if p - at >= min_shot and e - p >= min_shot]
+        if not ok:
+            break
+        near = [p for p in ok if p - at <= max_shot]
+        at = max(near) if near else min(ok)
+        cuts.append(at)
+    bounds, split = [s, *cuts, e], [s]
+    for a, b in zip(bounds, bounds[1:]):
+        # operator 2026-12-16: the picture follows the sentence; a group longer than its longest sentence allows is cut
+        # at its sentence ends, even into a short shot (never under SPLIT_FLOOR_SEC)
+        if b - a > _hold_limit(a - s, b - s, words, max_shot):
+            split += [p for p in pauses if a + SPLIT_FLOOR_SEC <= p <= b - SPLIT_FLOOR_SEC]
+        split.append(b)
+    return [frame_dur(a, b) for a, b in zip(split, split[1:])]
+
+
+HOLD_SLACK_SEC = MIN_SHOT_SEC  # a held sentence may also carry its pauses and one merged short sentence
+SPLIT_FLOOR_SEC = 0.8          # the shortest picture a sentence split may leave
+
+
+def _hold_limit(a: float, b: float, words: list[dict], base: float) -> float:
+    """How long the shot (a, b) (times relative to the beat start) may hold: its longest sentence plus HOLD_SLACK_SEC,
+    never under `base`."""
+    longest, first = 0.0, None
+    for k, w in enumerate(words):
+        first = w["start"] if first is None else first
+        if SENTENCE_END.search(str(w["word"])) or k == len(words) - 1:
+            longest = max(longest, min(w["end"], b) - max(first, a))
+            first = None
+    return round(max(base, longest + HOLD_SLACK_SEC), 3)
+
+
+def shot_hold_limits(span: tuple[float, float], words: list[dict], durs: list[float], base: float) -> list[float]:
+    """QC's hold limit for each shot of one beat (the same rule sentence_shots cuts by); no words: max(base, shot)."""
+    out, t = [], 0.0
+    for d in durs:
+        out.append(_hold_limit(t, t + d, words, base) if words else round(max(base, d), 3))
+        t += d
+    return out
 
 
 def sub_shots(span: tuple[float, float], max_shot: float = MAX_SHOT_SEC) -> list[float]:

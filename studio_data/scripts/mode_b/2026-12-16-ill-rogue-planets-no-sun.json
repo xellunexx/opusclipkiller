@@ -1,0 +1,102 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "rogue-planets-no-sun",
+  "title": "Rogue Planets Drift With No Sun",
+  "hook_text": "A planet with no sun?",
+  "description": "Exoplanets are planets beyond our solar system. {q:rogue|Most of them orbit other stars, but some free-floating exoplanets, called rogue planets, are untethered to any star}. {q:more|We know there are more planets than stars in the galaxy}.",
+  "tags": [
+    "space",
+    "exoplanets",
+    "rogue planets",
+    "astronomy",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "rogue planet",
+      "text": "Some planets have no sun at all. No dawn, ever."
+    },
+    {
+      "role": "setup",
+      "footage": "exoplanet orbit",
+      "text": "Your planet circles a star, so you'd think they all do. But these drift alone. They are {q:rogue|called rogue planets}."
+    },
+    {
+      "role": "twist",
+      "footage": "exoplanet illustration",
+      "text": "So how many worlds are out there? {q:count|We’ve confirmed more than 6,000 exoplanets}, {q:count|out of the billions that we believe exist}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "exoplanet transit",
+      "text": "Here is the trick: most were caught because their star blinked. A telescope stares, {q:transit|watching for dips in starlight caused by orbiting planets}. So a planet with no star leaves no dip to catch."
+    },
+    {
+      "role": "payoff",
+      "footage": "milky way galaxy",
+      "text": "Look up tonight. {q:more|We know there are more planets than stars in the galaxy}. Now picture it: some of them never see a sunrise."
+    },
+    {
+      "role": "loop",
+      "footage": "starry sky",
+      "text": "So out there, the night never ends, because..."
+    }
+  ],
+  "facts": [
+    {
+      "id": "rogue",
+      "quote": "Most of them orbit other stars, but some free-floating exoplanets, called rogue planets, are untethered to any star.",
+      "source_url": "https://science.nasa.gov/exoplanets/"
+    },
+    {
+      "id": "count",
+      "quote": "We’ve confirmed more than 6,000 exoplanets, out of the billions that we believe exist.",
+      "source_url": "https://science.nasa.gov/exoplanets/"
+    },
+    {
+      "id": "transit",
+      "quote": "TESS stares at patches of the sky, watching for dips in starlight caused by orbiting planets, an event called a transit — the detection method that gave TESS its name.",
+      "source_url": "https://science.nasa.gov/exoplanets/"
+    },
+    {
+      "id": "more",
+      "quote": "We know there are more planets than stars in the galaxy.",
+      "source_url": "https://science.nasa.gov/exoplanets/"
+    }
+  ],
+  "idea": {
+    "lens": "wrong_belief",
+    "levers": [
+      "prediction_error",
+      "awe"
+    ],
+    "viewer": "anyone who learned in school that planets go around stars and never pictured one that goes around nothing",
+    "promise": "a planet with no sun, and the question of how anyone could find it in the dark",
+    "payoff": "planets outnumber the stars, and the ones with no star are the ones our usual trick cannot catch",
+    "openings": [
+      {
+        "lens": "wrong_belief",
+        "text": "Some planets have no sun at all."
+      },
+      {
+        "lens": "forecast",
+        "text": "Tomorrow's forecast on this planet: dark. Forever."
+      },
+      {
+        "lens": "your_body",
+        "text": "Your planet has a sun. These never will."
+      },
+      {
+        "lens": "object_diary",
+        "text": "I am a planet, and I lost my star."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "Somewhere above you, a dark world is falling past the stars."
+      }
+    ],
+    "chosen": 0
+  }
+}

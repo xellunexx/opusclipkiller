@@ -1,0 +1,102 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "ill-stars-iron-death",
+  "title": "Iron Kills Giant Stars in Their Final Days",
+  "hook_text": "Why does iron kill stars?",
+  "description": "{q:days|By the time silicon fuses into iron, the star runs out of fuel in a matter of days}. Why the biggest stars live fast, choke on iron and blow apart, from NASA's page on stars.",
+  "tags": [
+    "space",
+    "stars",
+    "supernova",
+    "astronomy",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "massive star",
+      "text": "The biggest stars choke on their own iron."
+    },
+    {
+      "role": "setup",
+      "footage": "star cluster",
+      "text": "You would think a bigger fire burns longer. Yet small stars can shine {q:life|longer than the universe has currently existed}."
+    },
+    {
+      "role": "twist",
+      "footage": "red supergiant",
+      "text": "But giants burn fast, {q:life|while some massive stars will live for only a few million years}. And the very end? {q:days|The star runs out of fuel in a matter of days}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "star core",
+      "text": "Why so fast? Because iron is a dead end. {q:iron|The next step would be fusing iron into some heavier element but doing so requires energy instead of releasing it}. So the fire goes out, and gravity crushes the core."
+    },
+    {
+      "role": "payoff",
+      "footage": "supernova",
+      "text": "It bounces back. {q:boom|The result is a huge explosion called a supernova}. And its ashes become the next stars in your sky."
+    },
+    {
+      "role": "loop",
+      "footage": "supernova remnant",
+      "text": "So tonight, somewhere far above your head,"
+    }
+  ],
+  "facts": [
+    {
+      "id": "life",
+      "quote": "Some low-mass stars will shine for trillions of years – longer than the universe has currently existed – while some massive stars will live for only a few million years.",
+      "source_url": "https://science.nasa.gov/universe/stars/"
+    },
+    {
+      "id": "days",
+      "quote": "By the time silicon fuses into iron, the star runs out of fuel in a matter of days.",
+      "source_url": "https://science.nasa.gov/universe/stars/"
+    },
+    {
+      "id": "iron",
+      "quote": "The next step would be fusing iron into some heavier element but doing so requires energy instead of releasing it.",
+      "source_url": "https://science.nasa.gov/universe/stars/"
+    },
+    {
+      "id": "boom",
+      "quote": "The result is a huge explosion called a supernova.",
+      "source_url": "https://science.nasa.gov/universe/stars/"
+    }
+  ],
+  "idea": {
+    "lens": "clock",
+    "levers": [
+      "prediction_error",
+      "awe"
+    ],
+    "viewer": "anyone who assumes a bigger fire lasts longer, like a bigger log in a campfire",
+    "promise": "the biggest stars are killed by iron, and you find out how",
+    "payoff": "giants live only millions of years, their last fuel lasts days, iron gives no energy back, the core collapses and the star explodes into the stuff of new stars",
+    "openings": [
+      {
+        "lens": "clock",
+        "text": "The biggest stars choke on their own iron."
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "Why do the biggest stars die the youngest?"
+      },
+      {
+        "lens": "your_body",
+        "text": "Your night sky hides giants running out of time."
+      },
+      {
+        "lens": "detective",
+        "text": "Find the iron and you find a dying star."
+      },
+      {
+        "lens": "ranking",
+        "text": "Small stars outlive the universe while giants burn out first."
+      }
+    ],
+    "chosen": 0
+  }
+}

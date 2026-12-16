@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -10,6 +11,8 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .config import DATA
+
+_ASSET_KEY = re.compile(r'"asset_key":\s*"([^"]+)"')
 
 DEFAULT_DB = DATA / "ledger.sqlite3"
 
@@ -170,6 +173,20 @@ CREATE TABLE IF NOT EXISTS shot_hashes(
   dhash INTEGER NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS channel_archive(
+  channel TEXT NOT NULL,
+  video_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  privacy_status TEXT,
+  published_at TEXT,
+  topic_key TEXT,
+  narration_text TEXT,
+  quotes_json TEXT,
+  source_urls_json TEXT,
+  synced_at TEXT NOT NULL,
+  PRIMARY KEY(channel, video_id)
+);
 CREATE INDEX IF NOT EXISTS idx_vts_ch_vid ON video_telemetry_snapshots(channel, video_id, id);
 CREATE INDEX IF NOT EXISTS idx_vrd_vid_pulled ON video_retention_drops(video_id, pulled_at);
 CREATE INDEX IF NOT EXISTS idx_uploads_ch_status ON uploads(channel, status, claimed_at);
@@ -270,7 +287,66 @@ class Ledger:
                    WHERE u.channel=? AND r.topic_key=? AND u.status NOT IN ('RELEASED_BEFORE_UPLOAD')""",
                 (channel, topic_key),
             ).fetchone()
-            return row is not None
+            if row is not None:
+                return True
+            arch = con.execute(
+                "SELECT 1 FROM channel_archive WHERE channel=? AND topic_key=?",
+                (channel, topic_key),
+            ).fetchone()
+            return arch is not None
+
+    def upsert_channel_archive_items(self, channel: str, items: list[dict[str, Any]]) -> int:
+        if not items:
+            return 0
+        now = utc_now()
+        with self.connect(immediate=True) as con:
+            for it in items:
+                quotes = it.get("quotes")
+                urls = it.get("source_urls")
+                con.execute(
+                    """INSERT INTO channel_archive(
+                         channel, video_id, title, description, privacy_status, published_at,
+                         topic_key, narration_text, quotes_json, source_urls_json, synced_at
+                       ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(channel, video_id) DO UPDATE SET
+                         title=COALESCE(NULLIF(excluded.title,''), channel_archive.title),
+                         description=COALESCE(NULLIF(excluded.description,''), channel_archive.description),
+                         privacy_status=COALESCE(excluded.privacy_status, channel_archive.privacy_status),
+                         published_at=COALESCE(excluded.published_at, channel_archive.published_at),
+                         topic_key=COALESCE(NULLIF(excluded.topic_key,''), channel_archive.topic_key),
+                         narration_text=COALESCE(NULLIF(excluded.narration_text,''), channel_archive.narration_text),
+                         quotes_json=COALESCE(NULLIF(excluded.quotes_json,'[]'), channel_archive.quotes_json),
+                         source_urls_json=COALESCE(NULLIF(excluded.source_urls_json,'[]'), channel_archive.source_urls_json),
+                         synced_at=excluded.synced_at""",
+                    (
+                        channel,
+                        str(it["video_id"]),
+                        str(it.get("title") or ""),
+                        str(it.get("description") or ""),
+                        it.get("privacy_status"),
+                        it.get("published_at"),
+                        it.get("topic_key"),
+                        str(it.get("narration_text") or ""),
+                        json.dumps(quotes if isinstance(quotes, list) else []),
+                        json.dumps(urls if isinstance(urls, list) else []),
+                        now,
+                    ),
+                )
+        return len(items)
+
+    def list_channel_archive(self, channel: str) -> list[dict[str, Any]]:
+        with self.connect() as con:
+            rows = con.execute(
+                "SELECT * FROM channel_archive WHERE channel=? ORDER BY COALESCE(published_at, synced_at) DESC",
+                (channel,),
+            ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            d["quotes"] = json.loads(d.get("quotes_json") or "[]")
+            d["source_urls"] = json.loads(d.get("source_urls_json") or "[]")
+            out.append(d)
+        return out
 
     # ---- pins and halts -----------------------------------------------------------------------
     def get_pin(self, channel: str) -> sqlite3.Row | None:
@@ -579,6 +655,14 @@ class Ledger:
                 (channel, run["run_id"], limit),
             )
             return [dict(r) for r in rows]
+
+    def shown_assets(self, channel: str, *, except_topic: str = "") -> set[str]:
+        """Footage asset keys in the QC-passed renders of every other topic on this channel: pictures the channel has
+        already shown (or has ready to show). Read from the receipts, so hand uploads of these renders count too."""
+        with self.connect() as con:
+            rows = con.execute("SELECT receipt_json FROM renders WHERE channel=? AND status='QC_PASSED' AND topic_key<>?",
+                               (channel, except_topic))
+            return {k for r in rows for k in _ASSET_KEY.findall(r["receipt_json"] or "")}
 
     def known_topic_keys(self, channel: str) -> set[str]:
         with self.connect() as con:

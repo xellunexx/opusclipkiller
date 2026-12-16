@@ -1,0 +1,102 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "ill-dark-matter-galaxy-string",
+  "title": "Galaxies Spin Too Fast to Hold Together",
+  "hook_text": "What holds your galaxy together?",
+  "description": "{q:rubin|To explain why these stars moved as fast as they did without flying into intergalactic space, there had to be a large amount of matter holding them in place}. The stars at the edge of a spiral galaxy move too fast for the matter we can see, so something invisible is holding them.",
+  "tags": [
+    "space",
+    "dark matter",
+    "galaxies",
+    "universe",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "spiral galaxy",
+      "text": "Your galaxy spins too fast to hold itself together. Yet it holds."
+    },
+    {
+      "role": "setup",
+      "footage": "milky way",
+      "text": "Swing a stone on a string too fast, and the string snaps. So what grips the stars at the edge?"
+    },
+    {
+      "role": "twist",
+      "footage": "galaxy cluster",
+      "text": "But the string is invisible, and it is huge. {q:pct|Scientists estimate that ordinary matter makes up only about 5% of the universe}, {q:pct|while dark matter makes up about 27%}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "dark matter",
+      "text": "Because its gravity grips the outer stars, they cannot fly off. Yet it never shines: {q:light|so dark matter doesn't absorb, reflect, or emit any light}."
+    },
+    {
+      "role": "payoff",
+      "footage": "bullet cluster",
+      "text": "So where is it hiding? {q:around|This mysterious material is all around us}, in the room with you. But no lab has caught it yet."
+    },
+    {
+      "role": "loop",
+      "footage": "hubble deep field",
+      "text": "And that matters, because right now..."
+    }
+  ],
+  "facts": [
+    {
+      "id": "rubin",
+      "quote": "To explain why these stars moved as fast as they did without flying into intergalactic space, there had to be a large amount of matter holding them in place.",
+      "source_url": "https://science.nasa.gov/dark-matter/"
+    },
+    {
+      "id": "pct",
+      "quote": "In fact, scientists estimate that ordinary matter makes up only about 5% of the universe, while dark matter makes up about 27%.",
+      "source_url": "https://science.nasa.gov/dark-matter/"
+    },
+    {
+      "id": "light",
+      "quote": "So dark matter doesn't absorb, reflect, or emit any light.",
+      "source_url": "https://science.nasa.gov/dark-matter/"
+    },
+    {
+      "id": "around",
+      "quote": "This mysterious material is all around us, making up most of the matter in the universe.",
+      "source_url": "https://science.nasa.gov/dark-matter/"
+    }
+  ],
+  "idea": {
+    "lens": "your_body",
+    "levers": [
+      "prediction_error",
+      "human_scale"
+    ],
+    "viewer": "anyone who has swung something on a string and felt it pull, and never asked what keeps a galaxy from flying apart",
+    "promise": "your own galaxy breaks a rule you can feel in your arm, so something must be holding it",
+    "payoff": "an invisible kind of matter, far more of it than ordinary matter, that holds the stars in place and sits all around you",
+    "openings": [
+      {
+        "lens": "your_body",
+        "text": "Your galaxy spins too fast to hold itself together."
+      },
+      {
+        "lens": "detective",
+        "text": "What keeps the edge of a galaxy from flying away?"
+      },
+      {
+        "lens": "object_diary",
+        "text": "I hold every galaxy together, and you cannot see me."
+      },
+      {
+        "lens": "forecast",
+        "text": "Something invisible is all around you right now."
+      },
+      {
+        "lens": "message",
+        "text": "A telescope photo shows a shadow that weighs more than stars."
+      }
+    ],
+    "chosen": 0
+  }
+}

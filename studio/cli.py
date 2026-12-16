@@ -15,7 +15,7 @@ from . import assemble, craft, diversity, flight, hf, hook_audit, ideas, ladder,
 from .config import DATA, MUSIC_FILE, channel, load_channels
 from .footage import nearest_first, pick_shot
 from .ledger import Ledger, utc_now
-from .script import duration_bounds, estimate_seconds, load_script, measured_length_problems, validate, word_count
+from .script import duration_bounds, load_script, measured_length_problems, total_estimated_seconds, validate, word_count
 from .script import pace as script_pace
 from .values import MONTHS_FULL
 
@@ -107,6 +107,7 @@ def _prepare(
     accessed: str = "",
     tts_engine_override: str | None = None,
     speed_override: float | None = None,
+    new_short: bool = True,
 ):
     """(expanded script, Expanded, series, problems): every number check runs here, before any voice is made."""
     from . import evidence
@@ -124,8 +125,9 @@ def _prepare(
         eff_speed = float(speed_override) if speed_override is not None else ch.speed
         problems += validate(xs, expected_channel=script.channel, kind=ch.kind,
                              enforce_beat1_punch=ch.enforce_beat1_punch,
-                             pace=script_pace(eff_speed, ch.vo_chain, tts_engine=eff_engine),
-                             ch=ch, raw_script=script)
+                             pace=script_pace(eff_speed, ch.vo_chain, tts_engine=eff_engine,
+                                              deep_70s=(script.duration_mode == "deep_70s")),
+                             ch=ch, raw_script=script, new_short=new_short)
     return xs, ex, series, problems
 
 
@@ -348,7 +350,8 @@ def cmd_check(a: argparse.Namespace) -> int:
     if ch.idea_gate and not getattr(a, "no_idea_gate", False):
         problems += ideas.problems(script, ledger, a.channel)
     preview = ex.surfaces if ex is not None else {}
-    pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine)
+    pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
+                       deep_70s=(script.duration_mode == "deep_70s") if script is not None else False)
     score = None
     if xs is not None:  # the script half of the viral-craft score, doubled to read on the same 0-100 scale
         score = craft.combine(craft.script_score(xs, pace=pace), None)
@@ -358,10 +361,81 @@ def cmd_check(a: argparse.Namespace) -> int:
         if not problems:
             problems += craft.floor_problems(score, ch.craft_min_score)
     title_lint = publish.lint_title(ex.surfaces["title"]) if ex is not None else None
+    measured = None
+    if getattr(a, "voice", False) and xs is not None and not problems:
+        # the render's own voice step on a scratch folder; the take is cached and the render reuses it
+        (DATA / "cache").mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=DATA / "cache") as d:
+            vs = _voice_step(ch, xs, Path(d))
+        problems += vs["problems"]
+        measured = {"seconds": round(vs["audio_len"], 2), "cached": vs["cached"], "key": vs["key"],
+                    "voice": vs["active_voice"], "engine": ch.tts_engine, "speed": ch.speed,
+                    **({k: vs["audit"][k] for k in ("wpm", "silence_pct", "passed")} if vs["audit"] else {})}
     return _out({"ok": not problems, "problems": problems, "expanded": preview,
-                 "narration_seconds_estimate": round(estimate_seconds(xs.narration) * pace, 1) if xs else None,
+                 "narration_seconds_estimate": round(total_estimated_seconds(xs, pace), 1) if xs else None,
+                 "voice_measured": measured,
                  "title_lint": title_lint,
                  "craft": score})
+
+
+VOICE_FIXES = {
+    # WPM is spoken words over spoken seconds: cutting words cuts seconds too, so only pace or pauses move it
+    "VOICE_TOO_FAST_WPM": "slow the voice (channel speed) or give the lines more pauses (full stops, commas); cutting "
+                          "words alone keeps the same pace",
+    "VOICE_TOO_SLOW_WPM": "speed the voice up (channel speed) or tighten the lines (fewer pauses)",
+}
+
+
+def _voice_step(ch, xs, work: Path) -> dict:
+    """Make the narration exactly as the render speaks it (or reuse that very take, voice.cached_voice) and judge it:
+    the real length, then the voice audit. `studio check --voice` and `studio render` both run this, so a check
+    measures the take the render will use."""
+    active_voice = voice.select_voice(ch.voice, ch.voice_pool, xs.topic_key)
+    is_deep70s = xs.duration_mode == "deep_70s"
+    twist = craft.twist_index(xs)
+    climax = craft.climax_index(xs) if is_deep70s else None
+    anchor_after = twist if ch.breathing_score else None
+    spoken_beats, pron_plans = voice.apply_pronunciation([b.text for b in xs.beats])
+    tts = dict(voice=active_voice, speed=ch.speed, engine=ch.tts_engine, model=ch.tts_model, instruct=ch.tts_instruct,
+               stability=ch.tts_stability, similarity=ch.tts_similarity)
+    if ch.vo_chain:  # beat by beat, dead air cut, gaps chosen (voice.make_voice_beats)
+        chain = dict(twist=twist, climax=climax, anchor_after=anchor_after, roles=[b.role for b in xs.beats],
+                     deep_70s=is_deep70s)
+
+        def make():
+            return voice.make_voice_beats(spoken_beats, work, **tts, **chain)[1]
+    else:
+        chain = {}
+
+        def make():
+            voice.make_voice(" ".join(spoken_beats), work, **tts)
+            return None
+
+    vo_info, key, cached = voice.cached_voice(make, work, DATA / "cache" / "voice",
+                                              {"beats": spoken_beats, "chain": bool(ch.vo_chain), **tts, **chain})
+    wav = work / "vo.wav"
+    if cached:
+        _log(f"  voice reused from cache {key[:12]} (same text, voice and settings as an earlier check or render)")
+    if vo_info is not None:
+        _log(f"  dead air: {len(vo_info['cuts'])} pause(s) shortened, {vo_info['removed_sec']:.2f}s removed")
+    audio_len = media.duration(wav)
+    min_s, max_s = duration_bounds(xs, ch)
+    problems = measured_length_problems(audio_len, min_sec=min_s, max_sec=max_s)  # the real length
+    spoken_text = " ".join(spoken_beats)
+    audit = None
+    if not problems:
+        audit = voice.audit_voice_wav(wav, voice.spoken_word_count(spoken_text), wpm_min=ch.wpm_min,
+                                      wpm_max=ch.wpm_max)
+        _log(f"  voice audit: WPM={audit['wpm']}, silence={audit['silence_pct']}%, "
+             f"presence={audit['presence_2_5k_pct']}%, passed={audit['passed']}")
+        if ch.enforce_voice_audit and not audit["passed"]:
+            problems = [f"{p} | fix: {VOICE_FIXES[p.split(':')[0]]}" if p.split(":")[0] in VOICE_FIXES else p
+                        for p in audit["problems"]]
+    return {"wav": wav, "vo_info": vo_info, "key": key, "cached": cached, "audio_len": audio_len, "audit": audit,
+            "problems": problems, "active_voice": active_voice, "spoken_beats": spoken_beats,
+            "pron_plans": pron_plans, "has_pron": any(p["written"] != p["spoken"] for p in pron_plans),
+            "spoken_text": spoken_text, "is_deep70s": is_deep70s, "twist": twist, "climax": climax,
+            "anchor_after": anchor_after}
 
 
 def _craft_measurements(*, work: Path, final: Path, wav: Path, picks: list[dict], moves: list[dict],
@@ -443,7 +517,8 @@ def cmd_render(a: argparse.Namespace) -> int:
     rungs: list = []
     route: list = []
     if not problems and xs is not None:
-        pace_pre = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine)
+        pace_pre = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
+                               deep_70s=(script.duration_mode == "deep_70s"))
         pre_craft = craft.combine(craft.script_score(xs, pace=pace_pre), None)
         if ch.enforce_bible_rules:
             problems += craft.bible_problems(pre_craft["script"], raw_beats=[b.text for b in script.beats],
@@ -478,61 +553,22 @@ def cmd_render(a: argparse.Namespace) -> int:
 
     from . import pronounce
 
-    pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine)
-    active_voice = voice.select_voice(ch.voice, ch.voice_pool, script.topic_key)
-    _log(f"[1/5] voice ({word_count(xs.narration)} words, est {estimate_seconds(xs.narration) * pace:.1f}s, voice={active_voice})")
-    is_deep70s = xs.duration_mode == "deep_70s"
-    twist = craft.twist_index(xs)
-    climax = craft.climax_index(xs) if is_deep70s else None
-    anchor_after = twist if ch.breathing_score else None
-    spoken_beats, pron_plans = voice.apply_pronunciation([b.text for b in xs.beats])
-    has_pron = any(p["written"] != p["spoken"] for p in pron_plans)
-    vo_info = None
-    if ch.vo_chain:  # beat by beat, dead air cut, gaps chosen (voice.make_voice_beats)
-        wav, vo_info = voice.make_voice_beats(
-            spoken_beats,
-            work,
-            voice=active_voice,
-            speed=ch.speed,
-            twist=twist,
-            climax=climax,
-            anchor_after=anchor_after,
-            engine=ch.tts_engine,
-            model=ch.tts_model,
-            instruct=ch.tts_instruct,
-            roles=[b.role for b in xs.beats],
-            stability=ch.tts_stability,
-            similarity=ch.tts_similarity,
-            deep_70s=is_deep70s,
-        )
-        _log(f"  dead air: {len(vo_info['cuts'])} pause(s) shortened, {vo_info['removed_sec']:.2f}s removed")
-    else:
-        wav = voice.make_voice(
-            " ".join(spoken_beats),
-            work,
-            voice=active_voice,
-            speed=ch.speed,
-            engine=ch.tts_engine,
-            model=ch.tts_model,
-            instruct=ch.tts_instruct,
-            stability=ch.tts_stability,
-            similarity=ch.tts_similarity,
-        )
-    audio_len = media.duration(wav)
-    min_s, max_s = duration_bounds(xs, ch)
-    too = measured_length_problems(audio_len, min_sec=min_s, max_sec=max_s)  # the real length, before any picture is drawn
-    if too:
-        return _out({"ok": False, "stage": "voice", "render_id": render_id, "problems": too,
-                     "narration_seconds_estimate": round(estimate_seconds(xs.narration), 1)})
-    spoken_text = " ".join(spoken_beats)
-    vo_audit = voice.audit_voice_wav(wav, voice.spoken_word_count(spoken_text), wpm_min=ch.wpm_min, wpm_max=ch.wpm_max)
-    _log(
-        f"  voice audit: WPM={vo_audit['wpm']}, silence={vo_audit['silence_pct']}%, "
-        f"presence={vo_audit['presence_2_5k_pct']}%, passed={vo_audit['passed']}"
-    )
-    if ch.enforce_voice_audit and not vo_audit["passed"]:
+    pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
+                       deep_70s=(script.duration_mode == "deep_70s") if script is not None else False)
+    _log(f"[1/5] voice ({word_count(xs.narration)} words, est {total_estimated_seconds(xs, pace):.1f}s, "
+         f"voice={voice.select_voice(ch.voice, ch.voice_pool, xs.topic_key)})")
+    vs = _voice_step(ch, xs, work)  # before any picture is drawn
+    if vs["problems"]:
+        if vs["audit"] is None:  # the real length is out of bounds
+            return _out({"ok": False, "stage": "voice", "render_id": render_id, "problems": vs["problems"],
+                         "narration_seconds_estimate": round(total_estimated_seconds(xs, pace), 1)})
         return _out({"ok": False, "stage": "voice", "render_id": render_id,
-                     "problems": vo_audit["problems"], "voice_audit": vo_audit})
+                     "problems": vs["problems"], "voice_audit": vs["audit"]})
+    wav, vo_info, vo_audit, audio_len = vs["wav"], vs["vo_info"], vs["audit"], vs["audio_len"]
+    active_voice, spoken_beats, pron_plans, has_pron = (vs["active_voice"], vs["spoken_beats"], vs["pron_plans"],
+                                                        vs["has_pron"])
+    spoken_text, is_deep70s, twist, climax, anchor_after = (vs["spoken_text"], vs["is_deep70s"], vs["twist"],
+                                                            vs["climax"], vs["anchor_after"])
     align_path = None
     if ch.align_mode == "forced":
         if has_pron:
@@ -584,8 +620,8 @@ def cmd_render(a: argparse.Namespace) -> int:
     footage_shots = ch.kind == "mode_b" and not drawn_video
     segment_plan = assemble.plan_segments(xs, spans) if footage_shots else []
     beat_shots = [
-        assemble.sub_shots_for_role(span, b.role, deep_70s=is_deep70s)
-        for b, span in zip(xs.beats, spans)
+        assemble.sub_shots_for_role(span, b.role, deep_70s=is_deep70s, words=bw)
+        for b, span, bw in zip(xs.beats, spans, bwords)
     ] if footage_shots else []
     moves: list[dict] = []
     if ch.visual_motion and footage_shots:
@@ -600,6 +636,8 @@ def cmd_render(a: argparse.Namespace) -> int:
     _log(f"[2/5] pictures for {len(spans)} beats (audio {audio_len:.2f}s)")
     rng = random.Random(script_sha)
     used: set[str] = set()
+    shown = ledger.shown_assets(a.channel, except_topic=script.topic_key)
+    _log(f"  {len(shown)} clips already shown in other Shorts: tried last")
     asset_counts: dict[str, int] = {}
     last_asset_key: str | None = None
     max_asset_uses = 2 if is_deep70s else 1
@@ -618,6 +656,8 @@ def cmd_render(a: argparse.Namespace) -> int:
             beat, span = xs.beats[i], spans[i]
             shots = beat_shots[i]
             lines = assemble.shot_lines(beat.text, bwords[i], shots)
+            holds = assemble.shot_hold_limits(span, bwords[i], shots,
+                                              assemble.role_max_shot(beat.role, deep_70s=is_deep70s))
             _log(f" beat {i + 1}: {span[1] - span[0]:.2f}s in {len(shots)} shot(s), query={beat.footage!r}")
             t0 = span[0]
             others = nearest_first([b.footage for b in xs.beats], i)
@@ -627,7 +667,7 @@ def cmd_render(a: argparse.Namespace) -> int:
                 pick, query = pick_shot(beat.footage, dur, others=others, ledger=ledger, used=used, cache=cache, rng=rng,
                                         log=_log, line=lines[k], previous=previous_look, opening=(i == 0 and k == 0),
                                         sources=ch.sources, seen_hashes=seen_hashes, max_asset_uses=max_asset_uses,
-                                        asset_counts=asset_counts, last_asset_key=last_asset_key)
+                                        asset_counts=asset_counts, last_asset_key=last_asset_key, shown=shown)
                 last_asset_key = pick.asset_key
                 previous_look = pick.last_look
                 if len(seen_hashes) > prev_hash_len:
@@ -650,6 +690,7 @@ def cmd_render(a: argparse.Namespace) -> int:
                               "start": round(pick.start, 3), "title": pick.title, "record_sha256": pick.record_sha256,
                               "frame_checks": pick.frame_checks, "segment_sha256": media.sha256_file(seg),
                               "segment": seg.name, "src_w": pick.src_w, "src_h": pick.src_h, "line": lines[k],
+                              "max_hold": holds[k],
                               "fit": pick.fit, "query": query, **({"move": move} if move else {})})
                 t0 += dur
 
@@ -720,7 +761,7 @@ def cmd_render(a: argparse.Namespace) -> int:
     else:
         engine_tag = "kokoro-82m"
     audio_inputs = [{"role": "voice", "path": str(wav), "sha256": media.sha256_file(wav), "engine": engine_tag,
-                     "voice": active_voice, "speed": ch.speed}]
+                     "voice": active_voice, "speed": ch.speed, "cache_key": vs["key"], "reused": vs["cached"]}]
     mux_wav = wav
     mix = None
     cues: list = []
@@ -989,6 +1030,7 @@ def cmd_recheck(a: argparse.Namespace) -> int:
         accessed=(stored.get("cli_lines") or {}).get("accessed", ""),
         tts_engine_override=hist_engine,
         speed_override=hist_speed,
+        new_short=False,  # an existing render keeps the format rules it was made under
     )
     if not problems and ex.to_json(sha) != stored_bytes:
         problems.append("EXPANSION_CHANGED")
@@ -1167,10 +1209,15 @@ def cmd_radar(a: argparse.Namespace) -> int:
     from . import radar
 
     ch = channel(a.channel)
+    led = Ledger()
+    diversity.sync_channel_archive(led, a.channel, ch, fetch_remote=True)
     items = radar.scan_radar(
         limit=int(a.limit),
         resolve_scouts=not bool(getattr(a, "no_resolve", False)),
         allowed_domains=ch.source_domains,
+        ledger=led,
+        channel=a.channel,
+        exclude_covered=True,
     )
     return _out({"ok": True, "count": len(items), "items": [x.to_dict() for x in items]})
 
@@ -1620,6 +1667,9 @@ def main(argv: list[str] | None = None) -> int:
     ck = sub.add_parser("check", help="all checks that need no voice, plus the expanded text (not a render)")
     ck.add_argument("--channel", required=True)
     ck.add_argument("--script", required=True)
+    ck.add_argument("--voice", action="store_true",
+                    help="also make the voice with the channel's engine and run the render's voice audit on it "
+                         "(cached: the render reuses this take; ElevenLabs bills it once)")
     ck.add_argument("--allow-repeat-cast", action="store_true", help="skip recent-upload diversity/anti-clone checks")
     ck.add_argument("--no-idea-gate", action="store_true", help="operator only: check a script without an idea block")
     ck.set_defaults(fn=cmd_check)

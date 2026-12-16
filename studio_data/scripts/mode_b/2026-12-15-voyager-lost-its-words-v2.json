@@ -1,0 +1,99 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "topic_key": "voyager-lost-its-words",
+ "title": "Voyager Lost Its Words: What Broke It?",
+ "hook_text": "Why did Voyager go silent?",
+ "idea": {
+  "lens": "detective",
+  "levers": [
+   "curiosity_gap",
+   "open_task",
+   "share_value"
+  ],
+  "viewer": "anyone who has waited for a message that did not come",
+  "promise": "you find out what silenced the farthest machine and how it was fixed",
+  "payoff": "old records held the clue, the machine spoke again, and the cause is still open",
+  "openings": [
+   {
+    "lens": "detective",
+    "text": "Voyager lost its words."
+   },
+   {
+    "lens": "message",
+    "text": "Ask it a question tonight and wait for days."
+   },
+   {
+    "lens": "your_body",
+    "text": "Your grandparents were young when this trip began."
+   },
+   {
+    "lens": "other_sense",
+    "text": "What does a lost spacecraft sound like?"
+   },
+   {
+    "lens": "object_diary",
+    "text": "This radio wave left yesterday and is still alone."
+   },
+   {
+    "lens": "wrong_belief",
+    "text": "Silence does not mean it is dead."
+   }
+  ],
+  "chosen": 0
+ },
+ "beats": [
+  {
+   "role": "hook",
+   "text": "Voyager lost its words. But it still hummed.",
+   "footage": "edge of the solar system"
+  },
+  {
+   "role": "setup",
+   "text": "You'd think a silent spacecraft is dead. Yet a thin radio tone kept reaching your planet.",
+   "footage": "earth from space"
+  },
+  {
+   "role": "twist",
+   "text": "But it is terribly far, {q:wait|so the mission team waits a full day for their commands to reach the spacecraft}, then just as long for a reply.",
+   "footage": "heliopause"
+  },
+  {
+   "role": "mechanism",
+   "text": "How do you fix that? It had gone silent before, {q:old|in 1981 and 2023}. So they dug through the old files, and the clue was there: a scrambled list of settings.",
+   "footage": "solar system"
+  },
+  {
+   "role": "payoff",
+   "text": "So they fixed that list across a gap {q:day|equaling about 16.1 billion miles}, and your farthest machine spoke again.",
+   "footage": "heliopause"
+  },
+  {
+   "role": "loop",
+   "text": "But they still don't know why",
+   "footage": "edge of the solar system"
+  }
+ ],
+ "facts": [
+  {
+   "id": "day",
+   "quote": "A light-day is the distance light travels in 24 hours, equaling about 16.1 billion miles (25.9 billion kilometers).",
+   "source_url": "https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/"
+  },
+  {
+   "id": "wait",
+   "quote": "Commands are sent to the spacecraft through radio waves, a form of light, so the mission team waits a full day for their commands to reach the spacecraft, and another full day for a response to reach Earth.",
+   "source_url": "https://science.nasa.gov/blogs/voyager/2026/12/10/nasas-voyager-1-sending-data-to-earth-again/"
+  },
+  {
+   "id": "old",
+   "quote": "Twice before in the mission’s history — in 1981 and 2023 — Voyager 1 stopped sending data but continued to transmit a carrier signal.",
+   "source_url": "https://science.nasa.gov/blogs/voyager/2026/12/10/nasas-voyager-1-sending-data-to-earth-again/"
+  }
+ ],
+ "description": "Voyager stopped sending data but kept sending a radio tone. Old records helped the team bring its health data back. Science data is still paused while they check the spacecraft.",
+ "tags": [
+  "space",
+  "voyager"
+ ]
+}

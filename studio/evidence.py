@@ -108,6 +108,7 @@ HINTS = {
     "SERIES_NOUN_OTHER": "another product's noun is in the same clause; split the sentence",
     "QUOTE_NOT_ON_PAGE": "copy 1-3 whole sentences of one paragraph exactly as `studio source` prints them",
     "SPAN_NOT_IN_QUOTE": "the clause must be copied exactly from the fact's quote",
+    "FACT_UNUSED": "quote a clause of this fact somewhere (narration, title, banner or description), or delete it",
     "SPAN_AMBIGUOUS": "the clause occurs twice in the quote; make it longer",
     "SPAN_CROSSES_SENTENCE": "a clause stays inside one sentence of the quote",
     "SPAN_START_NOT_CLAUSE": "start the clause after a comma, colon, dash, bracket or at the quote start",
@@ -734,8 +735,13 @@ def expand(script, channel, *, series: dict[str, list[tuple[str, float]]], serie
     if len(ex.surfaces["hook_text"]) > 40:
         probs.append(problem("HOOK_LEN", "hook_text", str(len(ex.surfaces["hook_text"]))))
 
+    # every fact below becomes a 'Sources:' line, so a quote no surface uses would be published out of context
+    used = {m.group(2).split("|", 1)[0] for m in PH_RE.finditer(script.model_dump_json(exclude={"facts"}))
+            if m.group(1) == "q"}
+    probs += [problem("FACT_UNUSED", f"fact[{f.id}]") for f in script.facts if f.id not in used]
+
     # the description the CLI publishes: the writer's text, then source and data lines written by the CLI
-    src = [f"- \"{f['page_quote']}\" {f['url']}" for f in ex.facts]
+    src =[f"- \"{f['page_quote']}\" {f['url']}" for f in ex.facts]
     data = _series_lines(script, ctx, channel) if channel.kind == "original" else []
     agencies = []
     for f in ex.facts:

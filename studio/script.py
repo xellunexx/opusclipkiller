@@ -385,18 +385,34 @@ CAL_SPEED = 1.1          # the voice speed SEC_PER_PHONEME was measured at
 # is not linear in the spoken length (4.5% more speed gave 2.3% less time), hence the square root. Two speeds of
 # one script: the estimate's own error band (EST_ERR) still applies on top.
 VO_CHAIN_PACE = 0.887
+# deep_70s keeps Kokoro's own sentence and comma pauses (voice.DEEP70S_GAP_MAX_SEC) that SEC_PER_PHONEME's dead-air
+# calibration cut to 0.09 s. Measured 2026-12-16 on three 70 s takes (two scripts, speed 0.93 and 1.05): spoken
+# length without the beat gaps = 1.17-1.18 x the speech estimate.
+DEEP70S_PAUSE_FACTOR = 1.18
 ELEVENLABS_VO_PACE = 0.845
 
 
-def pace(speed: float, vo_chain: bool, *, tts_engine: str = "kokoro") -> float:
-    """Factor on estimate_seconds for a channel's voice. SEC_PER_PHONEME was measured on whole-script speech at
-    CAL_SPEED with its pauses left in; a vo_chain channel speaks beat by beat with the dead air cut
-    (voice.make_voice_beats), at its own speed, so the same text takes less time."""
+def pace(speed: float, vo_chain: bool, *, tts_engine: str = "kokoro", deep_70s: bool = False) -> float:
+    """Factor on estimate_seconds for within-beat speech."""
     if not vo_chain:
         return 1.0
     if tts_engine == "elevenlabs":
         return ELEVENLABS_VO_PACE * (1.05 / speed) ** 0.5
     return VO_CHAIN_PACE * (CAL_SPEED / speed) ** 0.5
+
+
+def total_estimated_seconds(script: Any, pace_val: float) -> float:
+    """Whole-script spoken estimate including extra documentary breathing gaps between `deep_70s` beats."""
+    text = getattr(script, "narration", None) or " ".join(b.text.strip() for b in (getattr(script, "beats", ()) or ()))
+    base = estimate_seconds(text) * pace_val
+    if getattr(script, "duration_mode", "standard") == "deep_70s":
+        from .voice import beat_gaps  # the same gaps the voice puts between beats
+
+        roles = [getattr(b, "role", None) for b in (getattr(script, "beats", ()) or ())]
+        twist = roles.index("twist") if "twist" in roles else None
+        climax = roles.index("climax") if "climax" in roles else None
+        base = base * DEEP70S_PAUSE_FACTOR + sum(beat_gaps(len(roles), twist, climax=climax, deep_70s=True))
+    return base
 
 
 def duration_bounds(script: Any, ch: Any = None) -> tuple[float, float]:
@@ -497,6 +513,31 @@ def beat1_punch_problems(script: Script, pace: float = 1.0, *, raw_beat1: str | 
     return []
 
 
+def ends_closed(text: str) -> bool:
+    """The text ends as a whole sentence: . ! or ? (quotes and brackets after it allowed), never a trailing "..." or
+    "…", which hand the thought to the next line."""
+    t = re.sub(r"[\"'”’)\]]+$", "", text.strip())
+    return bool(re.search(r"[.!?]$", t)) and not t.endswith("..")
+
+
+def duration_mode_problems(script: Script, ch: Any, *, kind: str) -> list[str]:
+    """A mode_b channel with 70 s mode on makes 70 s Shorts: a standard (28-38 s) script is refused."""
+    d70 = getattr(ch, "deep_70s", None)
+    if kind != "mode_b" or d70 is None or not d70.enabled or getattr(script, "duration_mode", "standard") == "deep_70s":
+        return []
+    return [f"DURATION_MODE:{script.duration_mode} | fix: this channel makes {d70.target_sec[0]:.0f}-"
+            f"{d70.target_sec[1]:.0f} s Shorts; set \"duration_mode\": \"deep_70s\" (8-14 beats, a twist and a climax)"]
+
+
+def fragment_problems(script: Script) -> list[str]:
+    """The Short's last line ends as a whole sentence (operator 2026-12-16: never leave a half sentence hanging)."""
+    last = script.beats[-1].text.strip() if getattr(script, "beats", None) else ""
+    if not last or ends_closed(last):
+        return []
+    return [f"LOOP_FRAGMENT:the Short ends mid-sentence ({last[-40:]!r}) | fix: end on a complete sentence that "
+            "echoes a key word of beat 1"]
+
+
 def loop_seam_problems(script: Script) -> list[str]:
     """Flag sign-off phrases or long closing sentences (> 10 words) on the final beat to preserve seamless loops."""
     if not getattr(script, "beats", None):
@@ -587,9 +628,10 @@ def _insert_problems(script: Any, kind: str, *, raw_script: Any = None) -> list[
 
 def validate(script, *, expected_channel: str, kind: str = "mode_b",
              enforce_beat1_punch: bool = False, pace: float = 1.0,
-             ch: Any = None, raw_script: Any = None) -> list[str]:
+             ch: Any = None, raw_script: Any = None, new_short: bool = True) -> list[str]:
     """Problems of an EXPANDED script (studio.evidence.expand): lexicons and length run on what the viewer gets.
-    `pace` (script.pace): the channel's voice against the one the length estimate was measured on."""
+    `pace` (script.pace): the channel's voice against the one the length estimate was measured on.
+    `new_short=False` (recheck of an existing render): the 2026-12-16 format rules for new Shorts are not applied."""
     problems: list[str] = []
     if script.channel != expected_channel:
         problems.append(f"CHANNEL_MISMATCH:{script.channel}!={expected_channel}")
@@ -627,12 +669,16 @@ def validate(script, *, expected_channel: str, kind: str = "mode_b",
                 "role='climax' at least 2 beats after twist and before the final loop beat"
             )
     problems += _insert_problems(script, kind, raw_script=raw_script)
+    if new_short:
+        problems += duration_mode_problems(script, ch, kind=kind)
     min_s, max_s = duration_bounds(script, ch)
-    problems += length_problems(estimate_seconds(script.narration) * pace, min_sec=min_s, max_sec=max_s)
+    problems += length_problems(total_estimated_seconds(script, pace), min_sec=min_s, max_sec=max_s)
     if enforce_beat1_punch:
         raw_b1 = raw_script.beats[0].text if (raw_script is not None and getattr(raw_script, "beats", None)) else None
         problems += beat1_punch_problems(script, pace, raw_beat1=raw_b1)
         problems += loop_seam_problems(script)
+        if new_short:
+            problems += fragment_problems(script)
     insert_texts: list[str] = []
     for b in script.beats:
         ins = getattr(b, "insert", None)

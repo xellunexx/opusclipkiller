@@ -1,0 +1,36 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "sun-cut-the-power-quebec-1989",
+  "title": "How the Sun Cut the Power in Canada",
+  "hook_text": "The Sun cut the power?",
+  "description": "A solar storm once reached a power grid in Canada, {q:dark|plunging 6 million people into darkness for 9 hours}. This is how a storm on the Sun reached a power line.",
+  "tags": ["space", "nasa", "solar storm", "aurora", "power grid"],
+  "beats": [
+    {"role": "hook", "footage": "solar flare", "text": "The Sun once cut the power in Canada."},
+    {"role": "setup", "footage": "earth from space", "text": "But no cable runs from the Sun to Earth. So how did it reach our power lines?"},
+    {"role": "twist", "footage": "coronal mass ejection", "text": "Not with fire. The Sun hurls clouds of charged gas, and they cross space toward us."},
+    {"role": "mechanism", "footage": "earth magnetosphere", "text": "{q:shield|When the solar wind reaches Earth, it can interact with Earth’s magnetic shield}. But that day, the shield took such a hit that the grid failed, {q:dark|plunging 6 million people into darkness for 9 hours}."},
+    {"role": "payoff", "footage": "aurora from space", "text": "Yet the same energy lights our sky: {q:shield|much of it rains down on our atmosphere, causing auroras}."},
+    {"role": "loop", "footage": "sun surface", "text": "Right now, the Sun is building the next storm. And that is exactly how"}
+  ],
+  "facts": [
+    {"id": "dark", "quote": "Another solar flare on March 13, 1989, caused geomagnetic storms that disrupted electric power transmission from the Hydro Québec generating station in Canada, plunging 6 million people into darkness for 9 hours.", "source_url": "https://science.nasa.gov/sun/facts/"},
+    {"id": "shield", "quote": "When the solar wind reaches Earth, it can interact with Earth’s magnetic shield, often depositing and accumulating energy there. When this energy is finally released, much of it rains down on our atmosphere, causing auroras.", "source_url": "https://science.nasa.gov/sun/auroras/"}
+  ],
+  "idea": {
+    "lens": "wrong_belief",
+    "levers": ["prediction_error", "share_value"],
+    "viewer": "anyone who thinks the Sun is too far away to touch anything on the ground",
+    "promise": "you find out how a storm on a distant star switched off a power grid on Earth",
+    "payoff": "the storm hit Earth's shield, the grid failed for 9 hours, and the same energy makes auroras",
+    "openings": [
+      {"lens": "wrong_belief", "text": "The Sun once cut the power in Canada."},
+      {"lens": "forecast", "text": "Could the Sun switch off your lights?"},
+      {"lens": "hidden_motion", "text": "Right now, a shield above your roof is taking hits."},
+      {"lens": "clock", "text": "Nine hours of darkness started on the Sun."},
+      {"lens": "other_sense", "text": "An aurora is the same storm that can stop a power plant."}
+    ],
+    "chosen": 0
+  }
+}

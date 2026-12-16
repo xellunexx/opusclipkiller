@@ -263,7 +263,11 @@ class MustPass(unittest.TestCase):
     def test_natural_forms_pass(self):
         for cid, base, surface, beat, text in MUST_PASS:
             with self.subTest(cid):
-                _, probs = run(edit(base, surface, beat, text))
+                doc = edit(base, surface, beat, text)
+                # the edit may replace a fact's only quote; that fact is the test's leftover, not the form under test
+                body = json.dumps({k: v for k, v in doc.items() if k != "facts"})
+                doc["facts"] = [f for f in doc["facts"] if "{q:" + f["id"] + "|" in body]
+                _, probs = run(doc)
                 self.assertEqual(probs, [])
 
 
@@ -299,6 +303,22 @@ class Sources(unittest.TestCase):
             with self.subTest(q):
                 doc["facts"][0]["quote"] = q
                 self.assertTrue(any(p.startswith("QUOTE_NOT_ON_PAGE:fact[photo]") for p in run(doc)[1]))
+
+    def test_unused_fact_refused(self):
+        # every fact is printed under 'Sources:' in the description, so a quote used nowhere would be published out of
+        # context (measured 2026-12-16: 5 of 33 scripts carried one)
+        doc = copy.deepcopy(SUN)
+        doc["facts"].append(dict(doc["facts"][0], id="spare"))
+        self.assertTrue(any(p.startswith("FACT_UNUSED:fact[spare]") for p in run(doc)[1]))
+
+    def test_fact_used_only_in_description_passes(self):
+        doc = copy.deepcopy(SUN)
+        f = doc["facts"][0]
+        doc["facts"].append(dict(f, id="spare"))
+        clause = f["quote"].split(",")[0].rstrip(".")
+        doc["description"] = doc["description"].rstrip() + " {q:spare|" + clause + "}."
+        probs = [p for p in run(doc)[1] if "spare" in p]
+        self.assertEqual(probs, [])
 
     def test_body_class_does_not_drop_the_page(self):  # measured 2026-12-04: 0 blocks on the NASA facts page
         self.assertGreaterEqual(len(PAGES[FACTS_URL].blocks), 2)

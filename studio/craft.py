@@ -53,6 +53,11 @@ _STOP_CONTENT = frozenset({"these", "those", "there", "their", "about", "which",
 # Measured 4-7.5s swipe drop-zone killers (ledger video_retention_drops) + high-frequency AI narration tells
 # + vague curiosity-gap / greeting fillers that backfire on Shorts (youtube-shorts-retention-research.md)
 AI_CLICHES = (
+    # operator 2026-12-16: "no one ever cares, because no one can do anything about it"; the stakes are what it teaches
+    "why should you care",
+    "why should we care",
+    "why does this matter to you",
+    "why does it matter to you",
     "the easy guess is",
     "it's a common myth",
     "its a common myth",
@@ -444,7 +449,8 @@ def script_score(script, *, pace: float = 1.0) -> dict[str, Any]:
     estimate to the channel's voice (script.pace)."""
     beats = [b.text.strip() for b in script.beats]
     est = [script_mod.estimate_seconds(b) * pace for b in beats]
-    total = sum(est)
+    total = sum(est)  # the beat timeline (re-hooks, twist position) in the per-beat estimate's own units
+    spoken = script_mod.total_estimated_seconds(script, pace)  # the length, with the pauses the voice keeps
     lines: list[dict[str, Any]] = []
 
     # 1. hook: the banner and the first line open a question
@@ -537,18 +543,23 @@ def script_score(script, *, pace: float = 1.0) -> dict[str, Any]:
         and not signoff
         and bool(_content_tokens(ending) & _content_tokens(beats[0]))
     )
-    pts = (4 if ew <= LOOP_MAX_WORDS else 2 if ew <= 10 else 0) + (0 if signoff else 2) + (3 if (open_end or thematic_payoff) else 0)
+    # whole-sentence Shorts (operator 2026-12-16): the loop is an echo of line 1 in a closed sentence, never a fragment
+    closes = script_mod.ends_closed(beats[-1])
+    pts = (4 if ew <= LOOP_MAX_WORDS else 2 if ew <= 10 else 0) + (0 if signoff else 2) + (
+        3 if (closes and thematic_payoff) else 0)
     lines.append(_line("ending loops", pts, 9, f"last sentence {ew} words"
-                       f"{'; hands over to line 1' if open_end else '; closes the thought'}"
+                       f"{'; closes and echoes line 1' if closes and thematic_payoff else ''}"
+                       f"{'; ends mid-sentence' if not closes else ''}"
+                       f"{'; hands over to line 1' if open_end and closes else ''}"
                        f"{'; sign-off ' + str(signoff) if signoff else ''}",
-                       f"end on <= {LOOP_MAX_WORDS} words that the first line completes (\"...and that is why\" "
-                       "into line 1), with no sign-off"))
+                       f"end on a complete sentence of <= {LOOP_MAX_WORDS} words that repeats a key word of line 1, "
+                       "with no sign-off"))
 
     # 7. length
     t_band = DEEP70S_TARGET_SEC if is_deep70s else TARGET_SEC
     ok_band = DEEP70S_OK_SEC if is_deep70s else OK_SEC
-    pts = 4 if t_band[0] <= total <= t_band[1] else 2 if ok_band[0] <= total <= ok_band[1] else 0
-    lines.append(_line("length", pts, 4, f"about {total:.1f}s", f"aim for {t_band[0]:.0f}-{t_band[1]:.0f} s"))
+    pts = 4 if t_band[0] <= spoken <= t_band[1] else 2 if ok_band[0] <= spoken <= ok_band[1] else 0
+    lines.append(_line("length", pts, 4, f"about {spoken:.1f}s", f"aim for {t_band[0]:.0f}-{t_band[1]:.0f} s"))
 
     raw_score = sum(x["points"] for x in lines)
     core_names = {"hook opens a question", "first line is short", "twist in the middle"}
@@ -569,7 +580,7 @@ def script_score(script, *, pace: float = 1.0) -> dict[str, Any]:
         "hook_audit": audit,
         "twist_beat": None if tw is None else tw + 1,
         "climax_beat": None if cx is None else cx + 1,
-        "seconds_estimate": round(total, 1),
+        "seconds_estimate": round(spoken, 1),
     }
 
 

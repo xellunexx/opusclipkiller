@@ -126,7 +126,7 @@ class ScriptedRunner:
                     {
                         "role": "setup",
                         "footage": "sunspot magnetic",
-                        "text": f"Your instinct blames nuclear fire boiling straight up from the core.{extra_digit}Walk past a campfire, and heat simply pours outward.",
+                        "text": f"Your instinct blames nuclear fire from the core.{extra_digit}Walk past a campfire, and heat pours outward.",
                     },
                     {
                         "role": "twist",
@@ -136,27 +136,27 @@ class ScriptedRunner:
                     {
                         "role": "mechanism",
                         "footage": "solar rotation plasma",
-                        "text": "Those giant loops twist further because the solar equator spins faster than the poles, dragging magnetic roots through churning electrically charged gas.",
+                        "text": "Those loops twist because the equator spins faster than the poles.",
                     },
                     {
                         "role": "mechanism",
                         "footage": "magnetic reconnection",
-                        "text": "As that charged gas shears the roots, opposite magnetic lines press into a thin sheet, until the stretched field breaks and snaps.",
+                        "text": "As the gas shears the roots, opposite magnetic lines press together until the field snaps.",
                     },
                     {
                         "role": "mechanism",
                         "footage": "solar xray flash",
-                        "text": "That sudden snap flings trapped plasma outward like a broken steel cable, converting stored magnetic stress into blinding radiation across open space.",
+                        "text": "That snap flings plasma out like a broken steel cable, turning magnetic stress into blinding radiation.",
                     },
                     {
                         "role": "escalation",
                         "footage": "coronal mass ejection",
-                        "text": "Behind that flash, {q:f_esc|the fastest coronal mass ejections race outward at more than 3,000 kilometers per second}, plowing across planetary orbits.",
+                        "text": "Behind that flash, {q:f_esc|the fastest coronal mass ejections race outward at more than 3,000 kilometers per second}.",
                     },
                     {
                         "role": "climax",
                         "footage": "earth magnetosphere aurora",
-                        "text": "When that shockwave slams our magnetic shield tonight, electric currents surge toward the poles, igniting auroras above your city.",
+                        "text": "When that shockwave slams our magnetic shield, currents surge toward the poles, lighting auroras above your city.",
                     },
                     {
                         "role": "payoff",
@@ -166,7 +166,7 @@ class ScriptedRunner:
                     {
                         "role": "loop",
                         "footage": "solar flare sdo",
-                        "text": "And the next knot twists right now...",
+                        "text": "And another solar flare snaps right now.",
                     },
                 ],
                 "description": "How magnetic reconnection works when {q:f_hook|a large solar flare can release enough energy to power the whole world for 20,000 years}.",

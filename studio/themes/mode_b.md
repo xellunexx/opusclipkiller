@@ -26,7 +26,7 @@ with it. Now the idea is decided before the script, and `studio check` and `stud
    would repeat it to a friend, or if the page does not prove it.
 4. Pick two or three levers, never all of them: when everything is loud, nothing stands out. They are findings from
    headlines, articles and labs, not from Shorts, so treat each as a bet.
-5. The lens shapes the whole Short. A countdown, a letter and a ranking must not sound alike. The six beats below are
+5. The lens shapes the whole Short. A countdown, a letter and a ranking must not sound alike. The beats below are
    the skeleton, not the voice: never reuse the sentences, rhythm or turn of an earlier script or of the example here.
 ```json
 "idea": {
@@ -41,30 +41,34 @@ with it. Now the idea is decided before the script, and `studio check` and `stud
 numbers in it; numbers in the beats still come only from `{q:...}`.
 While lenses are being compared, keep voice, length and publishing hour as they are.
 
-## Format: six beats, 28-38 s (as `studio check` prints `narration_seconds_estimate`)
-Mark each beat with `"role"` (never spoken, never shown; `"twist"` is the one the render acts on).
+## Format: 70 s Shorts, 8-14 beats, 58-78 s (`"duration_mode": "deep_70s"`; `studio check` prints `narration_seconds_estimate` and refuses a standard script on this channel)
+Mark each beat with `"role"` (never spoken, never shown; `"twist"` and `"climax"` are the two peaks the render acts on).
+Whole sentences, always (operator 2026-12-16): every sentence is a complete sentence of at most 14 words of your own
+(a quoted `{q:...}` clause may run longer); each one picks up from how the one before it finished; a question is
+answered by the very next sentence, never by a new subject.
 
-1. `hook` - the paradox. One sentence of at most 9 words that cannot be right, then at most one more short line
-   that leaves it open ("Until it snaps."). Whole beat: at most 14 words (the CLI refuses more). No greeting, no
-   place, no background, no number that needs explaining. `hook_text` = 3-6 words that open the same question, at
-   most 40 characters; the Short must pay it off.
+1. `hook` - the paradox. One sentence of at most 9 words that cannot be right, then at most one more short line.
+   No greeting, no place, no background, no number that needs explaining. `hook_text` = 3-6 words that open the same
+   question, at most 40 characters; the Short must pay it off.
 2. `setup` - the intuition bridge. Honor why any sensible person assumes Earth-like solidity ("You'd think a star spins like
    a solid ball."), **then escalate immediately** with a concrete contrast, question, or `{q:...}` number — never use banned AI clichés or raw unquoted number words like `"one"` / `"eleven"`.
-3. `twist` - starts with the turn: "But", "Except", "Yet". Here the first hard number lands, as a `{q:...}` clause.
-   The render holds a breath before this beat, ends a riser on it, flashes and punches in, so write it as the
-   moment the story turns. It belongs between 20% and 60% of the length.
+3. `twist` - the turn, where the first hard number lands as a `{q:...}` clause. Start with "But" only when the line
+   truly contradicts the one before. The render holds a breath before this beat, ends a riser on it, flashes and
+   punches in, so write it as the moment the story turns. It belongs between 20% and 60% of the length.
 4. `mechanism` - why, as cause and effect in plain words. One picture the viewer can see in their head (a rubber
-   band wound tighter). "So", "because", "which means". Never "and then", never "also".
-5. `payoff` - the stakes: what it does, with the biggest number, and why a person on Earth should care.
-6. `loop` - the bridge back. Last sentence of at most 8 words (the CLI refuses more than 10), no number, no
-   sign-off, and unfinished on purpose: it must be completed by beat 1's first words when the Short restarts
-   ("And it is winding up again, because right now..." into "The Sun is tying its own field in knots").
+   band wound tighter). "So" or "because" only when the line truly follows. Never "and then", never "also".
+5. `escalation` and `climax` - the second wave: a bigger consequence that tops the twist.
+6. `payoff` - what this teaches us: what the thing lets us understand or measure (for a hidden planet, reading the
+   wave is how we learn how gravity works), with the biggest number. Never "why should you care".
+7. `loop` - the echo. One complete sentence of at most 8 words (the CLI refuses more than 10) that repeats a key
+   word of beat 1, so the restart feels like a rhyme: no number, no sign-off, never a fragment or a trailing "..."
+   (`studio check` refuses `LOOP_FRAGMENT`).
 
 ## Retention & Behavioral Rules (v4, 2026-12-15)
 - **Diagnose & Scout first:** run `studio diagnose --channel mode_b` (0 quota, reads live behavioral bottlenecks and `10–20%` drop words) then `studio ideas --channel mode_b`. `studio scout --channel mode_b` shows what other channels' viewers chose: use it for subjects, never for wording, and ignore its titles that are not about space.
 - **0–1 s Audiovisual Agreement ("Sisters, Not Twins"):** `title` (`<52` chars, TAM-first anchor noun), `hook_text`, Frame 0, and Beat 1 must name/show the **same** concrete subject with zero greetings, intelligible with sound off on a phone — without `hook_text` blindly parroting Beat 1 verbatim (`hook_text_is_twin == false`). Target `>=70%` Stayed-to-Watch (`>=80%` viral tier) and watch the **5–10 s hold** (`heyDominik` / `TubeBuddy`).
 - **Beat 2 = 10–20% "Second Decision" Bridge (4–7.5 s danger zone, `humanizer` required):** live channel curves lost 10–14% per second on AI stock transitions (`"The easy guess is..."`, `"That should be impossible."`), and experiments show vague curiosity bait (`"wait until the end"`, `"you won't believe"`, `"this changes everything"`) backfires. Beat 2 must NEVER repeat/paraphrase Beat 1 — it must immediately advance with a number, contrast, question, or turn opener.
-- **Earned-Loop, Double Payoff & Length (`35–60 s` / `46–63 s` Space Sweet Spot):** fulfill the opening promise cleanly in Beat 5 and let the visual outcome / Double Payoff land (`1.0–1.5 s` settle) rather than choking off the final syllable to game APV. `TARGET_SEC = 28–60 s`, `MAX_SEC = 63 s`; vary lengths and rotate formats across `HyperFrames` ladders (`ladder_window: 0`) to avoid template/stock-voice AI demonetization triggers (prefer private Voice Design / custom voice IDs when auditing alternatives to stock `Brian`/`Liam`).
+- **Earned-Loop, Double Payoff & Length (70 s mode, the channel's 58–78 s band):** fulfill the opening promise cleanly in the payoff beat and let the visual outcome / Double Payoff land (`1.0–1.5 s` settle) rather than choking off the final syllable to game APV. the band comes from `channels.yaml` (`deep_70s`); vary lengths and rotate formats across `HyperFrames` ladders (`ladder_window: 0`) to avoid template/stock-voice AI demonetization triggers (prefer private Voice Design / custom voice IDs when auditing alternatives to stock `Brian`/`Liam`).
 - **1-Variable Experiment Discipline:** test one creative change at a time (`hook` family, voice engine, or scale format) across fixed observation windows (`24h / 7d`, waiting 1–2 days for retention data to settle); never confuse raw play-starts (`Views` post-Mar-31-2025) with `Engaged views`, and verify retention spikes aren't confusion rewinds.
 ## Sensory & Master-Teacher Pedagogy (v5, 2026-12-15)
 Write like the master teacher every parent wants teaching their kids (Carl Sagan / Feynman / Kurzgesagt warmth and awe — zero condescension, zero AI hype):

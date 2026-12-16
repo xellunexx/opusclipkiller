@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
+from typing import Any, Callable
 
 from .config import SCRIPTS, VENV_PY
 from .media import run
@@ -43,18 +46,22 @@ def make_voice(
         cmd += ["--similarity", f"{similarity}"]
     run(cmd, timeout=900)
     trim_leading_silence(wav)
+    level_opening(wav)
     return wav
 
 
-# shorts v2 (2026-12-13): speech starts within 0.05 s of the first frame, so voice and hook land together.
+# shorts v2 (2026-12-13): speech started within 0.05 s of the first frame. Whole-sentence Shorts (2026-12-16): the
+# first word hit at once and loud ("sharp, high, shouting"), so speech now starts LEAD_IN_SEC in.
 SPEECH_THRESHOLD = 0.02   # peak amplitude (about -34 dBFS) that counts as speech
 SPEECH_WINDOW_SEC = 0.005
-PRE_ROLL_SEC = 0.02       # kept before the first speech window, so the onset is not clipped
+PRE_ROLL_SEC = 0.02       # kept before each beat's first speech when beats are cut and joined
+LEAD_IN_SEC = 0.15        # silence before the Short's first word
 
 
 def trim_leading_silence(wav: Path) -> float:
-    """Cut the silence before the first speech in `wav`, in place (same rate and sample format), keeping PRE_ROLL_SEC.
-    Returns the seconds removed (0.0 when the file is silent or already starts with speech)."""
+    """Set the silence before the first speech in `wav` to LEAD_IN_SEC, in place (same rate and sample format): cut
+    what is longer, pad what is shorter. Returns the seconds the speech moved earlier (negative when padded; 0.0 for
+    a silent file)."""
     import numpy as np
     import soundfile as sf
 
@@ -65,15 +72,59 @@ def trim_leading_silence(wav: Path) -> float:
         return 0.0
     win = max(1, int(rate * SPEECH_WINDOW_SEC))
     first = int(np.argmax(loud)) // win * win
-    cut = max(0, first - int(rate * PRE_ROLL_SEC))
-    if cut <= 0:
+    cut = first - int(rate * LEAD_IN_SEC)
+    if cut == 0:
         return 0.0
-    out = data[cut:].copy()
-    k = min(len(out), max(1, int(rate * EDGE_FADE_SEC)))
-    ramp = 0.5 - 0.5 * np.cos(np.pi * np.arange(k) / k)
-    out[:k] *= ramp[:, None]
+    if cut > 0:
+        out = data[cut:].copy()
+        k = min(len(out), max(1, int(rate * EDGE_FADE_SEC)))
+        ramp = 0.5 - 0.5 * np.cos(np.pi * np.arange(k) / k)
+        out[:k] *= ramp[:, None]
+    else:
+        out = np.concatenate([np.zeros((-cut, data.shape[1])), data])
     sf.write(str(wav), out if out.shape[1] > 1 else out[:, 0], rate, subtype=info.subtype)
     return cut / rate
+
+
+def level_opening(wav: Path, *, window: float = 0.6, ramp: float = 0.3, fade: float = 0.04,
+                  min_body: float = 1.5) -> float:
+    """Turn the first `window` seconds of speech down to the level of the rest, in place (measured 2026-12-16: the
+    opening was +2.7 dB over the body on average across 40 renders). Levels are medians of 50 ms RMS over voiced
+    frames; the gain is never above 1, returns to 1 over `ramp` seconds, and the first word fades in over `fade`.
+    Returns the dB applied (<= 0); 0.0 and unchanged when the opening is not louder, the file is silent, or less than
+    `min_body` seconds follow the window."""
+    import numpy as np
+    import soundfile as sf
+
+    info = sf.info(str(wav))
+    data, rate = sf.read(str(wav), always_2d=True)
+    mono = np.abs(data).max(axis=1)
+    loud = np.flatnonzero(mono > SPEECH_THRESHOLD)
+    if not len(loud):
+        return 0.0
+    s0, s1 = int(loud[0]), int(loud[0]) + int(rate * window)
+    if len(data) - s1 < rate * min_body:
+        return 0.0
+    hop = int(rate * 0.05)
+
+    def level(a: int, b: int) -> float:
+        n = (b - a) // hop
+        seg = data[a:a + n * hop].mean(axis=1).reshape(n, hop)
+        voiced = np.abs(seg).max(axis=1) > SILENCE_THRESHOLD
+        return float(np.median(np.sqrt((seg[voiced] ** 2).mean(axis=1)))) if voiced.any() else 0.0
+
+    opening, body = level(s0, s1), level(s1, len(data))
+    if opening <= 0 or body <= 0 or body >= opening:
+        return 0.0
+    g = body / opening
+    env = np.ones(len(data))
+    env[:s1] = g
+    r = min(len(data) - s1, int(rate * ramp))
+    env[s1:s1 + r] = g + (1 - g) * np.arange(r) / r
+    f = int(rate * fade)
+    env[s0:s0 + f] *= 0.5 - 0.5 * np.cos(np.pi * np.arange(f) / f)
+    sf.write(str(wav), (data * env[:, None]) if data.shape[1] > 1 else data[:, 0] * env, rate, subtype=info.subtype)
+    return round(20 * float(np.log10(g)), 2)
 
 
 def make_captions(wav: Path, workdir: Path, *, align_text: Path | None = None) -> tuple[Path, list[dict]]:
@@ -390,10 +441,50 @@ def make_voice_beats(
         piece.unlink()
     joined, bounds = join_beats(parts, rate, gaps)
     sf.write(str(wav), np.clip(joined, -1.0, 1.0), rate, subtype="PCM_16")
-    info = {"beats": bounds, "speeds": speeds, "stabilities": stabs, "gaps": gaps, "cuts": cuts,
+    opening_db = level_opening(wav)
+    moved = trim_leading_silence(wav)  # the lead-in moves every beat by the same amount
+    bounds = [[round(s - moved, 3), round(e - moved, 3)] for s, e in bounds]
+    info = {"beats": bounds, "opening_db": opening_db, "lead_in_sec": LEAD_IN_SEC, "speeds": speeds, "stabilities": stabs, "gaps": gaps, "cuts": cuts,
             "removed_sec": round(sum(c["was"] - c["now"] for c in cuts), 3)}
     (workdir / "vo.beats.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     return wav, info
+
+
+def voice_code_sha() -> str:
+    """sha256 of the code that turns text into vo.wav (this module and scripts/tts.py): a change to either makes new
+    voices instead of reusing ones the old code made."""
+    h = hashlib.sha256()
+    for p in (Path(__file__), SCRIPTS / "tts.py"):
+        h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def cached_voice(make: Callable[[], Any], workdir: Path, cache_dir: Path, shape: dict) -> tuple[Any, str, bool]:
+    """(make()'s result, key, reused): run `make` once per `shape` (everything that shapes the voice) and reuse it after.
+    The files `make` writes into `workdir` are stored under the key and copied back into a later `workdir`, so
+    `studio check --voice` and `studio render` judge and use the very same take (an ElevenLabs take is paid for once)."""
+    key = hashlib.sha256(json.dumps({**shape, "code": voice_code_sha()}, sort_keys=True,
+                                    ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
+    store = cache_dir / key
+    if (store / "result.json").is_file():
+        for f in store.iterdir():
+            if f.name != "result.json":
+                shutil.copy2(f, workdir / f.name)
+        return json.loads((store / "result.json").read_text(encoding="utf-8")), key, True
+    before = {p.name for p in workdir.iterdir()}
+    result = make()
+    tmp = cache_dir / f".{key}.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    for p in workdir.iterdir():
+        if p.is_file() and p.name not in before:
+            shutil.copy2(p, tmp / p.name)
+    (tmp / "result.json").write_text(json.dumps(result), encoding="utf-8")
+    if store.exists():  # another run stored the same key meanwhile; theirs is as good as ours
+        shutil.rmtree(tmp, ignore_errors=True)
+    else:
+        tmp.rename(store)
+    return result, key, False
 
 
 def spoken_word_count(text: str) -> int:

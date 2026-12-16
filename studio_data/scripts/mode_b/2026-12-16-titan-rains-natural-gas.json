@@ -1,0 +1,102 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "titan-rains-natural-gas",
+  "title": "This Moon Rains Natural Gas",
+  "hook_text": "It rains gas here?",
+  "description": "{q:mol|Molecules like this were predicted to exist on Titan but not identified—until now}. Astronomers using ALMA found methanimine in the air of Saturn's moon Titan, a step on the path toward the building blocks of life.",
+  "tags": [
+    "space",
+    "titan",
+    "saturn",
+    "astrobiology",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "titan",
+      "text": "On Titan, it rains natural gas."
+    },
+    {
+      "role": "setup",
+      "footage": "titan lakes",
+      "text": "{q:rain|It has clouds, rain, rivers, lakes and seas of liquid hydrocarbons like methane and ethane}. Because it is so cold {q:cold|that water ice plays the role of rock}."
+    },
+    {
+      "role": "twist",
+      "footage": "titan atmosphere",
+      "text": "So could anything grow there? Now a radio telescope has found a clue in its air."
+    },
+    {
+      "role": "mechanism",
+      "footage": "titan haze",
+      "text": "{q:mol|Molecules like this were predicted to exist on Titan but not identified—until now}. It is a step toward the parts of life, {q:life|including amino acids and nucleotide bases}."
+    },
+    {
+      "role": "payoff",
+      "footage": "huygens titan",
+      "text": "Is it life? Not yet. But Titan may be a frozen copy of early Earth's kitchen."
+    },
+    {
+      "role": "loop",
+      "footage": "cassini titan",
+      "text": "So what is the forecast there?"
+    }
+  ],
+  "facts": [
+    {
+      "id": "rain",
+      "quote": "It has clouds, rain, rivers, lakes and seas of liquid hydrocarbons like methane and ethane.",
+      "source_url": "https://science.nasa.gov/saturn/moons/titan/facts/"
+    },
+    {
+      "id": "cold",
+      "quote": "Here it is so cold (-290 degrees Fahrenheit or -179 degrees Celsius) that water ice plays the role of rock.",
+      "source_url": "https://science.nasa.gov/saturn/moons/titan/facts/"
+    },
+    {
+      "id": "mol",
+      "quote": "Molecules like this were predicted to exist on Titan but not identified—until now.",
+      "source_url": "https://public.nrao.edu/news/stepping-stone-to-amino-acids-discovered-on-titan/"
+    },
+    {
+      "id": "life",
+      "quote": "This reinforces the idea of a chemical environment on Titan where abiotic synthesis of organics essential for life – including amino acids and nucleotide bases – may naturally occur.",
+      "source_url": "https://public.nrao.edu/news/stepping-stone-to-amino-acids-discovered-on-titan/"
+    }
+  ],
+  "idea": {
+    "lens": "other_sense",
+    "levers": [
+      "prediction_error",
+      "open_task"
+    ],
+    "viewer": "anyone who has checked the weather today and never pictured rain made of fuel",
+    "promise": "you see a moon with rain, rivers and lakes, and find out what a telescope just found in its air",
+    "payoff": "a molecule on the path toward the parts of life, on a world that may look like Earth before life began",
+    "openings": [
+      {
+        "lens": "other_sense",
+        "text": "On Titan, it rains natural gas."
+      },
+      {
+        "lens": "forecast",
+        "text": "What is the weather like on a moon of Saturn?"
+      },
+      {
+        "lens": "your_body",
+        "text": "Stand on Titan and the air presses on you like a deep dive."
+      },
+      {
+        "lens": "object_diary",
+        "text": "This molecule hid in Titan's sky until a telescope caught it."
+      },
+      {
+        "lens": "message",
+        "text": "A radio dish in Chile just read the air of Saturn's moon."
+      }
+    ],
+    "chosen": 0
+  }
+}

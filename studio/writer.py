@@ -368,7 +368,12 @@ def _default_footage_count(query: str) -> int:
         return 0
 
 
-def _candidate_quotes_from_pages(pages: list[sources.Page], max_per_page: int = 35) -> list[dict[str, str]]:
+def _candidate_quotes_from_pages(
+    pages: list[sources.Page],
+    max_per_page: int = 35,
+    excluded_norm_quotes: set[str] | None = None,
+) -> list[dict[str, str]]:
+    excl = excluded_norm_quotes or set()
     out: list[dict[str, str]] = []
     for page in pages:
         added = 0
@@ -381,6 +386,9 @@ def _candidate_quotes_from_pages(pages: list[sources.Page], max_per_page: int = 
                     continue
                 verified = sources.find_quote([blk], sent)
                 if verified:
+                    q_norm = diversity._norm_quote_key(verified)
+                    if excl and len(q_norm) >= 32 and any(q_norm in uq or uq in q_norm for uq in excl):
+                        continue
                     out.append({"source_url": page.url, "quote": verified})
                     added += 1
                     if added >= max_per_page:
@@ -424,9 +432,10 @@ def build_fact_pack(
         raise WriterError(f"FACT_PACK_NO_PAGES:no reachable allowlisted nasa.gov pages for {topic_query!r}")
 
     pages_by_url = {p.url: p for p in pages_list}
-    candidates = _candidate_quotes_from_pages(pages_list)
+    used_quotes = set() if allow_repeat_cast else diversity.excluded_quote_norms(ledger, ch_name)
+    candidates = _candidate_quotes_from_pages(pages_list, excluded_norm_quotes=used_quotes)
     if len(candidates) < 3:
-        raise WriterError(f"FACT_PACK_THIN:fewer than 3 quotable prose sentences on {list(pages_by_url)}")
+        raise WriterError(f"FACT_PACK_THIN:fewer than 3 unused quotable prose sentences on {list(pages_by_url)}")
 
     numbered = "\n".join(
         f"[{idx}] ({c['source_url']}) {c['quote']}" for idx, c in enumerate(candidates[:110])
@@ -486,8 +495,20 @@ def build_fact_pack(
 
     topic_key = re.sub(r"[^a-z0-9-]+", "-", str(mined.get("topic_key") or topic_query).lower()).strip("-")
     topic_key = re.sub(r"-{2,}", "-", topic_key) or "nasa-cosmic-mechanism"
-    if not allow_repeat_cast and ledger.topic_published_or_pending(ch_name, topic_key):
-        raise WriterError(f"TOPIC_ALREADY_USED:{topic_key}")
+    if not allow_repeat_cast:
+        if ledger.topic_published_or_pending(ch_name, topic_key):
+            raise WriterError(f"TOPIC_ALREADY_USED:{topic_key}")
+        cov_hit = diversity.is_candidate_covered(
+            f"{topic_key.replace('-', ' ')} {topic_query}",
+            " ".join(f.quote for f in verified_facts[:2]),
+            ledger,
+            ch_name,
+        )
+        if cov_hit is not None:
+            raise WriterError(
+                f"TOPIC_ALREADY_COVERED_ON_CHANNEL:{topic_key} overlaps {cov_hit['video_id']} "
+                f"({cov_hit['topic_key'] or cov_hit['title']}) on {cov_hit['shared_stems']}"
+            )
     raw_footage_query = str(mined.get("footage_query") or topic_query).strip() or topic_query
     count_fn = footage_count_fn or _default_footage_count
     footage_query, n_assets = _resolve_footage_query(
@@ -549,14 +570,17 @@ def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directiv
         "2. PRE-SLICED `{q:<fact_id>|<clause>}` CHIPS: Copy your `{q:...}` tags DIRECTLY from the `VALID CHIP:` lines listed under each fact below (you may lowercase the chip's first letter mid-sentence, NEVER slice mid-clause on your own!). "
         "Use `{q:...}` ONLY for the 2 to 4 concrete numeric/factual measurements — explain the physical mechanism in your own vivid, active spoken words instead of pasting dry press-release definitions!\n"
         "3. `hook_text`: 3 to 6 words (<= 36 characters after expansion) posing a concrete open tension; if it uses `{q:<fact_id>|<excerpt>}`, that exact clause must be spoken in Beat 1 and `<excerpt>` must end at the clause end.\n"
-        "4. 70-SECOND WORD BUDGET & AUTHORITY: Write 9 to 10 beats totaling 184 to 202 spoken words (~67-72 seconds on Kokoro `am_michael` with 0.34-0.42s natural breathing air between beats). "
+        "4. 70-SECOND WORD BUDGET & AUTHORITY: Write 9 to 10 beats totaling 178 to 192 spoken words (~70-75 seconds on Kokoro `am_michael` with 0.34-0.42s natural breathing air between beats). "
         "Include AT LEAST 2 distinct physical magnitude measurements (`{q:...}` containing a number + physical unit like years, kilometers, degrees, tons, or hours — not merely a calendar year!), one in Beat 1/2 and a bigger one in Act 3. "
         "Beat 1 (`hook`) <= 24 words when Beat 1 embeds `{q:...}` (or <= 15 words if Beat 1 is pure prose without `{q:...}`), opening strictly as `OPENING_KIND` (`question` ends with `?`; `command` starts with an imperative verb like Watch/Send/Picture/Step/Look; `you` addresses you/your in sentence 1; `scene` starts with Right now/Tonight/Here; `statement` makes a direct factual claim). "
-        "Final beat (`loop`) MUST be <= 9 words with open momentum into Beat 1 and ZERO sign-offs.\n"
+        "Final beat (`loop`) MUST be ONE complete sentence of <= 8 words that repeats a key word of Beat 1 (an echo, "
+        "never a fragment, never a trailing '...') and ZERO sign-offs.\n"
         "5. FULL GRAMMATICAL THOUGHTS & CONVERSATIONAL RAS HOOKS: Every single sentence — especially sentences embedding `{q:...}` — MUST be 100% grammatically complete with natural lowercase/uppercase casing (NEVER splice mid-sentence uppercase like `you learn They begin`, NEVER leave unintroduced acronyms like `CMEs`, and NEVER write sentence fragments lacking a main finite verb!). "
         "Plain, muscular, direct English delivers authority ('The easy guess is fire. But this is not fire.'). Conversational RAS brake-pedal words right after a silence drop ('Wait, past that...', 'But wait.') ARE encouraged at `twist` or `climax` re-hooks! "
         "NEVER use cheesy fake-detective cosplay ('suspect', 'alibi', 'culprit', 'red-handed', 'detective'). "
-        "Connect Beat N+1 smoothly from the physical image at the end of Beat N without starting consecutive beats with 'That <noun>' / 'Those <noun>'. Every free-prose clause between commas/periods must be <= 16 words.\n"
+        "Connect Beat N+1 smoothly from the physical image at the end of Beat N without starting consecutive beats with 'That <noun>' / 'Those <noun>': each sentence picks up from how the one before it finished. "
+        "Every sentence in your own words must be <= 14 words (a verbatim `{q:...}` clause may run longer). "
+        "A question you ask MUST be answered by the very next sentence. Start a line with 'But' only when it truly contradicts the line before, and with 'So' only when it truly follows from it.\n"
         "6. RAS ANCHORS & ZERO AI CLICHÉS: Include direct human anchor (`you`/`your`/`our`/`Earth` + tangible touchstone like `city`, `campfire`, `hand`, `room`, `phone`, `sky`) in Act 1 AND `payoff`. "
         "NEVER write 'did you know', 'here is why', 'the truth is', 'let us dive in', 'think about it', 'plot twist', 'and then', or 'No X. No Y. Just Z.'\n\n"
         f"CHANNEL TELEMETRY DIRECTIVES:\n{dir_block}\n\n"
@@ -600,7 +624,9 @@ def _critic_prompt(drafts: list[dict[str, Any]]) -> str:
         "1. `substance` (0-35): Does it teach a genuine internal physical mechanism AND escalate to a second cosmic/Earth truth, with zero padded encyclopedia water?\n"
         "2. `peaks` (0-25): Does Beat 1 drop an immediate concrete magnitude/paradox, and does Wave-2 `climax` genuinely top Wave-1 `twist`?\n"
         "3. `human_ear` (0-25): Read aloud, does it chain images seamlessly (Given->New A->B, B->C) with natural sentence-length variety and zero robotic filler?\n"
-        "4. `ras` (0-15): Clean personal/human-scale touchstones, ongoing present immediacy, and clean silence-to-impact turns.\n\n"
+        "4. `ras` (0-15): Clean personal/human-scale touchstones, ongoing present immediacy, and clean silence-to-impact turns.\n"
+        "Deduct from `human_ear` for every question that is not answered by the very next sentence, every 'But'/'So' "
+        "that does not truly contrast/follow, and a last line that is not a complete sentence.\n\n"
         f"{joined}\n\n"
         "Return ONLY valid JSON:\n"
         '{"winner_index": 0, "scores": [{"index": 0, "substance": 30, "peaks": 22, "human_ear": 22, "ras": 13, "total": 87, "notes": "..."}]}'
@@ -619,12 +645,33 @@ def _fallback_opening_for_kind(kind: str, subject: str, idx: int) -> str:
     return templates.get(kind, f"Hidden physical tension drives {subj} across open space ({idx}).")
 
 
+def _sanitize_levers(raw_levers: Any, fallback: list[str] | None = None) -> list[str]:
+    """Normalize LLM lever names against `ideas.yaml` and guarantee valid stop + stay/share stage coverage."""
+    lib_levers = ideas.library()["levers"]
+    aliases = {"open_loop": "open_task", "mystery": "curiosity_gap", "scale": "human_scale", "personal": "self_relevance"}
+    cleaned: list[str] = []
+    for item in (raw_levers if isinstance(raw_levers, list) else []):
+        k = aliases.get(str(item).strip().lower(), str(item).strip().lower())
+        if k in lib_levers and k not in cleaned:
+            cleaned.append(k)
+    stages = {lib_levers[k]["stage"] for k in cleaned}
+    if "stop" in stages and (stages & {"stay", "share"}) and 2 <= len(cleaned) <= 3:
+        return cleaned
+    fb = [k for k in (fallback or []) if k in lib_levers]
+    fb_stages = {lib_levers[k]["stage"] for k in fb}
+    if "stop" in fb_stages and (fb_stages & {"stay", "share"}):
+        return fb[:3]
+    return ["prediction_error", "open_task"]
+
+
 def _assemble_script_doc(
     draft: dict[str, Any],
     all_drafts: list[dict[str, Any]],
     winner_idx: int,
     pack: FactPack,
     ch_name: str,
+    *,
+    slot_levers: list[str] | None = None,
 ) -> dict[str, Any]:
     raw_winner_beats = [b for b in (draft.get("beats") or []) if isinstance(b, dict)]
     if not raw_winner_beats:
@@ -674,7 +721,7 @@ def _assemble_script_doc(
         "tags": [str(t).strip() for t in (draft.get("tags") or ["space", "nasa"]) if str(t).strip()][:10],
         "idea": {
             "lens": str(draft["lens"]),
-            "levers": list(draft.get("levers") or ["prediction_error", "open_task"]),
+            "levers": _sanitize_levers(draft.get("levers"), slot_levers),
             "viewer": str(draft.get("viewer") or "curious science viewers")[:160],
             "promise": str(draft.get("promise") or "unpack the real physical mechanism")[:160],
             "payoff": str(draft.get("payoff") or "reveal the cosmic escalation and Earth connection")[:200],
@@ -709,7 +756,8 @@ def _validate_candidate_doc(
         return script_obj, tmp_problems, None, None
 
     xs = ex.apply(script_obj)
-    pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine)
+    pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
+                       deep_70s=(script_obj.duration_mode == "deep_70s"))
     from .script import validate as validate_script
 
     if not ev_probs:
@@ -734,7 +782,8 @@ def _validate_candidate_doc(
     if ch.idea_gate:
         tmp_problems.extend(ideas.problems(script_obj, ledger, ch_name))
 
-    est_sec = round(estimate_seconds(xs.narration) * pace, 1)
+    from .script import total_estimated_seconds
+    est_sec = round(total_estimated_seconds(xs, pace), 1)
     score = craft.combine(craft.script_score(xs, pace=pace), None)
     if ch.enforce_bible_rules:
         tmp_problems.extend(
@@ -803,7 +852,8 @@ def run_writers_room(
     elif llm is None:
         llm = ClaudeCliRunner(provider=active_provider)
 
-    # Stage 0: Telemetry, Discovery Radar & Anti-Sameness Context
+    # Stage 0: Sync Live Channel Archive, Telemetry, Discovery Radar & Anti-Sameness Context
+    archive_corpus = diversity.sync_channel_archive(led, ch_name, ch, fetch_remote=(runner is None and pages_override is None and fact_pack_override is None))
     diag = telemetry.diagnose_channel(ch_name, led, limit=8)
     directives = list(diag.get("next_script_directives") or [])
     theme = diversity.recommend_next_theme(led, ch_name)
@@ -816,12 +866,19 @@ def run_writers_room(
     else:
         if use_radar:
             from . import radar as radar_mod
-            for r_item in radar_mod.scan_radar(limit=5, resolve_scouts=True, allowed_domains=ch.source_domains):
+            for r_item in radar_mod.scan_radar(
+                limit=6,
+                resolve_scouts=True,
+                allowed_domains=ch.source_domains,
+                ledger=led,
+                channel=ch_name,
+                exclude_covered=not allow_repeat_cast,
+            ):
                 if r_item.primary_urls:
                     candidates.append(r_item.title)
                     for purl in r_item.primary_urls[:2]:
                         try:
-                            radar_pages.append(sources.fetch_page(led, purl))
+                            radar_pages.append(sources.fetch_page(led, purl, allowed_domains=ch.source_domains))
                         except Exception:
                             pass
                     if len(candidates) >= 2:
@@ -829,12 +886,13 @@ def run_writers_room(
         for anchor in pillar.get("opening_anchors", ()):
             clean_a = re.sub(r"\([^)]*\)", "", str(anchor)).strip()
             kw0 = str((pillar.get("keywords") or ("astronomy",))[0]).strip()
-            if clean_a.lower() in kw0.lower() or kw0.lower() in clean_a.lower():
-                candidates.append(clean_a)
-            else:
-                candidates.append(f"{clean_a} {kw0}")
-        for kw in pillar.get("keywords", ())[:2]:
-            candidates.append(str(kw).strip())
+            cand_str = clean_a if (clean_a.lower() in kw0.lower() or kw0.lower() in clean_a.lower()) else f"{clean_a} {kw0}"
+            if allow_repeat_cast or diversity.is_candidate_covered(cand_str, "", led, ch_name, corpus=archive_corpus) is None:
+                candidates.append(cand_str)
+        for kw in pillar.get("keywords", ())[:4]:
+            kw_s = str(kw).strip()
+            if allow_repeat_cast or diversity.is_candidate_covered(kw_s, "", led, ch_name, corpus=archive_corpus) is None:
+                candidates.append(kw_s)
 
     # Stage 1: 3-Layer FactPack (with automatic topic fallback if thin)
     eff_pages_override = pages_override if pages_override is not None else (radar_pages or None)
@@ -893,7 +951,7 @@ def run_writers_room(
                 "A 3-Judge Showrunner Council selected your 70-second script as the tournament winner and requested these surgical improvements:\n"
                 f"{critic_res['combined_fix_notes']}\n\n"
                 "Apply those improvements while strictly obeying:\n"
-                "- 9 to 10 beats, 184-202 total words, ZERO digits or number words outside `VALID CHIP:` `{q:<fact_id>|<clause>}` tags.\n"
+                "- 9 to 10 beats, 178-192 total words, ZERO digits or number words outside `VALID CHIP:` `{q:<fact_id>|<clause>}` tags.\n"
                 "- 100% complete grammatical thoughts (no mid-sentence uppercase splices, no unintroduced acronyms, no cheesy detective cosplay) + smooth Given->New continuity.\n\n"
                 f"VERIFIED FACT BANK & VALID CHIPS:\n{facts_chips}\n\n"
                 f"CURRENT_DRAFT_JSON:\n{json.dumps(drafts[winner_idx], ensure_ascii=False, indent=1)}\n\n"
@@ -948,7 +1006,7 @@ def run_writers_room(
                 f"A ruthless adult astrophysics viewer scored your 70-second script {winner_score}/100 and gave these notes:\n"
                 f"CRITIC_NOTES: {winner_entry.get('notes', '')}\n\n"
                 "Rewrite and elevate the weak beats to fix EVERY flaw cited in CRITIC_NOTES while strictly obeying:\n"
-                "- 9 to 10 beats, 184-202 total words, ZERO digits or number words outside `VALID CHIP:` `{q:<fact_id>|<verbatim clause>}` tags.\n"
+                "- 9 to 10 beats, 178-192 total words, ZERO digits or number words outside `VALID CHIP:` `{q:<fact_id>|<verbatim clause>}` tags.\n"
                 "- Natural Given->New continuity WITHOUT repetitive 'That <noun>' beat openings or verb-less sentence fragments.\n"
                 "- Wave-2 `climax` must escalate to a genuinely larger physical/planetary stake than Wave-1 `twist`.\n\n"
                 f"VERIFIED FACT BANK & VALID CHIPS:\n{facts_chips}\n\n"
@@ -996,7 +1054,7 @@ def run_writers_room(
     winning_draft = snap_draft_quotes(dict(drafts[winner_idx]), facts_by_id)
     drafts[winner_idx] = winning_draft
     winning_slot = triad[winner_idx]
-    doc = _assemble_script_doc(winning_draft, drafts, winner_idx, pack, ch_name)
+    doc = _assemble_script_doc(winning_draft, drafts, winner_idx, pack, ch_name, slot_levers=winning_slot.get("levers"))
     _, problems, est_sec, craft_score = _validate_candidate_doc(
         doc, ch_name=ch_name, ch=ch, ledger=led, pages=pack.pages, allow_repeat_cast=allow_repeat_cast
     )
@@ -1028,7 +1086,7 @@ def run_writers_room(
             repaired["levers"] = winning_slot["levers"]
         winning_draft = snap_draft_quotes(repaired, facts_by_id)
         drafts[winner_idx] = winning_draft
-        doc = _assemble_script_doc(winning_draft, drafts, winner_idx, pack, ch_name)
+        doc = _assemble_script_doc(winning_draft, drafts, winner_idx, pack, ch_name, slot_levers=winning_slot.get("levers"))
         _, problems, est_sec, craft_score = _validate_candidate_doc(
             doc, ch_name=ch_name, ch=ch, ledger=led, pages=pack.pages, allow_repeat_cast=allow_repeat_cast
         )

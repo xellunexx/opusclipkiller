@@ -1,0 +1,87 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "ill-planet-felt-not-seen",
+  "title": "Planets You Feel But Never See",
+  "hook_text": "Can you feel a planet?",
+  "description": "Dead stars that circle each other closely shake space itself, and a planet nearby changes that shaking. A future space {q:lisa|observatory could detect a Jupiter-mass planet in such systems up to thousands of light-years away}.",
+  "tags": [
+    "space",
+    "gravitational waves",
+    "white dwarfs",
+    "exoplanets",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "white dwarf",
+      "text": "Some planets will never be seen, only felt."
+    },
+    {
+      "role": "setup",
+      "footage": "planet transit",
+      "text": "You'd think a planet hunt needs light, a dot dimming a star. So what happens when the star is dead?"
+    },
+    {
+      "role": "twist",
+      "footage": "gravitational waves",
+      "text": "But dead stars that circle each other shake space like a drum. A planet nearby knocks that beat off rhythm. Can anything catch it?"
+    },
+    {
+      "role": "mechanism",
+      "footage": "LISA observatory",
+      "text": "So a future space {q:lisa|observatory could detect a Jupiter-mass planet in such systems up to thousands of light-years away}. Because it reads the shaking, it never needs light."
+    },
+    {
+      "role": "payoff",
+      "footage": "jupiter",
+      "text": "Why should you care? Because your next new world may arrive as a tremor, not a picture."
+    },
+    {
+      "role": "loop",
+      "footage": "milky way",
+      "text": "So out there, beyond every telescope,"
+    }
+  ],
+  "facts": [
+    {
+      "id": "lisa",
+      "quote": "The LISA (Laser Interferometer Space Antenna) observatory could detect a Jupiter-mass planet in such systems up to thousands of light-years away.",
+      "source_url": "https://science.nasa.gov/universe/"
+    }
+  ],
+  "idea": {
+    "lens": "other_sense",
+    "levers": [
+      "prediction_error",
+      "open_task"
+    ],
+    "viewer": "anyone who thinks finding a planet means taking its picture",
+    "promise": "a planet nobody can see that can still be found",
+    "payoff": "a future space observatory could pick it up from the shaking of space around dead stars that circle each other",
+    "openings": [
+      {
+        "lens": "other_sense",
+        "text": "Some planets will never be seen, only felt."
+      },
+      {
+        "lens": "detective",
+        "text": "How do you find a planet with no light at all?"
+      },
+      {
+        "lens": "your_body",
+        "text": "You feel a truck pass before you see it."
+      },
+      {
+        "lens": "object_diary",
+        "text": "A dead star spins with its twin and hums."
+      },
+      {
+        "lens": "message",
+        "text": "Listen for a planet in the shaking of space."
+      }
+    ],
+    "chosen": 0
+  }
+}

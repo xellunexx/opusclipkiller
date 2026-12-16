@@ -1,0 +1,222 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "voyager-1-light-day-wall",
+  "title": "What Voyager Hit Past Pluto",
+  "hook_text": "LIGHT SPEED TURNS SLOW",
+  "description": "Send a signal to NASA Voyager past Pluto and wait a full light-day for an answer. Every distance and size comes directly from NASA observations.",
+  "tags": [
+    "voyager",
+    "speed of light",
+    "spacecraft",
+    "probe",
+    "heliosphere",
+    "light day",
+    "nasa",
+    "shorts"
+  ],
+  "idea": {
+    "lens": "message",
+    "levers": [
+      "prediction_error",
+      "human_scale",
+      "awe"
+    ],
+    "viewer": "Anyone who expects light-speed radio waves to feel instant across space",
+    "promise": "Watch a simple radio message stretch from one breath at the Moon to a full day at Voyager and beyond",
+    "payoff": "See the exact moment human communication hits a twenty-four-hour wall while interstellar distances spiral to Andromeda",
+    "openings": [
+      {
+        "lens": "message",
+        "text": "Send a light signal into dark space."
+      },
+      {
+        "lens": "clock",
+        "text": "Why does a beam of light need a whole day to reach one tiny spacecraft?"
+      },
+      {
+        "lens": "forecast",
+        "text": "By November, a machine we built will cross a wall no human ship has ever passed."
+      },
+      {
+        "lens": "your_body",
+        "text": "Your signal leaves Earth at light speed, yet your phone would time out past Pluto."
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "Right now, a message racing at the speed of light feels impossibly slow."
+      }
+    ],
+    "chosen": 0
+  },
+  "facts": [
+    {
+      "id": "moon_rad",
+      "quote": "With a radius of about 1,080 miles (1,740 kilometers), the Moon is less than a third of the width of Earth.",
+      "source_url": "https://science.nasa.gov/moon/facts/"
+    },
+    {
+      "id": "pluto_diam",
+      "quote": "Pluto has an equatorial diameter of about 1,477 miles (2,377 kilometers).",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/facts/"
+    },
+    {
+      "id": "saturn_diam",
+      "quote": "With an equatorial diameter of about 74,897 miles (120,500 kilometers), Saturn is 9 times wider than Earth.",
+      "source_url": "https://science.nasa.gov/saturn/facts/"
+    },
+    {
+      "id": "moon_orbit",
+      "quote": "The Moon is an average of 238,855 miles (384,400 kilometers) away. That means 30 Earth-sized planets could fit in between Earth and the Moon.",
+      "source_url": "https://science.nasa.gov/moon/facts/"
+    },
+    {
+      "id": "voyager_day",
+      "quote": "On Wednesday, Nov. 18, 2026, at 2:16:07 a.m. PST, NASA’s Voyager 1 spacecraft will be 16.094 billion miles (25.902 billion kilometers) away from Earth — or, the distance light travels in 24 hours, also known as one light-day.",
+      "source_url": "https://science.nasa.gov/mission/voyager/where-are-voyager-1-and-voyager-2-now/"
+    },
+    {
+      "id": "ly_km",
+      "quote": "Light zips through interstellar space at 186,000 miles (300,000 kilometers) per second and 5.88 trillion miles (9.46 trillion kilometers) per year.",
+      "source_url": "https://science.nasa.gov/exoplanets/what-is-a-light-year/"
+    },
+    {
+      "id": "trappist_dist",
+      "quote": "The TRAPPIST-1 system is seven planets, all roughly in Earth’s size range, orbiting a red dwarf star about 40 light-years away.",
+      "source_url": "https://science.nasa.gov/exoplanets/what-is-a-light-year/"
+    },
+    {
+      "id": "andromeda_w",
+      "quote": "Our neighboring Andromeda galaxy, for example, is some 220,000 light-years wide.",
+      "source_url": "https://science.nasa.gov/exoplanets/what-is-a-light-year/"
+    }
+  ],
+  "ladder": {
+    "rungs": [
+      {
+        "id": "moon",
+        "kind": "body",
+        "label": "Lunar Sphere",
+        "note": "rocky neighbor in space",
+        "fact": "moon_rad",
+        "figure": "1,740 kilometers",
+        "draw": "plain",
+        "tint": "grey"
+      },
+      {
+        "id": "pluto",
+        "kind": "body",
+        "label": "Dwarf Pluto",
+        "note": "icy distant frontier",
+        "fact": "pluto_diam",
+        "figure": "2,377 kilometers",
+        "draw": "plain",
+        "tint": "tan"
+      },
+      {
+        "id": "saturn",
+        "kind": "body",
+        "label": "Gas Giant Saturn",
+        "note": "wide golden gas sphere",
+        "fact": "saturn_diam",
+        "figure": "120,500 kilometers",
+        "draw": "ringed",
+        "tint": "gold"
+      },
+      {
+        "id": "moon_dist",
+        "kind": "orbit",
+        "label": "Lunar Orbit",
+        "note": "closest radio bounce",
+        "fact": "moon_orbit",
+        "figure": "384,400 kilometers"
+      },
+      {
+        "id": "voyager_wall",
+        "kind": "orbit",
+        "label": "Voyager Probe",
+        "note": "full day by radio",
+        "fact": "voyager_day",
+        "figure": "25.902 billion kilometers"
+      },
+      {
+        "id": "light_year",
+        "kind": "ruler",
+        "label": "Light-Year",
+        "note": "year of starlight",
+        "fact": "ly_km",
+        "figure": "9.46 trillion kilometers",
+        "defines": "light-year"
+      },
+      {
+        "id": "trappist",
+        "kind": "star",
+        "label": "Trappist Star",
+        "note": "red dwarf planetary host",
+        "fact": "trappist_dist",
+        "figure": "40 light-years",
+        "on": "orbiting"
+      },
+      {
+        "id": "andromeda",
+        "kind": "galaxy",
+        "label": "Andromeda",
+        "note": "neighboring spiral giant",
+        "fact": "andromeda_w",
+        "figure": "220,000 light-years"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "text": "Send a light signal into dark space. Watch how replies crawl.",
+      "footage": "Deep space radio dishes"
+    },
+    {
+      "role": "setup",
+      "text": "First, your beam grazes the Moon, {q:moon_rad|1,740 kilometers} across.",
+      "footage": "Lunar crater horizon"
+    },
+    {
+      "role": "setup",
+      "text": "Farther out sits Pluto, {q:pluto_diam|2,377 kilometers} wide in icy dark.",
+      "footage": "Icy dwarf planet Pluto"
+    },
+    {
+      "role": "setup",
+      "text": "Saturn spans {q:saturn_diam|120,500 kilometers}, towering over those tiny rocks.",
+      "footage": "Saturn planet space view"
+    },
+    {
+      "role": "mechanism",
+      "text": "Yet across {q:moon_orbit|384,400 kilometers} homeward, your radio ping answers inside a breath.",
+      "footage": "Earth moon orbital gap"
+    },
+    {
+      "role": "twist",
+      "text": "Wait, past Pluto, NASA’s Voyager probe crosses {q:voyager_day|25.902 billion kilometers}, {q:voyager_day|the distance light travels in 24 hours}.",
+      "footage": "Voyager spacecraft deep space"
+    },
+    {
+      "role": "mechanism",
+      "text": "Past that barrier, speeding starlight covers {q:ly_km|9.46 trillion kilometers}.",
+      "footage": "Interstellar starfield darkness"
+    },
+    {
+      "role": "mechanism",
+      "text": "Worlds hide, {q:trappist_dist|orbiting a red dwarf star about 40 light-years away}.",
+      "footage": "Red dwarf exoplanet orbit"
+    },
+    {
+      "role": "payoff",
+      "text": "So Andromeda {q:andromeda_w|is some 220,000 light-years wide}, leaving our human voices lost.",
+      "footage": "Andromeda spiral galaxy core"
+    },
+    {
+      "role": "loop",
+      "text": "Because space breaks light speed, before you reply.",
+      "footage": "Deep space stars fading"
+    }
+  ]
+}

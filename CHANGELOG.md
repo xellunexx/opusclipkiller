@@ -2,6 +2,168 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-16: Whole-sentence Shorts: cuts and captions follow sentences, endings close, 70 s by default, a softer opening
+
+Spec `docs/superpowers/specs/2026-12-16-whole-sentence-shorts-design.md` (approved), plan
+`docs/superpowers/plans/2026-12-16-whole-sentence-shorts.md`. From the operator's 8-point review of the planet
+render (`mode_b-ill-planet-felt-not-seen-20261216T164138Z`).
+
+- **Picture changed mid-sentence.** Illness: `assemble.sub_shots` sliced each beat into equal pieces of time, blind
+  to the words. Fix: `assemble.sentence_shots` cuts only in the pause after a sentence (short sentences grouped, no
+  shot under `MIN_SHOT_SEC` 1.5 s, a long sentence is one moving shot); `cli` passes each beat's aligned words, and
+  each pick carries `max_hold`. QC `SHOT_TOO_LONG` judges a shot by its own limit, `VISUAL_HOLD` a same-look run by
+  the longest sentence-shot in it. No words: equal slices as before.
+- **Captions showed half phrases** ("NEEDS LIGHT, A" / "DOT DIMMING A" / "STAR."). Illness: `caption_lines` filled 3
+  words and broke only at a full stop. Fix: a line also ends after `, ; :` or a dash, and never ends on a joining word
+  (`WEAK_LINE_END`: a, the, of, to...); number groups stay whole. The planet line now reads "You'd think" / "a planet
+  hunt" / "needs light," / "a dot dimming" / "a star." (test).
+- **Ending on a fragment** ("So out there, beyond every telescope,"). Illness: the channel brief said "unfinished on
+  purpose", the writers room asked for "open momentum", and the craft score paid 3 points for it. Fix: `studio check`
+  refuses `LOOP_FRAGMENT` (`script.ends_closed`: a trailing "..." or "…" is a fragment); the score pays the loop
+  points only for a complete sentence that repeats a word of line 1.
+- **34 s instead of 70 s.** Illness: `duration_mode` defaults to standard and only the writers room set 70 s mode;
+  the brief said "six beats, 28-38 s". Fix: a mode_b script outside 70 s mode is refused (`DURATION_MODE`) while the
+  channel has `deep_70s` on; the brief and `rules_v3.md` point at the 58-78 s band.
+- **"Why should you care?"** and answers that did not answer. Fix: the care phrases are clichés in `craft`; the
+  brief's payoff is "what this teaches us"; writers and the critic are told: sentences of at most 14 own words, a
+  question answered by the next sentence, "But"/"So" only when the line truly contrasts or follows.
+- **Shouting opening.** Measured: the first 0.6 s of speech is +2.7 dB over the body on average (40 renders); pitch
+  equals the body (about 120 Hz), so pitch is untouched. Fix: `voice.level_opening` turns the opening down to the
+  body's level (never up, ramps back over 0.3 s, 40 ms fade on the first word) and speech starts `LEAD_IN_SEC` 0.15 s
+  in; `make_voice_beats` moves its beat times by the same amount. Changing `voice.py` changes the voice cache key, so
+  old cached takes are not reused.
+- **Recheck:** `studio recheck` re-proves an existing render under the rules it was made with (`new_short=False`): the
+  two new format rules do not apply to a video that already exists.
+- **Tests:** new `test_studio_sentence_cuts` (9), `test_studio_caption_phrases` (5), `test_studio_whole_sentences`
+  (6), `test_studio_writer_rules` (4), `test_studio_voice_opening` (6). Fixtures that ended on "..." in
+  viral_craft, craft_v3, blueprints_and_craft70s, deep70s_contract, writer and council now end on closed echo
+  sentences; shorts_v2 expects the 0.15 s lead-in. Full suite 542 OK (was 511).
+- **Review fix:** a fresh reviewer found that a joining word that ends a sentence ("what it is." / "come from?") was
+  pushed onto the next line, even across a sentence end; `_weak` now leaves a word with end punctuation in place (test).
+- **70 s length estimate counts the pauses (`studio/script.py`, `studio/craft.py`):**
+  - **Illness:** the real Kokoro voice ran about 24% over the estimate in 70 s mode (pulsar: 86.5 s vs 69.3 s at speed
+    0.93, 80.7 vs 65.2 at 1.05), so the estimate gate (at least 63 s) and the measured gate (at most 78 s) could not
+    both pass. Measured on the 77.43 s take: the speech itself was estimated right (62.2 s vs 61.4 s spoken); the
+    estimate left out the pauses deep_70s keeps on purpose (up to 0.48 s, `voice.DEEP70S_GAP_MAX_SEC`; about 12.8 s
+    inside the beats) because `SEC_PER_PHONEME` was calibrated with pauses cut to 0.09 s, and it put 0.25 s between
+    beats where the voice puts 0.34-0.42 s.
+  - **Fix:** on deep_70s, `total_estimated_seconds` = speech x `DEEP70S_PAUSE_FACTOR` (1.18; measured 1.17-1.18 on
+    three 70 s takes, two scripts, speeds 0.93 and 1.05) + the gaps from `voice.beat_gaps`, the function the voice
+    uses. The pulsar take is now estimated at 76.6 s for 77.43 s spoken. Standard Shorts are unchanged (1-3% off,
+    measured on two takes). The writing score's "length" line uses the same estimate; its beat timeline (re-hooks,
+    twist position) and the beat-1 limit stay in the per-beat estimate's own units, which their limits were set in.
+  - **Same number everywhere:** `studio check`'s JSON, the render's `[1/5] voice` log line and the voice-stage refusal
+    printed the old pause-free estimate (55.7 s for a 69.3 s voice); they now print `total_estimated_seconds`, the
+    number the gate judges. It builds the narration from the beats when a script has no `narration` (craft's tests).
+  - **Tests:** `tests/test_studio_estimate_pauses.py` (4). The writer and council fixture drafts were cut by about
+    35 words each: they were 85 s by the honest estimate.
+- **Picture follows the sentence (`studio/assemble.py`, `studio/cli.py`; operator's choice):** a group of short +
+  long + short sentences used to merge into one picture (0.9 + 5.1 + 0.9 s gave one 7.5 s shot), and QC allowed any
+  planned shot because `max_hold` was the shot's own length. Now a shot may hold its longest sentence +
+  `HOLD_SLACK_SEC` (1.5 s); a longer group is cut at its sentence ends (never under `SPLIT_FLOOR_SEC`, 0.8 s), and QC
+  checks each shot against that same limit (`shot_hold_limits`). Tests in `test_studio_sentence_cuts.py`.
+- **Repeat-subject rule ignores body words (`studio/diversity.py`; operator approved):**
+  - **Illness (found by the Carrington review session):** `archive_subject_match` counted any two shared stems as the
+    same subject, so "solar" (sun) + "coronal" (corona) made a CME-hits-Earth Short "already covered" by the
+    corona-heating Short `f5maPLp4XdI`.
+  - **Fix:** `GENERIC_BODY_STEMS` (sun, star, earth, planet, moon, space, sky) are taken out of both sides before
+    the overlap is measured. They say where a Short happens, not what happens there.
+  - **Consequence sweep (real archive, 10 entries, every mode_b script):** 3 verdicts changed:
+    - aurora green oxygen vs solar flare snap (they shared magnet + sun);
+    - coronal rain vs corona heating (corona + sun);
+    - the Carrington CME (corona + sun).
+    The contest winner `carrington-script-A-v2` now passes the rule. A second corona-heating Short is still caught
+    (test). Tests are in `test_studio_diversity.py`.
+- **Docs:** `docs/script-contest-procedure.md` (from the Carrington review session) covers the operator's script
+  contest: expert pairs, blind cross-scoring, the orchestrator's score beside the peer mean, then the operator pass
+  and the gate loop.
+- **Measured run, the pulsar footage-first Short:**
+  - Render `mode_b-pulsar-city-heavier-than-sun-20261216T183726Z`: NASA SVS clips only, cut by a scratch preview
+    picker. That picker drops IDEA_SUBJECT_REPEAT in memory, so this render may not be uploaded during the pillar
+    cooldown.
+  - **Length:** Kokoro speed 1.05; estimate 68.9 s, real voice 69.29 s.
+  - **Quality checks:** QC passed; writing score 88.
+  - **Cuts:** 17 shots and 16 cuts, all of them in the pause after a sentence end, none mid-sentence or mid-word.
+    Shots run 1.20-7.67 s.
+  - **Opening:** the first 0.6 s of speech is -29.2 dBFS against -28.7 dBFS for the body; the voice starts at
+    0.22 s.
+  - **Captions:** 4 of about 60 caption lines still end on a joining word ("IT IS", "FROM ITS", "OF TIMES THAT"),
+    where every 3-word split of the sentence ends on one.
+  - **Script fixes from the operator's viewing:**
+    - "field" was said 4 times in about 8 s, cut to 2;
+    - the J0030 size detail was cut, which keeps "1.4 times the Sun's mass".
+    - "Up to twice the mass of the sun" is NASA's verbatim line (SVS 20267) and stays.
+  - Full suite: 550 OK.
+- **Not done:** spec E (picture prompts: never a black disc with a ring) has no repo code; it applies to the spike
+  prompts. The 16 untracked mode_b scripts are standard-length and end on fragments: they are refused until rewritten
+  (intended). Retention effect of the echo ending: not measured.
+
+## 2026-12-16: `studio check --voice` measures the real voice, and the render reuses that take (`studio/cli.py`, `studio/voice.py`)
+
+- **Illness:** `studio check` passed the planet script ("Planets You Feel But Never See"), then the render's voice
+  audit refused it 4 times (200.9, 195.2, 200.1, 188.8 WPM > mode_b's 185), each time after the voice was made (two
+  of them paid ElevenLabs takes). The check only had a text estimate, and it cannot judge pace: on recent renders it
+  misses the real length by 1-12%, more than the 8% the planet script was over. Every render also made a new voice,
+  so a re-run bought a new take.
+- **Fix:**
+  - `cli._voice_step` is the render's voice step (pick voice, pronunciation, make, real length, voice audit) as one
+    function; `studio render` and the new `studio check --voice` both run it, so the check measures the very take
+    the render will use. Plain `studio check` stays voice-free and instant.
+  - `voice.cached_voice` stores each take in `studio_data/cache/voice/<key>/` (vo.wav, vo.beats.json, narration.txt,
+    vo_plan.json). The key is everything that shapes the voice: spoken beats, voice, speed, engine, model, instruct,
+    stability, similarity, roles, twist/climax/anchor, deep_70s, and the sha256 of `studio/voice.py` +
+    `scripts/tts.py` (changed voice code makes new voices). The WPM limits judge the take and are not in the key.
+    A refused take is reused too: re-checking the same script does not buy a new take.
+  - A WPM refusal now says what to do: `VOICE_TOO_FAST_WPM:... | fix: slow the voice (channel speed) or give the
+    lines more pauses...; cutting words alone keeps the same pace` (WPM is words over seconds).
+  - The receipt's voice input carries `cache_key` and `reused`.
+- **Measured (planet script, Kokoro am_michael):**
+  - `check --voice` at mode_b's speed 1.1: refused `VOICE_TOO_FAST_WPM:200.1 > 185.0 | fix: ...` in 25 s, no render
+    folder made; the same check again: `cached: True`, 10 s, same 200.1.
+  - At speed 0.93 (spike runner): `check --voice` passed at 181.4 WPM; the render then logged `voice reused from
+    cache 7b8f4c61222c`, its receipt has `reused: True`, QC passed (longest hold 2.1 s).
+- **Not done (found while measuring):** the length gate uses the same estimate with `EST_ERR = 0.08` ("worst measured
+  error 7.0%"); recent Kokoro renders miss by up to 12%. Separate fix. Cached voices are never deleted (about 1.5 MB
+  each).
+- **Tests:** `tests/test_studio_voice_cache.py` (8): a too-fast take is refused with a fix; a good one passes; the same
+  voice is made once and reused (files and beat info identical); a refused take is reused; text, speed and engine
+  changes make a new voice; WPM limits do not; changed voice code makes a new voice; `check --voice` parses.
+
+## 2026-12-16: refuse quotes no surface uses (`studio/evidence.py`, `FACT_UNUSED`)
+
+- **Illness:** every fact in a script is printed under "Sources:" in the YouTube description, used or not. A fact
+  whose only quote was edited out (the alien-smog payoff "No, we are not alone") would still be published as a
+  source quote, out of context.
+- **Fix:** `studio check` refuses a script with `FACT_UNUSED:fact[id]` when no `{q:id|...}` appears in any surface
+  (narration, title, banner, description, tags, cards, labels). A fact quoted only in the description passes: it is
+  shown in context there.
+- **Measured:** 5 of 33 scripts on disk carry an unused fact, all already rendered (neutron star, sunspots, aurora,
+  Carrington, bread). Their published descriptions are unchanged; a re-check or re-render of them now asks to quote
+  or delete the fact. The 7 new `ill-*` scripts pass.
+- **Tests:** `tests/test_studio_evidence_v3.py` (+2: unused fact refused, description-only fact passes). The 3
+  `MustPass` phrasing cases now drop the fact their own edit orphaned. Full suite 503 OK.
+
+## 2026-12-16: picture step: fresh clips first, parallel frame fetch, cost per shot (`studio/footage.py`)
+Operator order "stop the renders. apply the suggested patches". Nothing was rendered or published with it yet.
+- **Illness 1, the same pictures in every Short:** each render started with an empty "used" set, so the picker kept
+  clips out of a repeat only inside one Short. Measured over every mode_b render receipt: 44 of 128 NASA clips ran in 2+
+  topics, one (`GSFC_20160129_Dynamic_m12104_Magnetic`) in 9. **Fix:** `Ledger.shown_assets` reads the clips of every
+  other topic's QC-passed render (hand uploads of those renders count too); `footage.shown_last` moves them to the end of
+  each search before the 30 results are cut, so they are used only when nothing fresh passes the gate. The render log
+  says how many clips were held back.
+- **Illness 2, a slow picture step:** Pismis 24 spent 50 min on 6 of 10 beats: 336 model answers, about 9 s each. One
+  frame fetch from NASA took 2.3-6.5 s and was done one at a time. **Fix:** `_frames_ok` fetches a shot's frames
+  `GRAB_WORKERS` (4) at a time; the model is still asked frame by frame, in order, with the same early stop, so verdicts
+  and cache entries do not change. Measured on 3 clips: 8 fetches took 22.2/21.8/19.0 s one by one, 8.1/6.0/5.1 s in
+  parallel, all 24 JPEGs byte-identical. Roll back: `GRAB_WORKERS = 1`.
+- **Cost per shot:** `pick_shot` logs `cost: N model questions, N reused, N frames fetched, N passes, Ns`, so the next
+  slow render shows whether the repeated search passes are the cost (not measured yet).
+- **Ruled out:** skipping a clip after one text refusal (73 of 146 text-refused clips also had clean frames); copying
+  only a time window of the clip (ffmpeg wrote a broken file); whole-clip downloads (median 65 MB, about 3 GB a render).
+- **Tests:** `tests/test_studio_frame_fetch.py` (8: same verdicts and questions as one-by-one, early stop, failed fetch
+  refuses, fetches overlap, counters, shown clips last, ledger lookup, cost line). Full suite 501 OK.
+- **Not done:** the speed-up on a real render is not measured; the vision model (about 5 s an answer) stays the floor.
+
 ## 2026-12-16: flight path for `mode_b` (`flight` block, `studio/flight.py`)
 Operator order "go" on three stills, then "Build it". One Short rendered, not uploaded.
 - **Why:** Voyager has almost no usable NASA clips (the clip search ran 15+ minutes without an opening shot), and the

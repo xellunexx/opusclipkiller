@@ -1,0 +1,97 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "ill-big-bang-giant-stars",
+  "title": "The Giant Stars Nobody Has Ever Seen",
+  "hook_text": "Why has nobody seen them?",
+  "description": "{q:stars|The universe's first stars were 30 to 300 times more massive than our Sun and millions of times brighter}. No telescope has photographed them, so every picture of them is an illustration.",
+  "tags": [
+    "space",
+    "big bang",
+    "early universe",
+    "stars",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "early universe",
+      "text": "Nobody has ever seen the earliest stars."
+    },
+    {
+      "role": "setup",
+      "footage": "first stars",
+      "text": "But we know they were monsters. {q:stars|The universe's first stars were 30 to 300 times more massive than our Sun and millions of times brighter}."
+    },
+    {
+      "role": "twist",
+      "footage": "deep field",
+      "text": "So why has no photo ever shown them? Because looking far means looking back in time."
+    },
+    {
+      "role": "mechanism",
+      "footage": "cosmic microwave background",
+      "text": "{q:cmb|The cosmic microwave background is the oldest light we can observe in the universe}. But that glow is only the baby picture."
+    },
+    {
+      "role": "payoff",
+      "footage": "universe history",
+      "text": "{q:origin|The origin, evolution, and nature of the universe have fascinated and confounded humankind for centuries}. So every image of those giants is still a guess."
+    },
+    {
+      "role": "loop",
+      "footage": "star formation",
+      "text": "So close your eyes and try to picture them."
+    }
+  ],
+  "facts": [
+    {
+      "id": "stars",
+      "quote": "The universe's first stars were 30 to 300 times more massive than our Sun and millions of times brighter.",
+      "source_url": "https://science.nasa.gov/universe/the-big-bang/"
+    },
+    {
+      "id": "cmb",
+      "quote": "The cosmic microwave background is the oldest light we can observe in the universe.",
+      "source_url": "https://science.nasa.gov/universe/the-big-bang/"
+    },
+    {
+      "id": "origin",
+      "quote": "The origin, evolution, and nature of the universe have fascinated and confounded humankind for centuries.",
+      "source_url": "https://science.nasa.gov/universe/the-big-bang/"
+    }
+  ],
+  "idea": {
+    "lens": "wrong_belief",
+    "levers": [
+      "prediction_error",
+      "awe"
+    ],
+    "viewer": "anyone who has looked at a night sky and assumed every kind of star has been photographed",
+    "promise": "you meet the biggest, brightest stars the universe ever made and learn why no camera has caught one",
+    "payoff": "the oldest light we can see is a glow, so the giant stars live only in illustrations",
+    "openings": [
+      {
+        "lens": "wrong_belief",
+        "text": "Nobody has ever seen the earliest stars."
+      },
+      {
+        "lens": "ranking",
+        "text": "The biggest stars that ever burned are gone."
+      },
+      {
+        "lens": "your_body",
+        "text": "You could never stand near the oldest stars."
+      },
+      {
+        "lens": "message",
+        "text": "What is the oldest light you could ever catch?"
+      },
+      {
+        "lens": "other_sense",
+        "text": "Picture a sky lit by stars far brighter than our Sun."
+      }
+    ],
+    "chosen": 0
+  }
+}

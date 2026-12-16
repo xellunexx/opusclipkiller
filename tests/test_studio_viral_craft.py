@@ -47,7 +47,7 @@ MYSTERY = _script("The Sun twists until it snaps", [
                   "you keep twisting."),
     ("payoff", "Then it lets go. That is a solar flare, the most powerful explosion in the solar system. A flare's "
                "storm hit Canada, plunging 6 million people into darkness for 9 hours."),
-    ("loop", "Approximately every 11 years, the whole field flips. And the winding starts over. Because right now…"),
+    ("loop", "Approximately every 11 years, the whole field flips. And the Sun ties new knots."),
 ])
 
 OLD_RENDER = {

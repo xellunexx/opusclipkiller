@@ -1,0 +1,118 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "blueprint_id": "detective_false_lead",
+  "topic_key": "carrington-class-coronal-mass-ejection",
+  "title": "Who Outran the Solar Wind?",
+  "hook_text": "Who outran the solar wind?",
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "solar storm",
+      "text": "Which silent solar storm crosses space to shake the wires under your city?"
+    },
+    {
+      "role": "setup",
+      "footage": "solar wind",
+      "text": "The obvious suspect is the solar wind, the steady breeze the sun blows past our planet every day. Surely it carries the storm to you. Any detective would bet on it."
+    },
+    {
+      "role": "twist",
+      "footage": "coronal mass ejection",
+      "text": "Yet the wind cannot be pushing, because {q:f_shock|these CMEs can travel faster than the background solar wind}. A breeze cannot shove something already racing ahead of it. The alibi collapses."
+    },
+    {
+      "role": "mechanism",
+      "footage": "sun corona",
+      "text": "So the culprit must carry its own engine. Trace the storm clouds backward and you learn {q:f_mech|They begin usually with areas in the sun's corona under extreme magnetic tension}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "magnetic field",
+      "text": "Those magnetic field lines twist like wrung rope until they snap, flinging a magnetized cloud outward."
+    },
+    {
+      "role": "mechanism",
+      "footage": "shock wave",
+      "text": "Fast enough, the cloud plows through space and piles up gas ahead of it, {q:f_shock|which creates a shock front}. Picture a ship's bow wave, scaled up to planets."
+    },
+    {
+      "role": "escalation",
+      "footage": "stereo satellite",
+      "text": "Our instruments already caught the culprit red-handed, in {q:f_esc|2012, including a carrington class coronal mass ejection that hit the satellite STEREO-A}."
+    },
+    {
+      "role": "climax",
+      "footage": "earth magnetosphere",
+      "text": "Aim that same blast at Earth and it slams into our magnetic shield, rattling satellites and power grids across a sleeping planet. You would hear the transformers hum before you ever saw the sky glow."
+    },
+    {
+      "role": "payoff",
+      "footage": "aurora earth",
+      "text": "Tonight your phone, your room lights, and the sky above your roof all depend on that invisible shield holding."
+    },
+    {
+      "role": "loop",
+      "footage": "sun flare",
+      "text": "So what is the sun loading now?"
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_hook",
+      "quote": "These ejections range in speed between 200 km/s to up to 3000 km/s.",
+      "source_url": "https://science.nasa.gov/svs/carrington-class-coronal-mass-ejection-enlil-simulation-of-a-series-of-cmes/"
+    },
+    {
+      "id": "f_mech",
+      "quote": "They begin usually with areas in the sun's corona under extreme magnetic tension. These field lines are twisted and hold a lot of potential energy.",
+      "source_url": "https://science.nasa.gov/svs/carrington-class-coronal-mass-ejection-enlil-simulation-of-a-series-of-cmes/"
+    },
+    {
+      "id": "f_shock",
+      "quote": "At the highest speeds, these CMEs can travel faster than the background solar wind, which creates a shock front.",
+      "source_url": "https://science.nasa.gov/svs/carrington-class-coronal-mass-ejection-enlil-simulation-of-a-series-of-cmes/"
+    },
+    {
+      "id": "f_esc",
+      "quote": "We were aware of a series of 5 coronal mass ejections between July 12th, 2012 and August 1st, 2012, including a carrington class coronal mass ejection that hit the satellite STEREO-A.",
+      "source_url": "https://science.nasa.gov/svs/carrington-class-coronal-mass-ejection-enlil-simulation-of-a-series-of-cmes/"
+    }
+  ],
+  "description": "A cosmic cold case: the solar wind is cleared because {q:f_shock|these CMEs can travel faster than the background solar wind}, exposing the real engine, a twisted magnetic eruption behind Carrington-class storms.",
+  "tags": [
+    "space",
+    "nasa",
+    "astrophysics",
+    "sun",
+    "carrington",
+    "coronal mass ejection"
+  ],
+  "idea": {
+    "lens": "other_sense",
+    "levers": [
+      "prediction_error",
+      "curiosity_gap",
+      "open_task"
+    ],
+    "viewer": "A curious adult who assumes a steady solar breeze carries space storms to Earth.",
+    "promise": "Prove the obvious suspect innocent, then unmask the real engine behind Carrington-class storms.",
+    "payoff": "Tonight your phone, room lights and sky depend on Earth's invisible magnetic shield holding against the sun's twisted storms.",
+    "openings": [
+      {
+        "lens": "wrong_belief",
+        "text": "Right now, the sun is loading clouds that, at the highest speeds, these CMEs can travel faster than the background solar wind."
+      },
+      {
+        "lens": "your_body",
+        "text": "Your room feels safe, yet our star can fry your power grid."
+      },
+      {
+        "lens": "other_sense",
+        "text": "Which silent solar storm crosses space to shake the wires under your city?"
+      }
+    ],
+    "chosen": 2
+  }
+}

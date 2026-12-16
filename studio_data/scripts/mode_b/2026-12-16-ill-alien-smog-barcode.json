@@ -1,0 +1,111 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "ill-alien-smog-barcode",
+  "title": "Alien Smog Could Give Them Away",
+  "hook_text": "Could smog betray aliens?",
+  "description": "{q:bar|When we analyze light shot by a star through the atmosphere of a distant planet, a technique known as transmission spectroscopy, the effect looks like a barcode}. Each missing slice of light names a gas in that alien sky, and some patterns could point to life.",
+  "tags": [
+    "space",
+    "exoplanets",
+    "alien life",
+    "astrobiology",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "exoplanet atmosphere",
+      "text": "We might spot aliens by their smog."
+    },
+    {
+      "role": "setup",
+      "footage": "exoplanet star",
+      "text": "{q:far|Such a world might be hundreds of light-years away}. So instead of a photo, we read its starlight, and {q:bar|the effect looks like a barcode}."
+    },
+    {
+      "role": "twist",
+      "footage": "light spectrum",
+      "text": "But each gas cuts its own gaps. {q:pat|One pattern of black gaps might indicate methane, another, oxygen}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "earth atmosphere",
+      "text": "So why does that matter? Because {q:tog|seeing those together could be a strong argument for the presence of life}."
+    },
+    {
+      "role": "payoff",
+      "footage": "earth at night",
+      "text": "But what else could that barcode catch? {q:smog|Or we might read a barcode that shows the burning of hydrocarbons; in other words, smog}. Then your oldest question might finally get an answer."
+    },
+    {
+      "role": "loop",
+      "footage": "pale blue dot",
+      "text": "So keep reading their skies, because"
+    }
+  ],
+  "facts": [
+    {
+      "id": "far",
+      "quote": "Such a world might be hundreds of light-years away, perhaps forever out of reach.",
+      "source_url": "https://science.nasa.gov/exoplanets/why-we-search/"
+    },
+    {
+      "id": "bar",
+      "quote": "When we analyze light shot by a star through the atmosphere of a distant planet, a technique known as transmission spectroscopy, the effect looks like a barcode.",
+      "source_url": "https://science.nasa.gov/exoplanets/why-we-search/"
+    },
+    {
+      "id": "pat",
+      "quote": "One pattern of black gaps might indicate methane, another, oxygen.",
+      "source_url": "https://science.nasa.gov/exoplanets/why-we-search/"
+    },
+    {
+      "id": "tog",
+      "quote": "Seeing those together could be a strong argument for the presence of life.",
+      "source_url": "https://science.nasa.gov/exoplanets/why-we-search/"
+    },
+    {
+      "id": "smog",
+      "quote": "Or we might read a barcode that shows the burning of hydrocarbons; in other words, smog.",
+      "source_url": "https://science.nasa.gov/exoplanets/why-we-search/"
+    }
+  ],
+  "idea": {
+    "lens": "wrong_belief",
+    "levers": [
+      "prediction_error",
+      "open_task"
+    ],
+    "viewer": "anyone who pictures alien contact as a radio signal or a flying saucer, never as dirty air",
+    "promise": "the first sign of aliens might be pollution in their sky, and you find out how anyone could see it",
+    "payoff": "starlight through a far planet's air reads like a barcode, and the right gaps could mean life or even smog",
+    "openings": [
+      {
+        "lens": "wrong_belief",
+        "text": "We might spot aliens by their smog."
+      },
+      {
+        "lens": "message",
+        "text": "Every alien sky is writing a barcode we can read."
+      },
+      {
+        "lens": "object_diary",
+        "text": "This beam of starlight carries a planet's air inside it."
+      },
+      {
+        "lens": "your_body",
+        "text": "Breathe in. Your air would give Earth away to aliens."
+      },
+      {
+        "lens": "forecast",
+        "text": "What does the sky smell like on a far world?"
+      },
+      {
+        "lens": "detective",
+        "text": "The clue to alien life could be dirty air."
+      }
+    ],
+    "chosen": 0
+  }
+}

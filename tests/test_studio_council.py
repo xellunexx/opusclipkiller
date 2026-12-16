@@ -98,7 +98,7 @@ class FakeCouncilBackend:
                     {
                         "role": "setup",
                         "footage": "sunspot magnetic",
-                        "text": "Your instinct blames nuclear fire boiling straight up from the core. Walk past a campfire, and heat simply pours outward.",
+                        "text": "Your instinct blames nuclear fire from the core. Walk past a campfire, and heat pours outward.",
                     },
                     {
                         "role": "twist",
@@ -108,27 +108,27 @@ class FakeCouncilBackend:
                     {
                         "role": "mechanism",
                         "footage": "solar plasma",
-                        "text": "Giant loops twist fast because the solar equator spins faster than the poles, dragging magnetic roots through electrically charged gas.",
+                        "text": "Giant loops twist because the equator spins faster than the poles.",
                     },
                     {
                         "role": "mechanism",
                         "footage": "magnetic reconnection",
-                        "text": "As charged gas shears the roots, opposite magnetic lines press into a thin sheet, until the stretched field breaks and snaps.",
+                        "text": "As the gas shears the roots, opposite magnetic lines press together until the field snaps.",
                     },
                     {
                         "role": "mechanism",
                         "footage": "solar flash",
-                        "text": "Reconnecting lines fling trapped plasma outward like a broken steel cable, turning stored magnetic tension into blinding radiation.",
+                        "text": "Reconnecting lines fling plasma out like a broken steel cable, turning magnetic tension into blinding radiation.",
                     },
                     {
                         "role": "escalation",
                         "footage": "coronal mass ejection",
-                        "text": "Earlier blasts sweep interplanetary gas aside. {q:f_esc|We were aware of a series of 5 coronal mass ejections}, clearing an open highway.",
+                        "text": "Earlier blasts sweep gas aside. {q:f_esc|We were aware of a series of 5 coronal mass ejections}, clearing a highway.",
                     },
                     {
                         "role": "climax",
                         "footage": "aurora from space",
-                        "text": "Down that cleared lane, the fastest plasma cloud races unchecked toward planetary orbits, slamming magnetic shields head-on.",
+                        "text": "Down that lane, the fastest cloud races toward planets, slamming magnetic shields head-on.",
                     },
                     {
                         "role": "payoff",
@@ -138,7 +138,7 @@ class FakeCouncilBackend:
                     {
                         "role": "loop",
                         "footage": "solar flare",
-                        "text": "And another knot winds right now...",
+                        "text": "And another solar flare snaps on the Sun.",
                     },
                 ],
                 "description": "How magnetic reconnection works when {q:f_hook|a large solar flare can release enough energy to power the whole world for 20,000 years}.",

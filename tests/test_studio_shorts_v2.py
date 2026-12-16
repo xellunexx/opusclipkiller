@@ -163,7 +163,7 @@ class ShotLength(unittest.TestCase):
         self.assertTrue(all(s <= 2.4 + 1 / media.FPS for s in shots))
 
 
-# ---- 6. speech starts within 0.05 s ---------------------------------------------------------------------------------
+# ---- 6. speech starts LEAD_IN_SEC in -----------------------------------------------------------------------------------
 class LeadingSilence(unittest.TestCase):
     def _speech_start(self, path):
         import soundfile as sf
@@ -180,14 +180,16 @@ class LeadingSilence(unittest.TestCase):
             sf.write(str(p), data, rate)
             voice.trim_leading_silence(p)
             start, length = self._speech_start(p)
-        self.assertLessEqual(start, 0.05)
+        self.assertAlmostEqual(start, voice.LEAD_IN_SEC, delta=0.01)  # whole-sentence Shorts: 0.15 s lead-in
         self.assertAlmostEqual(length, 1.0 + start, delta=0.01)
 
     def test_make_voice_trims(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(voice, "run"), \
-                mock.patch.object(voice, "trim_leading_silence") as trim:
+                mock.patch.object(voice, "trim_leading_silence") as trim, \
+                mock.patch.object(voice, "level_opening") as level:
             wav = voice.make_voice("It rains on the Sun.", Path(d), voice="am_adam", speed=1.0)
         trim.assert_called_once_with(wav)
+        level.assert_called_once_with(wav)
 
 
 if __name__ == "__main__":

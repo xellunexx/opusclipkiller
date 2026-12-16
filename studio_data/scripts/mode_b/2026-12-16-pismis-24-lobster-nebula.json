@@ -1,0 +1,132 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "blueprint_id": "unit_breaker_scale",
+  "topic_key": "pismis-24-lobster-nebula",
+  "title": "Why Cosmic Mountains Breed Monster Stars",
+  "hook_text": "Why are these peaks burning?",
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "carina nebula",
+      "text": "Hold your thumb against the night sky. Behind it, jagged orange peaks glow."
+    },
+    {
+      "role": "setup",
+      "footage": "nebula dust",
+      "text": "Why do those peaks glow? {q:f_loc|Approximately 5,500 light-years from Earth in the constellation Scorpius}, your eyes see mountain ridges under mist."
+    },
+    {
+      "role": "twist",
+      "footage": "pillars creation",
+      "text": "But those ridges are not rock. They are walls of cosmic smoke, eaten alive from above."
+    },
+    {
+      "role": "mechanism",
+      "footage": "star cluster",
+      "text": "What eats cosmic smoke? Overhead burn newborn stars, {q:f_hot|some almost 8 times the temperature of the Sun}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "massive stars",
+      "text": "Because those newborn stars blast fierce radiation and winds, they carve caves into the gas, leaving dense spires."
+    },
+    {
+      "role": "escalation",
+      "footage": "pillars creation",
+      "text": "Now zoom out on a spire. {q:f_spire|The tallest spire spans about 5.4 light-years from its tip to the bottom of the image}."
+    },
+    {
+      "role": "escalation",
+      "footage": "nebula",
+      "text": "Across that spire's tip, {q:f_fit|which is 0.14 light-years}, a flashlight beam takes weeks to cross."
+    },
+    {
+      "role": "climax",
+      "footage": "star cluster",
+      "text": "Wait. Above that spire, {q:f_single|Pismis 24-1 appears as a gigantic single star}. {q:f_twins|At 74 and 66 solar masses, respectively, the two known stars are still among the most massive and luminous stars ever seen}."
+    },
+    {
+      "role": "payoff",
+      "footage": "nebula",
+      "text": "So while those stars erode the smoke in your view, {q:f_birth|the fierce forces shaping and compressing these spires cause new stars to form within them}."
+    },
+    {
+      "role": "loop",
+      "footage": "carina nebula",
+      "text": "Behind your thumb, smoke keeps birthing stars. Because..."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_loc",
+      "quote": "Called Pismis 24, this young star cluster resides in the core of the nearby Lobster Nebula, approximately 5,500 light-years from Earth in the constellation Scorpius.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    },
+    {
+      "id": "f_hot",
+      "quote": "Super-hot, infant stars (some almost 8 times the temperature of the Sun) blast out scorching radiation and punishing winds that are sculpting a cavity into the wall of the star-forming nebula.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    },
+    {
+      "id": "f_spire",
+      "quote": "The tallest spire spans about 5.4 light-years from its tip to the bottom of the image.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    },
+    {
+      "id": "f_fit",
+      "quote": "More than 200 of our solar systems out to Neptune’s orbit could fit into the width its tip, which is 0.14 light-years.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    },
+    {
+      "id": "f_single",
+      "quote": "Pismis 24-1 appears as a gigantic single star, and it was once thought to be the most massive known stars.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    },
+    {
+      "id": "f_twins",
+      "quote": "At 74 and 66 solar masses, respectively, the two known stars are still among the most massive and luminous stars ever seen.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    },
+    {
+      "id": "f_birth",
+      "quote": "The fierce forces shaping and compressing these spires cause new stars to form within them.",
+      "source_url": "https://esawebb.org/news/weic2518/"
+    }
+  ],
+  "description": "Inside the Lobster Nebula, {q:f_loc|approximately 5,500 light-years from Earth in the constellation Scorpius}, scorching infant stars carve cosmic dust pillars where {q:f_spire|the tallest spire spans about 5.4 light-years from its tip to the bottom of the image}.",
+  "tags": [
+    "space",
+    "webb",
+    "nebula",
+    "astrophysics",
+    "stars"
+  ],
+  "idea": {
+    "lens": "your_body",
+    "levers": [
+      "prediction_error",
+      "human_scale",
+      "open_task"
+    ],
+    "viewer": "Curious science viewers who assume glowing nebula pillars are peaceful clouds rather than violent radiation battlegrounds.",
+    "promise": "Reveal what those glowing cosmic mountains behind your thumb are actually made of and what monster stars are carving them.",
+    "payoff": "Monster stars of 74 and 66 solar masses erode 5.4-light-year smoke spires while compressing new stars into existence inside them.",
+    "openings": [
+      {
+        "lens": "wrong_belief",
+        "text": "Those glowing cosmic mountains are actually smoke pillars being eaten alive by radiation."
+      },
+      {
+        "lens": "your_body",
+        "text": "Hold your thumb against the night sky."
+      },
+      {
+        "lens": "other_sense",
+        "text": "Why do infant stars eight times hotter than the Sun birth new worlds inside the smoke they destroy?"
+      }
+    ],
+    "chosen": 1
+  }
+}

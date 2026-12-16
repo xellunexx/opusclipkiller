@@ -1,0 +1,102 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "black-hole-sun-swap",
+  "title": "What If The Sun Became A Black Hole?",
+  "hook_text": "Would Earth fall in?",
+  "description": "{q:swap|If you replaced the Sun with a black hole of the same mass, the solar system would get a lot colder, but the planets would stay in their orbits}. Black holes are not cosmic drains: their pull depends on their mass.",
+  "tags": [
+    "space",
+    "black hole",
+    "sun",
+    "gravity",
+    "nasa"
+  ],
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "black hole",
+      "text": "Swap the Sun for a black hole."
+    },
+    {
+      "role": "setup",
+      "footage": "black hole illustration",
+      "text": "Would it swallow Earth? Most people say yes, because they picture a cosmic drain. But {q:holes|these objects aren’t really holes}."
+    },
+    {
+      "role": "twist",
+      "footage": "event horizon",
+      "text": "So what are they? {q:dense|They’re huge concentrations of matter packed into very tiny spaces}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "solar system",
+      "text": "So what if it had the same mass as our Sun? NASA says {q:swap|the solar system would get a lot colder}, {q:swap|but the planets would stay in their orbits}."
+    },
+    {
+      "role": "payoff",
+      "footage": "earth night",
+      "text": "Why so cold? Because {q:dark|black holes don’t emit or reflect light}. So Earth keeps its year, circling a dark Sun nobody can see."
+    },
+    {
+      "role": "loop",
+      "footage": "sun",
+      "text": "Now picture that swap for real."
+    }
+  ],
+  "facts": [
+    {
+      "id": "holes",
+      "quote": "These objects aren’t really holes.",
+      "source_url": "https://science.nasa.gov/universe/black-holes/"
+    },
+    {
+      "id": "dense",
+      "quote": "They’re huge concentrations of matter packed into very tiny spaces.",
+      "source_url": "https://science.nasa.gov/universe/black-holes/"
+    },
+    {
+      "id": "swap",
+      "quote": "If you replaced the Sun with a black hole of the same mass, the solar system would get a lot colder, but the planets would stay in their orbits.",
+      "source_url": "https://science.nasa.gov/universe/black-holes/"
+    },
+    {
+      "id": "dark",
+      "quote": "Black holes don’t emit or reflect light, making them effectively invisible to telescopes.",
+      "source_url": "https://science.nasa.gov/universe/black-holes/"
+    }
+  ],
+  "idea": {
+    "lens": "swap",
+    "levers": [
+      "prediction_error",
+      "open_task"
+    ],
+    "viewer": "anyone who has heard black holes suck everything in and assumes Earth would be eaten",
+    "promise": "you swap our Sun for a black hole and find out whether Earth falls in",
+    "payoff": "Earth keeps orbiting as if nothing changed, only the light and the warmth are gone",
+    "openings": [
+      {
+        "lens": "swap",
+        "text": "Swap the Sun for a black hole."
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "Black holes do not suck things in."
+      },
+      {
+        "lens": "your_body",
+        "text": "You would feel no tug if the Sun became a black hole."
+      },
+      {
+        "lens": "forecast",
+        "text": "Tomorrow's forecast: no sunrise, same orbit."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "What keeps you circling the Sun right now?"
+      }
+    ],
+    "chosen": 0
+  }
+}

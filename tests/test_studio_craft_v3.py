@@ -44,7 +44,7 @@ class CraftV3Tests(unittest.TestCase):
             ("twist", "But it takes 1.3 million Earths just to fill the Sun."),
             ("mechanism", "So our home shrinks into one pale grain of sand, because stars outweigh worlds."),
             ("payoff", "Even the nearest star sits 4.24 light-years away across our 100,000-light-year galaxy."),
-            ("loop", "And the distance keeps stretching before you…"),
+            ("loop", "And Earth vanishes into black again."),
         ])
         half = craft.script_score(clean_scale, pace=script_mod.pace(1.15, True))
         self.assertEqual(half["cliches"], [])
