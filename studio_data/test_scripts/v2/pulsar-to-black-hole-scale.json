@@ -1,0 +1,140 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "pulsar-to-black-hole-scale",
+  "title": "Stellar Remnants To Monsters Where Light Takes Weeks",
+  "hook_text": "WHY DOES LIGHT TAKE WEEKS?",
+  "description": "From a spinning neutron star to our galaxy core black hole and cosmic giants. Every figure comes from NASA observations.",
+  "tags": [
+    "black hole",
+    "neutron star",
+    "pulsar",
+    "sagittarius",
+    "supermassive",
+    "cosmic scale",
+    "nasa",
+    "shorts"
+  ],
+  "facts": [
+    {
+      "id": "ns",
+      "quote": "These stellar remnants measure about 20 kilometers (12.5 miles) across.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "sgr_h",
+      "quote": "The event horizon radius is about 7.8 million miles (12.5 million kilometers).",
+      "source_url": "https://svs.gsfc.nasa.gov/14585/"
+    },
+    {
+      "id": "sgr_disk",
+      "quote": "The outer edge of the accretion disk extends to a radius of about 97 million miles (156 million kilometers), comparable to the distance between Earth and the Sun.",
+      "source_url": "https://svs.gsfc.nasa.gov/14585/"
+    },
+    {
+      "id": "ly_km",
+      "quote": "Light zips through interstellar space at 186,000 miles (300,000 kilometers) per second and 5.88 trillion miles (9.46 trillion kilometers) per year.",
+      "source_url": "https://science.nasa.gov/exoplanets/what-is-a-light-year/"
+    },
+    {
+      "id": "ngc",
+      "quote": "Located about 1,600 light-years apart, one weighs 6 million solar masses and the other more than 150 million Suns.",
+      "source_url": "https://svs.gsfc.nasa.gov/14335/"
+    },
+    {
+      "id": "m87_field",
+      "quote": "DimensionsDimensionsThe physical size of the object or the apparent angle it subtends on the sky.Image is 1.5 arcmin across (about 24,000 light-years)",
+      "source_url": "https://science.nasa.gov/asset/hubble/m87-4/"
+    }
+  ],
+  "ladder": {
+    "rungs": [
+      {
+        "id": "pulsar",
+        "kind": "body",
+        "label": "Neutron Star",
+        "note": "city-sized dead star",
+        "fact": "ns",
+        "figure": "20 kilometers",
+        "draw": "pulsar",
+        "tint": "blue"
+      },
+      {
+        "id": "sgr_a",
+        "kind": "body",
+        "label": "Sagittarius Core",
+        "note": "event horizon radius",
+        "fact": "sgr_h",
+        "figure": "12.5 million kilometers",
+        "draw": "black_hole",
+        "tint": "gold"
+      },
+      {
+        "id": "sgr_ring",
+        "kind": "orbit",
+        "of": "sgr_a",
+        "label": "Accretion Disk",
+        "note": "outer plasma boundary",
+        "fact": "sgr_disk",
+        "figure": "156 million kilometers"
+      },
+      {
+        "id": "ly",
+        "kind": "ruler",
+        "label": "Light-Year",
+        "note": "year of starlight",
+        "fact": "ly_km",
+        "figure": "9.46 trillion kilometers",
+        "defines": "light-year"
+      },
+      {
+        "id": "twin_bh",
+        "kind": "star",
+        "label": "Merging Black Holes",
+        "note": "binary monster separation",
+        "fact": "ngc",
+        "figure": "1,600 light-years"
+      },
+      {
+        "id": "m87_core",
+        "kind": "galaxy",
+        "label": "Messier Core",
+        "note": "giant galaxy heart",
+        "fact": "m87_field",
+        "figure": "24,000 light-years"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "text": "{q:ns|These stellar remnants measure about 20 kilometers}.",
+      "footage": "Spinning pulsar"
+    },
+    {
+      "role": "setup",
+      "text": "But watch our core black hole stretch {q:sgr_h|12.5 million kilometers}, while plasma reaches {q:sgr_disk|156 million kilometers}.",
+      "footage": "Sagittarius A* black hole"
+    },
+    {
+      "role": "twist",
+      "text": "When gravity bends speed itself, rulers break into {q:ly_km|9.46 trillion kilometers}.",
+      "footage": "M87 black hole"
+    },
+    {
+      "role": "mechanism",
+      "text": "{q:ngc|Located about 1,600 light-years apart}, merging cosmic monsters sweep whole city-scale stars inside.",
+      "footage": "Colliding galaxies black holes"
+    },
+    {
+      "role": "payoff",
+      "text": "Inside Messier's blaze spanning {q:m87_field|about 24,000 light-years}, giant voids stall light for weeks across your sky.",
+      "footage": "TON 618 supermassive black hole"
+    },
+    {
+      "role": "loop",
+      "text": "Until every dark giant begins right here.",
+      "footage": "Neutron star pulses"
+    }
+  ]
+}

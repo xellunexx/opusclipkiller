@@ -1,0 +1,90 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "original",
+  "topic_key": "bread-wheat-small-share",
+  "title": "Bread {d:jump.pct_short}: Not Just Wheat",
+  "hook_text": "Bread {d:jump.range}. Why?",
+  "beats": [
+    {
+      "text": "Bread {d:jump.move}. The easy answer is wheat. But wheat is not the loaf.",
+      "visual": {
+        "type": "counter",
+        "id": "jump",
+        "series": "APU0000702111",
+        "label": "Bread, US average",
+        "from_date": "2019-01",
+        "to_date": "2026-10"
+      }
+    },
+    {
+      "text": "{q:wheatfarm|Wheat prices at the farm level rose substantially in 2021}. But bread did not follow.",
+      "visual": {
+        "type": "card",
+        "text": "Wheat jumped"
+      }
+    },
+    {
+      "text": "Bread {d:climb.pct}.",
+      "visual": {
+        "type": "line",
+        "id": "climb",
+        "series": "APU0000702111",
+        "label": "Bread, price per pound",
+        "from_date": "2021-12",
+        "to_date": "2024-01",
+        "marks": [
+          {
+            "date": "2024-01",
+            "text": "Peak"
+          }
+        ]
+      }
+    },
+    {
+      "text": "Then the twist. The farm part of bread is small.",
+      "visual": {
+        "type": "card",
+        "text": "Small farm share"
+      }
+    },
+    {
+      "text": "The rest is the chain. {q:marketing|Value added to commodities through these companies’ marketing services accounts for a substantial portion of consumer food prices}.",
+      "visual": {
+        "type": "card",
+        "text": "The middle costs"
+      }
+    },
+    {
+      "text": "Bread is wheat plus baking, trucking, shelving, labor, and energy. That is why bread…",
+      "visual": {
+        "type": "card",
+        "text": "Not just wheat"
+      }
+    }
+  ],
+  "facts": [
+    {
+      "id": "wheatfarm",
+      "quote": "Wheat prices at the farm level rose substantially in 2021, but these changes did not result in correspondingly higher prices for consumer products made from wheat.",
+      "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/102897"
+    },
+    {
+      "id": "farmshare",
+      "quote": "Fresh eggs, beef, and tree nuts and peanuts all have farm shares over 50 cents per dollar, whereas some items, such as bakery products and soft drinks and bottled water, have farm shares with less than 10 cents per dollar.",
+      "source_url": "https://www.ers.usda.gov/data-products/chart-gallery/113900"
+    },
+    {
+      "id": "marketing",
+      "quote": "Value added to commodities through these companies’ marketing services accounts for a substantial portion of consumer food prices.",
+      "source_url": "https://www.ers.usda.gov/data-products/price-spreads-from-farm-to-consumer"
+    }
+  ],
+  "description": "Bread {d:jump.move}. Here is why wheat alone does not set the shelf price.",
+  "tags": [
+    "bread",
+    "prices",
+    "grocery",
+    "wheat",
+    "food dollar"
+  ]
+}

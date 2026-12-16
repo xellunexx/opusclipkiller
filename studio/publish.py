@@ -1,0 +1,726 @@
+"""bind (pin a channel), publish (private upload behind the guard), sweep (soak check -> public, or halt)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Iterable
+
+from . import media
+from .config import Channel
+from .ledger import Ledger, utc_now
+from .script import MAX_DESC_BYTES
+from .telemetry import redact_secrets
+from .vault import SCOPES, Vault, project_number
+from .youtube import ChannelAPI, WrongChannel
+
+__all__ = ["MAX_DESC_BYTES"]
+
+
+class Refused(RuntimeError):
+    pass
+
+
+# The lowest evidence-gate version whose proofs are trusted. Version 2 recognised numbers in free English and was
+# shown to let wrong numbers through (second adversarial review, 44 confirmed findings, 2026-12-04): its proofs
+# no longer count, so nothing it proved can be uploaded or swept public. Version 3 (numbers computed or quoted,
+# never typed) is the first trusted version.
+TRUSTED_EVIDENCE_VERSION = 3
+
+
+def evidence_ok(receipt: dict[str, Any]) -> bool:
+    """True only for renders whose every number was expanded and checked by a TRUSTED evidence gate, whose captions
+    are the expanded script's own words, whose chart frames drew only proven strings, and whose expanded.json is
+    pinned by its sha (publish reads the title and description from it)."""
+    ev = receipt.get("evidence") or {}
+    if ev.get("version") != TRUSTED_EVIDENCE_VERSION or ev.get("ok") is not True or not ev.get("expanded_sha256"):
+        return False
+    if receipt.get("caption_source") != "script_text_aligned_to_asr":
+        return False
+    if receipt.get("caption_mode") == "signaling":
+        return False
+    return (ev.get("drawn") or {}).get("ok") is True
+
+
+def _other_pins(ledger: Ledger, name: str) -> list[sqlite3.Row]:
+    return [p for p in ledger.all_pins() if p["channel"] != name]
+
+
+def _check_against_others(ledger: Ledger, name: str, channel_id: str, project: str | None) -> None:
+    for p in _other_pins(ledger, name):
+        if p["channel_id"] == channel_id:
+            raise Refused(f"channel {channel_id} is already pinned to {p['channel']!r}; pick the other channel")
+        other_project = json.loads(p["evidence_json"]).get("project")
+        if project and other_project and project == other_project:
+            raise Refused(f"OAuth client project {project} is already used by {p['channel']!r}")
+
+
+# ---- bind -----------------------------------------------------------------------------------------
+def bind_from_legacy(name: str, ch: Channel, ledger: Ledger, legacy_db: Path) -> dict[str, Any]:
+    """Pin a channel whose token already exists, anchored on uploads it is known to have made."""
+    if ledger.get_pin(name):
+        raise Refused(f"{name!r} is already pinned")
+    con = sqlite3.connect(f"file:{legacy_db}?mode=ro", uri=True)
+    ids = [r[0] for r in con.execute("SELECT remote_video_id FROM publications WHERE platform='youtube' "
+                                     "AND remote_video_id IS NOT NULL")]
+    con.close()
+    if not ids:
+        raise Refused("no legacy uploads to anchor the pin")
+    api = ChannelAPI(name, ch, ledger)
+    cid, title = api.whoami()
+    items = api.videos_status(ids)
+    owners = {it["snippet"]["channelId"] for it in items.values()}
+    if not items or owners != {cid}:
+        raise Refused(f"legacy uploads belong to {sorted(owners)}, token channel is {cid}")
+    _check_against_others(ledger, name, cid, api.project)
+    evidence = {"method": "legacy_uploads", "legacy_total": len(ids), "legacy_returned": len(items),
+                "project": api.project}
+    ledger.set_pin(name, cid, title, evidence)
+    return {"channel_id": cid, "title": title, **evidence}
+
+
+def _consent(client_cfg: dict[str, Any], *, timeout: int, open_browser: bool):
+    """Interactive Google consent for one OAuth client. The sign-in link is written to stderr
+    (SIGN_IN_URL ...), so it can be opened wherever the operator actually is; stdout stays the JSON result."""
+    import contextlib
+    import sys
+
+    from google_auth_oauthlib.flow import InstalledAppFlow
+
+    flow = InstalledAppFlow.from_client_config(client_cfg, list(SCOPES))
+    with contextlib.redirect_stdout(sys.stderr):  # the library print()s the prompt
+        creds = flow.run_local_server(port=0, prompt="select_account consent", timeout_seconds=timeout,
+                                      open_browser=open_browser,
+                                      authorization_prompt_message="SIGN_IN_URL {url}",
+                                      success_message="Done. You can close this tab.")
+        sys.stderr.flush()
+    if not creds.refresh_token:
+        raise Refused("Google returned no refresh token")
+    granted = set(creds.granted_scopes or [])
+    if granted and SCOPES[0] not in granted:
+        raise Refused("youtube.force-ssl scope was not granted")
+    return creds
+
+
+def bind_interactive(name: str, ch: Channel, ledger: Ledger, *, timeout: int = 900,
+                     open_browser: bool = True) -> dict[str, Any]:
+    """One-time Google sign-in in the browser. Nothing is stored unless every check passes."""
+    if ledger.get_pin(name):
+        raise Refused(f"{name!r} is already pinned")
+    vault = Vault(ch.vault_path(), create=True)
+    creds = _consent(vault.client_config(), timeout=timeout, open_browser=open_browser)
+    api = ChannelAPI(name, ch, ledger, creds=creds)
+    cid, title = api.whoami()
+    project = project_number(creds.client_id)
+    if project is None:
+        raise Refused("could not read the Cloud project number from the client id")
+    _check_against_others(ledger, name, cid, project)
+    vault.backup("youtube_token", datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+    vault.store_json("youtube_token", json.loads(creds.to_json()))
+    evidence = {"method": "interactive_consent", "project": project}
+    ledger.set_pin(name, cid, title, evidence)
+    return {"channel_id": cid, "title": title, **evidence}
+
+
+def rotate_client(name: str, ch: Channel, ledger: Ledger, staging_dir: Path, *, timeout: int = 900,
+                  open_browser: bool = True, consent=None) -> dict[str, Any]:
+    """Swap a pinned channel to a new OAuth client (e.g. a Personal-mode project) without unpinning it.
+    The new client is read from a DPAPI staging vault. Nothing in the channel vault or the pin changes unless
+    Google's consent for the NEW client returns the SAME pinned channel and the new project is not another
+    channel's. The old client and token are kept as DPAPI backups."""
+    pin = ledger.get_pin(name)
+    if pin is None:
+        raise Refused(f"{name!r} is not pinned; use `studio bind` first")
+    staging = Vault(Path(staging_dir))
+    new_cfg = staging.load_json("client_secrets")
+    if not new_cfg:
+        raise Refused(f"no staged client_secrets in {staging_dir}")
+    new_project = project_number((new_cfg.get("installed") or {}).get("client_id"))
+    if new_project is None:
+        raise Refused("staged client is not an installed (Desktop) client with a numeric project id")
+    old_evidence = json.loads(pin["evidence_json"])
+    if new_project == old_evidence.get("project"):
+        raise Refused(f"staged client is from the current project {new_project}; nothing to rotate")
+    _check_against_others(ledger, name, pin["channel_id"], new_project)
+    creds = (consent or _consent)(new_cfg, timeout=timeout, open_browser=open_browser)
+    api = ChannelAPI(name, ch, ledger, creds=creds)
+    cid, title = api.whoami()
+    if cid != pin["channel_id"]:
+        raise Refused(f"new client signed in to {cid}, but {name!r} is pinned to {pin['channel_id']}; nothing stored")
+    if project_number(getattr(creds, "client_id", None)) != new_project:
+        raise Refused("credentials do not belong to the staged client")
+    vault = Vault(ch.vault_path())
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    vault.backup("client_secrets", stamp)
+    vault.backup("youtube_token", stamp)
+    vault.store_json("client_secrets", new_cfg)
+    vault.store_json("youtube_token", json.loads(creds.to_json()))
+    evidence = {**old_evidence, "method": "client_rotation", "project": new_project, "rotated_at": stamp,
+                "previous_projects": [*old_evidence.get("previous_projects", []), old_evidence.get("project")]}
+    ledger.update_pin_evidence(name, evidence)
+    for leftover in ("client_secrets.dpapi", "client_id.txt"):
+        (Path(staging_dir) / leftover).unlink(missing_ok=True)
+    return {"channel_id": cid, "title": title, **evidence}
+
+
+# ---- publish --------------------------------------------------------------------------------------
+def _targeted_hashtags(ch: Channel) -> list[str]:
+    """Build up to 3 targeted hashtags (#shorts + 2 niche tags) for Shorts discovery."""
+    raw = list(ch.hashtags) if ch.hashtags else (["space", "nasa"] if ch.kind == "mode_b" else ["economics", "prices"])
+    out = ["#shorts"]
+    for t in raw:
+        clean = re.sub(r"[^A-Za-z0-9]", "", t.lstrip("#")).lower()
+        if clean:
+            tag = f"#{clean}"
+            if tag not in out:
+                out.append(tag)
+        if len(out) >= 3:
+            break
+    return out
+
+
+def next_peak_publish_at(
+    now: datetime,
+    *,
+    min_soak_hours: float = 24.0,
+    target_hour_utc: int = 20,
+    occupied_isos: Iterable[str] = (),
+) -> str:
+    """Return an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:00:00Z) aligned to the next US peak slot
+    (`target_hour_utc`, default 20:00 UTC / 15:00 EST) that is always >= now + min_soak_hours AND spaced
+    past any already-scheduled PRIVATE_SOAKING slots (`occupied_isos`)."""
+    base = now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now.astimezone(timezone.utc)
+    earliest = base + timedelta(hours=min_soak_hours)
+    candidate = earliest.replace(hour=target_hour_utc, minute=0, second=0, microsecond=0)
+    if candidate < earliest:
+        candidate += timedelta(days=1)
+
+    occ_dts: list[datetime] = []
+    occ_strs: set[str] = set()
+    for raw in occupied_isos or ():
+        if not raw:
+            continue
+        s = str(raw).strip()
+        occ_strs.add(s)
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            occ_dts.append(dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc))
+        except ValueError:
+            continue
+
+    if occ_dts:
+        latest_occ = max(occ_dts)
+        while candidate <= latest_occ or candidate.strftime("%Y-%m-%dT%H:%M:%SZ") in occ_strs:
+            candidate += timedelta(days=1)
+    return candidate.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+_TITLE_STOPWORDS = frozenset({"the", "a", "an", "in", "of", "on", "to", "for", "and", "or", "is", "are", "this", "that", "how", "why", "what"})
+_VAGUE_TITLE_WORDS = frozenset({"amazing", "incredible", "insane", "mindblowing", "mind-blowing", "unbelievable", "crazy", "ultimate", "shocking"})
+
+
+def lint_title(title: str) -> dict[str, Any]:
+    """Mobile-first packaging lint for YouTube titles (from youtube-agent-skill/title.py, MIT)."""
+    clean = str(title or "").strip()
+    mobile_preview = clean[:40]
+    words = re.findall(r"[A-Za-z0-9'-]+", clean)
+    first3 = [w.lower() for w in words[:3]]
+    front_loaded = bool(first3) and not all(w in _TITLE_STOPWORDS for w in first3)
+    shouting = [w for w in words if len(w) > 2 and w.isupper()]
+    vague = [w.lower() for w in words if w.lower() in _VAGUE_TITLE_WORDS]
+    warnings: list[str] = []
+    if not front_loaded:
+        warnings.append("front_load: first 3 words are all stopwords")
+    if len(shouting) > 2:
+        warnings.append(f"shouting: {len(shouting)} ALL-CAPS words (>2)")
+    if vague:
+        warnings.append(f"vague_adjectives: {vague}")
+    return {
+        "ok": not warnings,
+        "length": len(clean),
+        "mobile_preview": mobile_preview,
+        "front_loaded": front_loaded,
+        "shouting_words": shouting,
+        "vague_words": vague,
+        "warnings": warnings,
+    }
+
+
+def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel) -> dict[str, Any]:
+    """YouTube title/description/tags from the render's expanded.json (never from the raw script: a placeholder would
+    be published as text). The description is the writer's expanded text, then the CLI's own lines: every verbatim
+    quote with its URL, every drawn BLS series with the drawn values, and credits naming only sources actually used.
+    Over the limits it raises ValueError (publish releases the upload row) instead of cutting text."""
+    from .values import guard
+
+    g = expanded["surfaces"]
+    cl = expanded.get("cli_lines") or {}
+    title = g["title"]
+    if not 10 <= len(title) <= 100:
+        raise ValueError(f"TITLE_LEN:{len(title)}")
+    lines = [g["description"].strip()]
+    src = list(cl.get("sources") or []) + list(cl.get("series") or [])
+    if src:
+        lines += ["", "Sources:", *src]
+    footage = []
+    if ch.kind == "mode_b":
+        seen = set()
+        for b in receipt.get("beats", []):
+            if b["asset_key"] in seen:
+                continue
+            seen.add(b["asset_key"])
+            footage.append(f"{b['title']} ({b['asset_key'].split(':', 1)[1]})")
+    accessed = (receipt.get("created_at") or "")[:10]
+    ai = receipt.get("audio_inputs") or []
+    voice_in = next((x for x in ai if isinstance(x, dict) and x.get("role") == "voice"), {})
+    raw_eng = str(voice_in.get("engine") or "kokoro").lower()
+    voice_label = "ElevenLabs" if raw_eng.startswith("elevenlabs") else ("Qwen3-TTS" if "qwen" in raw_eng else "Kokoro")
+    if ch.kind == "original":
+        names = (["U.S. Bureau of Labor Statistics"] if cl.get("series") else []) + [
+            a for a in (cl.get("agencies") or []) if a != "U.S. Bureau of Labor Statistics"]
+        if names:
+            lines += ["", f"Data: {'; '.join(names)}, accessed {accessed}."]
+        if cl.get("series"):
+            lines.append("BLS.gov cannot vouch for the data or analyses derived from these data after the data have "
+                         "been retrieved from BLS.gov.")
+        lines.append(f"Narration: synthetic voice ({voice_label}). Charts drawn by this channel. Not financial advice.")
+        footage = []
+    else:
+        if footage:
+            lines += ["", "Footage: NASA Image and Video Library (U.S. government work, public domain): "
+                      + "; ".join(footage) + "."]
+        made = [str(x) for part in ("ladder", "flight") for x in ((receipt.get(part) or {}).get("drawn") or [])]
+        lines += [f"Narration: synthetic voice ({voice_label}). "
+                  + (f"Illustrations drawn by this channel: {', '.join(made)}. " if made else "")
+                  + "Written and edited by this channel; not endorsed by NASA."]
+    desc = "\n".join(lines)
+    while len(desc.encode("utf-8")) > MAX_DESC_BYTES and footage:
+        footage.pop()
+        desc = "\n".join(lines[:-2] + ["", "Footage: NASA Image and Video Library (U.S. government work, public "
+                                       "domain): " + "; ".join(footage) + " and others.", lines[-1]])
+    if len(desc.encode("utf-8")) > MAX_DESC_BYTES:
+        raise ValueError(f"DESCRIPTION_TOO_LONG:{len(desc.encode('utf-8'))} bytes > {MAX_DESC_BYTES}")
+    if ch.append_hashtags:
+        ht = _targeted_hashtags(ch)
+        while ht:
+            candidate = desc + "\n\n" + " ".join(ht)
+            if len(candidate.encode("utf-8")) <= MAX_DESC_BYTES:
+                desc = candidate
+                break
+            ht.pop()
+    if ch.related_video_id:
+        rel_line = f"\n\nWatch the full breakdown: https://youtu.be/{ch.related_video_id}"
+        if len((desc + rel_line).encode("utf-8")) <= MAX_DESC_BYTES:
+            desc = desc + rel_line
+    tags = [g[k] for k in sorted((k for k in g if k.startswith("tag[")), key=lambda k: int(k[4:-1]))][:15]
+    guard(title, desc, *tags)
+    return {"title": title, "description": desc, "tags": tags, "categoryId": ch.category_id,
+            "defaultLanguage": "en", "defaultAudioLanguage": "en"}
+
+
+def _slot(con: sqlite3.Connection, name: str, ch: Channel, now: datetime | None = None) -> dict[str, Any]:
+    """Is a new upload of `name` allowed now? Counts hours from the channel's last upload claim (a claim released
+    before any upload does not count). One rule for `studio due` and for the upload claim itself."""
+    last = con.execute("SELECT MAX(claimed_at) FROM uploads WHERE channel=? AND status<>'RELEASED_BEFORE_UPLOAD'",
+                       (name,)).fetchone()[0]
+    if last is None or ch.min_gap_hours <= 0:
+        return {"due": True, "last_claimed_at": last, "next_due_at": None, "min_gap_hours": ch.min_gap_hours}
+    nxt = datetime.fromisoformat(last) + timedelta(hours=ch.min_gap_hours)
+    return {"due": (now or datetime.now(timezone.utc)) >= nxt, "last_claimed_at": last,
+            "next_due_at": nxt.isoformat(), "min_gap_hours": ch.min_gap_hours}
+
+
+def next_slot(ledger: Ledger, name: str, ch: Channel, *, now: datetime | None = None) -> dict[str, Any]:
+    with ledger.connect() as con:
+        return _slot(con, name, ch, now)
+
+
+def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, log=print, force: bool = False) -> dict[str, Any]:
+    if ledger.get_halt(name):
+        raise Refused(f"{name!r} is halted: {dict(ledger.get_halt(name))}")
+    r = ledger.get_render(render_id)
+    if r is None or r["channel"] != name or r["status"] != "QC_PASSED":
+        raise Refused(f"render {render_id} is not a QC_PASSED render of {name!r}")
+    path = Path(r["video_path"])
+    if media.sha256_file(path) != r["video_sha256"]:
+        raise Refused("video bytes changed since QC")
+    work = path.parent
+    receipt = json.loads(r["receipt_json"])
+    if not evidence_ok(receipt):  # before parsing anything of the render
+        raise Refused("render has no passing v3 evidence receipt; render the topic again with the current gate")
+    raw_script = (work / "script.json").read_bytes()
+    if hashlib.sha256(raw_script).hexdigest() != r["script_sha256"]:
+        raise Refused("script.json changed since the render; its title/description/facts were never checked")
+    exp_path = work / "expanded.json"
+    exp_bytes = exp_path.read_bytes() if exp_path.exists() else b""
+    if hashlib.sha256(exp_bytes).hexdigest() != receipt["evidence"]["expanded_sha256"]:
+        raise Refused("EXPANDED_SHA_MISMATCH: expanded.json is not the one the render was proven with")
+    expanded = json.loads(exp_bytes)
+
+    upload_id = f"up-{uuid.uuid4().hex[:12]}"
+    owner = f"{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    with ledger.connect(immediate=True) as con:
+        if con.execute("SELECT 1 FROM halts WHERE channel=?", (name,)).fetchone():
+            raise Refused(f"{name!r} is halted")
+        if con.execute("SELECT 1 FROM uploads WHERE render_id=?", (render_id,)).fetchone():
+            raise Refused("this render already has an upload row")
+        if con.execute(
+            "SELECT 1 FROM uploads u JOIN renders r2 ON r2.render_id=u.render_id "
+            "WHERE u.channel=? AND r2.topic_key=? AND u.status<>'RELEASED_BEFORE_UPLOAD'",
+            (name, r["topic_key"]),
+        ).fetchone():
+            raise Refused(f"TOPIC_ALREADY_UPLOADED:{r['topic_key']} already published or pending on {name!r}")
+        if not force:
+            n = con.execute("SELECT COUNT(*) FROM uploads WHERE channel=? AND claimed_at>=? "
+                            "AND status<>'RELEASED_BEFORE_UPLOAD'", (name, since)).fetchone()[0]
+            if n >= ch.daily_cap:
+                raise Refused(f"daily cap reached ({n}/{ch.daily_cap})")
+            slot = _slot(con, name, ch)
+            if not slot["due"]:
+                raise Refused(f"MIN_GAP: last upload claimed {slot['last_claimed_at']}; next allowed at "
+                              f"{slot['next_due_at']} (min_gap_hours={ch.min_gap_hours:g})")
+        else:
+            log(f"  force override: bypassing cadence checks (daily_cap={ch.daily_cap}, min_gap_hours={ch.min_gap_hours:g})")
+        con.execute("INSERT INTO uploads(upload_id, render_id, channel, status, claim_owner, claimed_at) "
+                    "VALUES(?,?,?,?,?,?)", (upload_id, render_id, name, "UPLOADING", owner, utc_now()))
+
+    def _set(status: str, **cols) -> None:
+        sets = ", ".join([f"{k}=?" for k in cols] + ["status=?"])
+        with ledger.connect(immediate=True) as con:
+            rc = con.execute(f"UPDATE uploads SET {sets} WHERE upload_id=? AND claim_owner=? AND status='UPLOADING'",
+                             [*cols.values(), status, upload_id, owner]).rowcount
+            if rc != 1:
+                raise RuntimeError(f"upload row {upload_id} was not in UPLOADING")
+
+    try:
+        api = ChannelAPI(name, ch, ledger)
+        pinned = api.verify()
+        snippet = build_snippet(expanded, receipt, ch)
+    except BaseException:
+        _set("RELEASED_BEFORE_UPLOAD")
+        raise
+    publish_at: str | None = None
+    if ch.soak_mode == "scheduled_publish_at":
+        target_hour = 20 if ch.schedule_peak_hour_utc is None else ch.schedule_peak_hour_utc
+        with ledger.connect() as con:
+            occupied = [
+                row[0]
+                for row in con.execute(
+                    "SELECT published_at FROM uploads WHERE channel=? AND status='PRIVATE_SOAKING' AND published_at IS NOT NULL",
+                    (name,),
+                ).fetchall()
+                if row[0]
+            ]
+        publish_at = next_peak_publish_at(
+            datetime.now(timezone.utc),
+            min_soak_hours=ch.soak_hours,
+            target_hour_utc=target_hour,
+            occupied_isos=occupied,
+        )
+    insert_kw: dict[str, Any] = {
+        "on_progress": lambda p: log(f"  upload {p:.0%}"),
+        "publish_at": publish_at,
+        "notify_subscribers": bool(ch.notify_subscribers),
+    }
+    try:
+        res = api.insert_private(str(path), snippet, **insert_kw)
+    except BaseException as exc:
+        _set("UPLOAD_UNKNOWN")
+        ledger.halt(name, "UPLOAD_UNKNOWN", {"upload_id": upload_id, "error": redact_secrets(str(exc))[:300]})
+        raise
+    resp = res["response"]
+    vid, seen = resp.get("id"), (resp.get("snippet") or {}).get("channelId")
+    if seen != pinned:
+        _set("WRONG_CHANNEL", video_id=vid, remote_channel_id=seen, uploaded_at=utc_now())
+        ledger.halt(name, "WRONG_CHANNEL_UPLOADED", {"video_id": vid, "seen": seen, "expected": pinned})
+        raise WrongChannel(f"uploaded to {seen}, expected {pinned}; video left private, channel halted")
+    _set("PRIVATE_SOAKING", video_id=vid, remote_channel_id=seen, uploaded_at=utc_now(),
+         **({"published_at": publish_at} if publish_at else {}))
+    srt_path = work / "captions.srt"
+    caption_id = None
+    caption_error = None
+    if srt_path.is_file():
+        try:
+            cap_res = api.insert_caption(vid, srt_path)
+            caption_id = cap_res.get("id")
+        except Exception as exc:
+            caption_error = f"{type(exc).__name__}: {str(exc)[:200]}"
+            log(f"  caption upload failed: {caption_error}")
+    try:
+        qc_doc = json.loads(r["qc_json"] or "{}")
+        dur_v = float(qc_doc.get("duration") or receipt.get("audio_len") or 0.0)
+        raw_sdoc: dict[str, Any] = {}
+        if (work / "script.json").is_file():
+            try:
+                raw_sdoc = json.loads((work / "script.json").read_text(encoding="utf-8"))
+            except Exception:
+                raw_sdoc = {}
+        idea_doc = raw_sdoc.get("idea") or {}
+        dur_mode = raw_sdoc.get("duration_mode") or "standard"
+        bp_id = raw_sdoc.get("blueprint_id")
+        pic_fmt = "flight" if receipt.get("flight") else "ladder" if receipt.get("ladder") else "compare" if raw_sdoc.get("compare") else "footage"
+        if dur_mode == "deep_70s" or dur_v >= 58.0:
+            len_arm = "DEEP_70S"
+        elif dur_v and dur_v <= 36.0:
+            len_arm = "SHORT"
+        else:
+            len_arm = "STANDARD"
+        voice_in = next((x for x in (receipt.get("audio_inputs") or []) if isinstance(x, dict) and x.get("role") == "voice"), {})
+        va = receipt.get("voice_audit") or {}
+        ledger.record_experiment({
+            "channel": name,
+            "video_id": vid,
+            "render_id": render_id,
+            "length_arm": len_arm,
+            "hook_archetype": bp_id or pic_fmt,
+            "publish_hour_utc": datetime.now(timezone.utc).hour,
+            "meta_json": {
+                "voice": voice_in.get("voice"),
+                "engine": voice_in.get("engine"),
+                "wpm": va.get("wpm"),
+                "silence_pct": va.get("silence_pct"),
+                "ladder_renderer": (receipt.get("ladder") or {}).get("renderer"),
+                "blueprint_id": bp_id,
+                "duration_mode": dur_mode,
+                "lens": idea_doc.get("lens"),
+                "levers": idea_doc.get("levers"),
+                "picture_format": pic_fmt,
+            },
+        })
+    except Exception as exc:
+        log(f"  experiment record warning: {type(exc).__name__}")
+    out = {"upload_id": upload_id, "video_id": vid, "privacy": resp.get("status", {}).get("privacyStatus"),
+           "channel_id": seen}
+    if caption_id is not None:
+        out["caption_id"] = caption_id
+    if caption_error is not None:
+        out["caption_error"] = caption_error
+    if ch.related_video_id:
+        out["related_video_id"] = ch.related_video_id
+    if publish_at is not None:
+        out["publish_at"] = publish_at
+    return out
+
+
+# ---- sweep ----------------------------------------------------------------------------------------
+PROCESSING_GRACE_H = 48
+
+
+def hazards(item: dict[str, Any] | None, pinned: str, *, allow_manual_public: bool = False) -> list[str]:
+    if item is None:
+        return ["VIDEO_MISSING"]
+    st, sn, cd = item.get("status", {}), item.get("snippet", {}), item.get("contentDetails", {})
+    out = []
+    if sn.get("channelId") != pinned:
+        out.append(f"CHANNEL:{sn.get('channelId')}")
+    if st.get("rejectionReason"):
+        out.append(f"REJECTED:{st['rejectionReason']}")
+    if st.get("failureReason"):
+        out.append(f"FAILED:{st['failureReason']}")
+    if st.get("uploadStatus") in ("rejected", "failed", "deleted"):
+        out.append(f"UPLOAD_STATUS:{st['uploadStatus']}")
+    rr = cd.get("regionRestriction") or {}
+    if rr.get("blocked") or rr.get("allowed") is not None:
+        out.append("REGION_RESTRICTED")
+    priv = st.get("privacyStatus")
+    if priv != "private":
+        if not (allow_manual_public and priv == "public"):
+            out.append(f"PRIVACY_CHANGED:{priv}")
+    return out
+
+
+def reconcile_uploads(name: str, ch: Channel, ledger: Ledger, *, apply: bool = False) -> dict[str, Any]:
+    """Compare local ledger uploads against live YouTube state for a pinned channel.
+
+    Read-only by default (apply=False). When apply=True:
+    - PRIVATE_SOAKING uploads flipped to public on YouTube (with zero real hazards) transition to PUBLIC_MANUAL
+      when ch.allow_manual_public is True, without halting the channel.
+    - Real hazards (or PRIVACY_CHANGED when allow_manual_public is False) mark HAZARD and latch halts.
+    - External/manual YouTube videos not tracked in ledger are reported in external_uploads without touching uploads.
+    """
+    api = ChannelAPI(name, ch, ledger)
+    pinned = api.verify()
+
+    with ledger.connect() as con:
+        rows = list(con.execute(
+            "SELECT * FROM uploads WHERE channel=? AND video_id IS NOT NULL ORDER BY claimed_at DESC",
+            (name,),
+        ))
+
+    remote_list = api.list_uploads() if hasattr(api, "list_uploads") else []
+    remote_by_id: dict[str, dict[str, Any]] = {it["id"]: it for it in remote_list if it.get("id")}
+    missing_ids = [r["video_id"] for r in rows if r["video_id"] not in remote_by_id]
+    if missing_ids:
+        remote_by_id.update(api.videos_status(missing_ids))
+
+    reconciled: list[dict[str, Any]] = []
+    hazards_found: list[dict[str, Any]] = []
+    unchanged: list[dict[str, Any]] = []
+    tracked_ids: set[str] = set()
+
+    for r in rows:
+        vid = r["video_id"]
+        tracked_ids.add(vid)
+        it = remote_by_id.get(vid)
+        st = (it or {}).get("status") or {}
+        sn = (it or {}).get("snippet") or {}
+        priv = st.get("privacyStatus")
+        allow_pub = ch.allow_manual_public or r["status"] in ("PUBLIC", "PUBLIC_MANUAL")
+        probs = hazards(it, pinned, allow_manual_public=allow_pub)
+        check = {
+            "checked_at": utc_now(),
+            "problems": probs,
+            "status": st,
+            "regionRestriction": (it or {}).get("contentDetails", {}).get("regionRestriction"),
+        }
+        if probs:
+            hazards_found.append({
+                "upload_id": r["upload_id"],
+                "video_id": vid,
+                "problems": probs,
+                "action": "halt" if apply else "would_halt",
+            })
+            if apply:
+                with ledger.connect(immediate=True) as con:
+                    con.execute(
+                        "UPDATE uploads SET status='HAZARD', last_check_json=? WHERE upload_id=?",
+                        (json.dumps(check), r["upload_id"]),
+                    )
+                ledger.halt(name, "SYNC_HAZARD", {"video_id": vid, "problems": probs})
+        elif r["status"] == "PRIVATE_SOAKING" and priv == "public" and ch.allow_manual_public:
+            reconciled.append({
+                "upload_id": r["upload_id"],
+                "video_id": vid,
+                "from_status": r["status"],
+                "to_status": "PUBLIC_MANUAL",
+                "action": "reconciled" if apply else "would_reconcile",
+            })
+            if apply:
+                pub_at = sn.get("publishedAt") or utc_now()
+                with ledger.connect(immediate=True) as con:
+                    con.execute(
+                        "UPDATE uploads SET status='PUBLIC_MANUAL', published_at=COALESCE(published_at, ?), "
+                        "last_check_json=? WHERE upload_id=?",
+                        (pub_at, json.dumps(check), r["upload_id"]),
+                    )
+        else:
+            unchanged.append({
+                "upload_id": r["upload_id"],
+                "video_id": vid,
+                "status": r["status"],
+                "privacy_status": priv,
+            })
+
+    external_uploads: list[dict[str, Any]] = []
+    for it in remote_list:
+        vid = it.get("id")
+        if not vid or vid in tracked_ids:
+            continue
+        sn = it.get("snippet") or {}
+        st = it.get("status") or {}
+        external_uploads.append({
+            "video_id": vid,
+            "title": sn.get("title"),
+            "privacy_status": st.get("privacyStatus"),
+            "upload_status": st.get("uploadStatus"),
+            "published_at": sn.get("publishedAt"),
+        })
+
+    return {
+        "channel": name,
+        "pinned_channel_id": pinned,
+        "apply": apply,
+        "allow_manual_public": ch.allow_manual_public,
+        "reconciled": reconciled,
+        "hazards": hazards_found,
+        "unchanged": unchanged,
+        "external_uploads": external_uploads,
+    }
+
+
+def sweep_channel(name: str, ch: Channel, ledger: Ledger, *, dry_run: bool, log=print) -> dict[str, Any]:
+    if ledger.get_halt(name):
+        return {"skipped": "halted"}
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=ch.soak_hours)).isoformat()
+    with ledger.connect() as con:
+        rows = list(con.execute("SELECT * FROM uploads WHERE channel=? AND status='PRIVATE_SOAKING' AND uploaded_at<=?",
+                                (name, cutoff)))
+    if not rows:
+        return {"due": 0}
+    api = ChannelAPI(name, ch, ledger)
+    pinned = api.verify()
+    items = api.videos_status([r["video_id"] for r in rows])
+    report = []
+    for r in rows:
+        rr = ledger.get_render(r["render_id"])
+        if rr is None or not evidence_ok(json.loads(rr["receipt_json"])):
+            # made before the evidence gate (or it failed): never public until `studio recheck` proves it
+            report.append({"video_id": r["video_id"], "action": "hold_no_evidence", "render_id": r["render_id"]})
+            continue
+        it = items.get(r["video_id"])
+        st = (it or {}).get("status", {})
+        sn = (it or {}).get("snippet", {})
+        age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(r["uploaded_at"])).total_seconds() / 3600
+        probs = hazards(it, pinned, allow_manual_public=ch.allow_manual_public)
+        if not probs and st.get("uploadStatus") != "processed":
+            if age_h < PROCESSING_GRACE_H:
+                report.append({"video_id": r["video_id"], "action": "wait", "uploadStatus": st.get("uploadStatus")})
+                continue
+            probs = [f"NOT_PROCESSED_AFTER_{PROCESSING_GRACE_H}H:{st.get('uploadStatus')}"]
+        check = {"checked_at": utc_now(), "problems": probs, "status": st,
+                 "regionRestriction": (it or {}).get("contentDetails", {}).get("regionRestriction")}
+        if probs:
+            if dry_run:
+                report.append({"video_id": r["video_id"], "action": "would_halt", "problems": probs})
+                break
+            with ledger.connect(immediate=True) as con:
+                con.execute("UPDATE uploads SET status='HAZARD', last_check_json=? WHERE upload_id=?",
+                            (json.dumps(check), r["upload_id"]))
+            ledger.halt(name, "SOAK_HAZARD", {"video_id": r["video_id"], "problems": probs})
+            report.append({"video_id": r["video_id"], "action": "halt", "problems": probs})
+            break
+        if ch.allow_manual_public and st.get("privacyStatus") == "public":
+            if dry_run:
+                report.append({"video_id": r["video_id"], "action": "would_reconcile_manual_public"})
+                continue
+            pub_at = sn.get("publishedAt") or utc_now()
+            with ledger.connect(immediate=True) as con:
+                con.execute(
+                    "UPDATE uploads SET status='PUBLIC_MANUAL', published_at=COALESCE(published_at, ?), "
+                    "last_check_json=? WHERE upload_id=?",
+                    (pub_at, json.dumps(check), r["upload_id"]),
+                )
+            report.append({"video_id": r["video_id"], "action": "reconciled_manual_public"})
+            continue
+        if ch.soak_mode == "scheduled_publish_at":
+            sched_raw = st.get("publishAt") or r["published_at"]
+            if sched_raw:
+                try:
+                    sched_dt = datetime.fromisoformat(str(sched_raw).replace("Z", "+00:00"))
+                    if sched_dt.tzinfo is None:
+                        sched_dt = sched_dt.replace(tzinfo=timezone.utc)
+                    if sched_dt > datetime.now(timezone.utc):
+                        report.append({"video_id": r["video_id"], "action": "scheduled_wait", "publish_at": sched_raw})
+                        continue
+                except ValueError:
+                    report.append({"video_id": r["video_id"], "action": "hold_bad_publish_at", "publish_at": sched_raw})
+                    continue
+        if dry_run:
+            report.append({"video_id": r["video_id"], "action": "would_publish"})
+            continue
+        api.set_privacy(r["video_id"], st, "public")
+        after = api.videos_status([r["video_id"]]).get(r["video_id"], {}).get("status", {})
+        ok = after.get("privacyStatus") == "public"
+        with ledger.connect(immediate=True) as con:
+            con.execute("UPDATE uploads SET status=?, published_at=?, last_check_json=? WHERE upload_id=?",
+                        ("PUBLIC" if ok else "PUBLISH_UNCONFIRMED", utc_now() if ok else None, json.dumps(check),
+                         r["upload_id"]))
+        report.append({"video_id": r["video_id"], "action": "published" if ok else "publish_unconfirmed"})
+    return {"due": len(rows), "report": report}

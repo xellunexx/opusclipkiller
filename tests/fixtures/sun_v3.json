@@ -1,0 +1,73 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "topic_key": "sun-corona-hotter-than-surface",
+ "title": "Why Is the Sun's Atmosphere Hotter Than Its Surface?",
+ "hook_text": "This should be impossible",
+ "beats": [
+  {
+   "text": "The Sun's surface is a thin layer, {q:photo|with temperatures reaching about 10,000 degrees Fahrenheit}. Above it, {q:corona|the corona reaches up to 3.5 million °F}.",
+   "footage": "sun surface solar dynamics observatory"
+  },
+  {
+   "text": "That should be impossible. Step away from a campfire and you cool down. Around the Sun, it works backwards.",
+   "footage": "sun corona"
+  },
+  {
+   "text": "That outer layer is the corona, and it can be {q:green|nearly 200 times hotter than the surface}.",
+   "footage": "solar eclipse corona"
+  },
+  {
+   "text": "To find out why, NASA flew a spacecraft right through it. Parker Solar Probe entered the corona {q:first|in 2021}. {q:speed|At closest approach}, {q:speed|Parker Solar Probe hurtles around the Sun at approximately 430,000 mph}.",
+   "footage": "parker solar probe"
+  },
+  {
+   "text": "{q:theories|Parker Solar Probe will test two chief theories to explain coronal heating}: tiny explosions called nanoflares, and magnetic waves that whip energy up from below.",
+   "footage": "solar flare"
+  },
+  {
+   "text": "Many think it's both. If they're right, the Sun's atmosphere isn't heated like a fire at all. It's heated by magnetism.",
+   "footage": "sun magnetic field loops"
+  }
+ ],
+ "facts": [
+  {
+   "id": "photo",
+   "quote": "It's about 250 miles thick, with temperatures reaching about 10,000 degrees Fahrenheit (5,500 degrees Celsius).",
+   "source_url": "https://science.nasa.gov/sun/facts/"
+  },
+  {
+   "id": "corona",
+   "quote": "The corona reaches up to 3.5 million °F (2 million °C) – much, much hotter than the photosphere.",
+   "source_url": "https://science.nasa.gov/sun/facts/"
+  },
+  {
+   "id": "green",
+   "quote": "And therein lies the problem: Scientists calculated that such high levels of ionization would require coronal temperatures around 2 million degrees Fahrenheit — nearly 200 times hotter than the surface.",
+   "source_url": "https://www.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-and-the-curious-case-of-the-hot-corona/"
+  },
+  {
+   "id": "first",
+   "quote": "On a mission to “touch the Sun,” NASA's Parker Solar Probe became the first spacecraft to fly through the corona — the Sun’s upper atmosphere — in 2021.",
+   "source_url": "https://science.nasa.gov/mission/parker-solar-probe/"
+  },
+  {
+   "id": "speed",
+   "quote": "At closest approach, Parker Solar Probe hurtles around the Sun at approximately 430,000 mph (700,000 kph).",
+   "source_url": "https://science.nasa.gov/mission/parker-solar-probe/"
+  },
+  {
+   "id": "theories",
+   "quote": "Parker Solar Probe will test two chief theories to explain coronal heating.",
+   "source_url": "https://www.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-and-the-curious-case-of-the-hot-corona/"
+  }
+ ],
+ "description": "The Sun's outer atmosphere is {q:green|nearly 200 times hotter than the surface}. Here is why that is one of the biggest mysteries in solar science, and the leading explanations.",
+ "tags": [
+  "sun",
+  "space",
+  "science",
+  "corona",
+  "parker solar probe"
+ ]
+}

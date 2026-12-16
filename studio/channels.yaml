@@ -1,0 +1,105 @@
+schema_version: studio.channels.v1
+channels:
+  mode_b:
+    kind: mode_b
+    label: "NEW channel (OAuth client from 2026-12-03); rights-cleared footage + narration"
+    vault_dir: "%LOCALAPPDATA%\\clippipe\\auth_modeb"
+    theme: "What You're Actually Seeing: one real NASA clip, one wait-why question (studio/themes/mode_b.md)"
+    # Authoritative documentary voice from l8LWu_8ww0w (99.25% APV benchmark):
+    # Kokoro-82M am_michael @ 1.08 base speed with 0.34-0.42s natural breathing air between thoughts.
+    tts_engine: kokoro
+    voice: am_michael
+    speed: 1.1
+    align_mode: forced       # Viral v3 (2026-12-15): align exact script text instead of blind Whisper re-transcription
+    enforce_voice_audit: true
+    wpm_min: 130.0
+    wpm_max: 185.0
+    # viral craft v2 (2026-12-13): each line is one switch; remove a line to roll that part back
+    vo_chain: true           # beat-by-beat voice, natural breathing gaps, broadcast vocal chain
+    music_mood: cosmic       # bed from studio/music_library.yaml (the studio's own synthesized CC0 pack)
+    sfx_enabled: true        # rationed structural hits ONLY (frame 0, twist, climax — zero whoosh spam on deep_70s)
+    kinetic_captions: true   # word-highlighted captions, clean dark hook banner on deep_70s
+    visual_motion: true      # push-in / looming on every shot, colour grade, flash on hook, twist, climax
+    craft_min_score: 70      # a script or render under this viral-craft score (0-100) is refused
+    caption_mode: verbatim   # full kinetic word-highlighted English captions burned in (never drop 80% of speech)
+    breathing_score: true
+    enforce_bible_rules: true
+    idea_gate: true          # competing ideas required, recent lens / subject / opening refused (studio/ideas.py)
+    deep_70s:
+      enabled: true
+      min_sec: 58.0
+      max_sec: 78.0
+      target_sec: [65.0, 74.0]
+    ladder_renderer: hyperframes   # zoom-out ladders drawn by studio/hf (2026-12-15); remove the line for the painter
+    daily_cap: 1
+    soak_hours: 24
+    min_gap_hours: 24        # was 40 (operator 2026-12-04); Jarvis 2026-12-12 on Xel's "upload the yt video" order, fits the daily job
+    allow_manual_public: true
+    enforce_beat1_punch: true
+    soak_mode: scheduled_publish_at
+    schedule_peak_hour_utc: 20
+    append_hashtags: true
+    hashtags: [space, nasa]
+    category_id: "28"        # Science & Technology
+    sources: [nasa_images]
+    source_domains:            # fact pages the CLI fetches and checks every number against
+      nasa.gov: "NASA"
+      harvard.edu: "Center for Astrophysics | Harvard & Smithsonian"
+      esa.int: "European Space Agency"
+      esawebb.org: "ESA/Webb"
+      esahubble.org: "ESA/Hubble"
+      eso.org: "European Southern Observatory"
+      noirlab.edu: "NSF NOIRLab"
+      nrao.edu: "National Radio Astronomy Observatory"
+      almaobservatory.org: "ALMA Observatory"
+      keckobservatory.org: "W. M. Keck Observatory"
+      caltech.edu: "Caltech Astronomy"
+      stsci.edu: "Space Telescope Science Institute"
+      noaa.gov: "NOAA Space Weather Prediction Center"
+      arxiv.org: "arXiv Astrophysics Preprints"
+  original:
+    kind: original
+    label: "OLD channel (former factory channel); original content"
+    vault_dir: "%LOCALAPPDATA%\\clippipe\\auth"
+    theme: "The Price Tag: everyday prices explained with BLS charts, no advice (studio/themes/original.md)"
+    voice: am_michael
+    speed: 1.1
+    daily_cap: 1
+    soak_hours: 24
+    min_gap_hours: 24        # was 40 (operator 2026-12-04); Jarvis 2026-12-12 on Xel's "upload the yt video" order, fits the daily job
+    allow_manual_public: true
+    enforce_beat1_punch: true
+    soak_mode: scheduled_publish_at
+    schedule_peak_hour_utc: 20
+    append_hashtags: true
+    hashtags: [economics, prices]
+    original_v2_hook: true
+    category_id: "28"
+    sources: []
+    source_domains:
+      bls.gov: "U.S. Bureau of Labor Statistics"
+      ers.usda.gov: "USDA Economic Research Service"
+      ams.usda.gov: "USDA Agricultural Marketing Service"
+      census.gov: "U.S. Census Bureau"
+      federalreserve.gov: "Federal Reserve Board"
+    # Series the writer may draw (evidence gate v3). item = the BLS series page's "Item:" text, read from
+    # https://data.bls.gov/timeseries/<id> on 2026-12-04. nouns: a sentence holding one of the series' values must
+    # say one of them, and must not say another row's noun. Review before adding a row.
+    series:
+      APU0000708111: {item: "Eggs, grade A, large, per doz.", nouns: [egg, eggs], unit_phrase: "a dozen", kind: currency}
+      APU0000709112: {item: "Milk, fresh, whole, fortified, per gal. (3.8 lit)", nouns: [milk], unit_phrase: "a gallon", kind: currency}
+      APU0000702111: {item: "Bread, white, pan, per lb. (453.6 gm)", nouns: [bread], unit_phrase: "a pound", kind: currency}
+      APU0000703112: {item: "Ground beef, 100% beef, per lb. (453.6 gm)", nouns: [beef], unit_phrase: "a pound", kind: currency}
+      APU0000706111: {item: "Chicken, fresh, whole, per lb. (453.6 gm)", nouns: [chicken, chickens], unit_phrase: "a pound", kind: currency}
+      APU0000711211: {item: "Bananas, per lb. (453.6 gm)", nouns: [banana, bananas], unit_phrase: "a pound", kind: currency}
+      APU0000717311: {item: "Coffee, 100%, ground roast, all sizes, per lb. (453.6 gm)", nouns: [coffee], unit_phrase: "a pound", kind: currency}
+      APU000074714: {item: "Gasoline, unleaded regular, per gallon/3.785 liters", nouns: [gas, gasoline], unit_phrase: "a gallon", kind: currency}
+      APU0000712311: {item: "Tomatoes, field grown, per lb. (453.6 gm)", nouns: [tomato, tomatoes], unit_phrase: "a pound", kind: currency}
+      APU0000710212: {item: "Cheddar cheese, natural, per lb. (453.6 gm)", nouns: [cheese, cheddar], unit_phrase: "a pound", kind: currency}
+      APU0000704111: {item: "Bacon, sliced, per lb. (453.6 gm)", nouns: [bacon], unit_phrase: "a pound", kind: currency}
+      APU0000711311: {item: "Oranges, Navel, per lb. (453.6 gm)", nouns: [orange, oranges], unit_phrase: "a pound", kind: currency}
+      APU0000715211: {item: "Sugar, white, all sizes, per lb. (453.6 gm)", nouns: [sugar], unit_phrase: "a pound", kind: currency}
+      CUUR0000SA0: {item: "All items (CPI-U, 1982-84=100)", nouns: [cpi], unit_phrase: "", kind: index}
+      CUUR0000SAF11: {item: "Food at home (CPI-U, 1982-84=100)", nouns: [grocery, groceries], unit_phrase: "", kind: index}
+      CUUR0000SEFV: {item: "Food away from home (CPI-U, 1982-84=100)", nouns: [restaurant, restaurants], unit_phrase: "", kind: index}
+      CUUR0000SEHA: {item: "Rent of primary residence (CPI-U, 1982-84=100)", nouns: [rent, rents], unit_phrase: "", kind: index}

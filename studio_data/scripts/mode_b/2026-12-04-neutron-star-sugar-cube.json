@@ -1,0 +1,70 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "neutron-star-sugar-cube-weight",
+  "title": "Neutron Star Sugar Cube Weighs as Much as a Mountain",
+  "hook_text": "A sugar cube that weighs a mountain",
+  "beats": [
+    {
+      "text": "{q:cube|One sugar cube of neutron star material would weigh about 1 trillion kilograms (or 1 billion tons) on Earth – about as much as a mountain}. The reason is a star that crushed itself.",
+      "footage": "supernova explosion"
+    },
+    {
+      "text": "You'd think it must be huge. But it's tiny, {q:dense|crushing half a million times Earth's mass into a sphere about 12 miles across}.",
+      "footage": "neutron star"
+    },
+    {
+      "text": "Here's the trick. Normal atoms are almost entirely empty space.",
+      "footage": "pulsar"
+    },
+    {
+      "text": "So when a massive star runs out of fuel, gravity squeezes that space out.",
+      "footage": "massive star"
+    },
+    {
+      "text": "The core caves in, crushing together protons and electrons into neutrons. Only those neutrons stop the fall.",
+      "footage": "supernova"
+    },
+    {
+      "text": "This collapse leaves behind the densest object known. Now imagine holding a sugar cube of it.",
+      "footage": "neutron star"
+    }
+  ],
+  "facts": [
+    {
+      "id": "cube",
+      "quote": "One sugar cube of neutron star material would weigh about 1 trillion kilograms (or 1 billion tons) on Earth – about as much as a mountain.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "dense",
+      "quote": "A neutron star is the densest object astronomers can observe directly, crushing half a million times Earth's mass into a sphere about 12 miles across, or similar in size to Manhattan Island, as shown in this illustration.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "core",
+      "quote": "The very central region of the star – the core – collapses, crushing together every proton and electron into a neutron.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    },
+    {
+      "id": "city",
+      "quote": "This collapse leaves behind the most dense object known – an object with the mass of a sun squished down to the size of a city.",
+      "source_url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+    }
+  ],
+  "description": "A sugar cube of neutron star material would weigh as much as a mountain. Here is how a dying star crushes matter that tight.",
+  "tags": [
+    "space",
+    "neutron star",
+    "astronomy",
+    "physics",
+    "science"
+  ],
+  "compare": {
+    "small": "cube",
+    "small_label": "sugar cube",
+    "big": "mountain",
+    "big_label": "mountain",
+    "figure": "{q:cube|1 billion tons}"
+  }
+}

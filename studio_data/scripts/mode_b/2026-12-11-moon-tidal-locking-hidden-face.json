@@ -1,0 +1,68 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "moon-tidal-locking-hidden-face",
+  "title": "Moon's Far Side: Why It Hides",
+  "hook_text": "Why does the Moon hide a face?",
+  "beats": [
+    {
+      "text": "The Moon keeps the same face to us. Yet it spins. The answer begins at birth.",
+      "footage": "moon rotation"
+    },
+    {
+      "text": "The easy guess is stillness. {q:myth|An enduring myth about the Moon is that it doesn't rotate}.",
+      "footage": "moon surface"
+    },
+    {
+      "text": "{q:sync|While it's true that the Moon keeps the same face to us, this only happens because the Moon rotates at the same rate as its orbital motion, a special case of tidal locking called synchronous rotation}.",
+      "footage": "moon orbit"
+    },
+    {
+      "text": "So how did the lock happen? {q:bulge|Earth’s gravitational pull distorts the Moon into a slight football shape even today}.",
+      "footage": "earth moon"
+    },
+    {
+      "text": "The bulge lagged. Gravity tugged it back. {q:heat|As the Moon bent and fluxed in this tug of war, energy was released in the form of heat}.",
+      "footage": "moon crater"
+    },
+    {
+      "text": "{q:slowed|As the energy dissipated, the Moon’s rotation slowed until a single spin on its axis took the same amount of time as one trip around Earth}. The far side stays away. Watch the face again.",
+      "footage": "moon rotation"
+    }
+  ],
+  "facts": [
+    {
+      "id": "myth",
+      "quote": "An enduring myth about the Moon is that it doesn't rotate.",
+      "source_url": "https://svs.gsfc.nasa.gov/4709"
+    },
+    {
+      "id": "sync",
+      "quote": "While it's true that the Moon keeps the same face to us, this only happens because the Moon rotates at the same rate as its orbital motion, a special case of tidal locking called synchronous rotation.",
+      "source_url": "https://svs.gsfc.nasa.gov/4709"
+    },
+    {
+      "id": "bulge",
+      "quote": "Earth’s gravitational pull distorts the Moon into a slight football shape even today, but this distortion would have been much more dramatic when the Moon was both closer to Earth and less solid.",
+      "source_url": "https://science.nasa.gov/moon/tidal-locking/"
+    },
+    {
+      "id": "heat",
+      "quote": "As the Moon bent and fluxed in this tug of war, energy was released in the form of heat.",
+      "source_url": "https://science.nasa.gov/moon/tidal-locking/"
+    },
+    {
+      "id": "slowed",
+      "quote": "As the energy dissipated, the Moon’s rotation slowed until a single spin on its axis took the same amount of time as one trip around Earth.",
+      "source_url": "https://science.nasa.gov/moon/tidal-locking/"
+    }
+  ],
+  "description": "Why does the Moon keep the same face to Earth? The answer is tidal locking, written into the Moon by gravity and heat.",
+  "tags": [
+    "moon",
+    "earth",
+    "space",
+    "science",
+    "tidal locking"
+  ]
+}

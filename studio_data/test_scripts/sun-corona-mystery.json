@@ -1,0 +1,22 @@
+{
+  "schema_version": "studio.script.v1",
+  "channel": "mode_b",
+  "topic_key": "sun-corona-hotter-than-surface",
+  "title": "Why Is the Sun's Atmosphere Hotter Than Its Surface?",
+  "hook_text": "This should be impossible",
+  "beats": [
+    {"text": "The surface of the Sun is about 10,000 degrees Fahrenheit. The air above it reaches 3.5 million.", "footage": "sun surface solar dynamics observatory"},
+    {"text": "That should be impossible. Step away from a campfire and you cool down. Around the Sun, it works backwards.", "footage": "sun corona"},
+    {"text": "That outer layer is the corona, and it can be hundreds of times hotter than the surface it floats above.", "footage": "solar eclipse corona"},
+    {"text": "To find out why, NASA flew a spacecraft right through it. Parker Solar Probe entered the corona in 2021, and at its closest it moves about 430,000 miles per hour.", "footage": "parker solar probe"},
+    {"text": "Scientists have two main suspects. Millions of tiny explosions called nanoflares, and magnetic waves that whip energy up from below.", "footage": "solar flare"},
+    {"text": "Many think it's both. If they're right, the Sun's atmosphere isn't heated like a fire at all. It's heated by magnetism.", "footage": "sun magnetic field loops"}
+  ],
+  "facts": [
+    {"claim": "The photosphere is about 10,000 F (5,500 C); the corona reaches up to 3.5 million F (2 million C).", "source_url": "https://science.nasa.gov/sun/facts/"},
+    {"claim": "Parker Solar Probe was the first spacecraft to fly through the corona (2021) and moves about 430,000 mph at closest approach.", "source_url": "https://science.nasa.gov/mission/parker-solar-probe/"},
+    {"claim": "Two leading theories for coronal heating are nanoflares and magnetic waves; many scientists think both are involved.", "source_url": "https://www.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-and-the-curious-case-of-the-hot-corona/"}
+  ],
+  "description": "The Sun's outer atmosphere is hundreds of times hotter than its surface. Here is why that is one of the biggest mysteries in solar science, and the two leading explanations.",
+  "tags": ["sun", "space", "science", "corona", "parker solar probe"]
+}

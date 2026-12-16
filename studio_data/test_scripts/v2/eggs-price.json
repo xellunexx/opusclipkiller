@@ -1,0 +1,93 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "original",
+ "topic_key": "eggs-price-spike-and-slow-fall",
+ "title": "Why Did Eggs Hit {d:jump.to_value}? And Why the Price Stuck",
+ "hook_text": "Eggs {d:jump.range}. Why?",
+ "beats": [
+  {
+   "text": "Eggs {d:jump.move}. Greed? The real story starts on farms.",
+   "visual": {
+    "type": "counter",
+    "id": "jump",
+    "series": "APU0000708111",
+    "label": "Eggs, US average",
+    "from_date": "2019-06",
+    "to_date": "2025-03"
+   }
+  },
+  {
+   "text": "A bird flu wave {q:ers_hpai|that spanned from mid-October 2024 through early March 2025 resulted in the depopulation of 50.7 million egg-laying hens}.",
+   "visual": {
+    "type": "card",
+    "text": "{q:ers_hpai|50.7 million egg-laying hens} lost"
+   }
+  },
+  {
+   "text": "Fewer hens, fewer eggs. Prices climbed.",
+   "visual": {
+    "type": "line",
+    "id": "climb",
+    "series": "APU0000708111",
+    "label": "Eggs, price per dozen",
+    "from_date": "2023-01",
+    "to_date": "2025-03",
+    "marks": [
+     {
+      "date": "2025-03",
+      "text": "Record"
+     }
+    ]
+   }
+  },
+  {
+   "text": "Then the twist. {q:ers_apr|By April}, {q:ers_apr|the monthly average wholesale price had fallen to $3.74 per dozen, down from $8.20 in February}.",
+   "visual": {
+    "type": "card",
+    "text": "Wholesale {q:ers_apr|$8.20 in February}, then {q:ers_apr|$3.74 per dozen}"
+   }
+  },
+  {
+   "text": "The egg shelf price went {d:month.pct}.",
+   "visual": {
+    "type": "compare",
+    "id": "month",
+    "series": "APU0000708111",
+    "label": "Egg shelf price, month after",
+    "from_date": "2025-03",
+    "to_date": "2025-04"
+   }
+  },
+  {
+   "text": "Eggs cost {d:now.to}. The shelf just held on longer.",
+   "visual": {
+    "type": "counter",
+    "id": "now",
+    "series": "APU0000708111",
+    "label": "Eggs, {d:now.pct_short}",
+    "from_date": "2025-03",
+    "to_date": "2026-10"
+   }
+  }
+ ],
+ "facts": [
+  {
+   "id": "ers_hpai",
+   "quote": "The wave of Highly Pathogenic Avian Influenza (HPAI) that spanned from mid-October 2024 through early March 2025 resulted in the depopulation of 50.7 million egg-laying hens.",
+   "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/112677"
+  },
+  {
+   "id": "ers_apr",
+   "quote": "By April, as seasonal egg demand declined and despite low inventories, the monthly average wholesale price had fallen to $3.74 per dozen, down from $8.20 in February.",
+   "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/112677"
+  }
+ ],
+ "description": "Egg prices {d:jump.move}, then fell. Here is what actually drove the spike, and why the shelf price came down so slowly.",
+ "tags": [
+  "eggs",
+  "prices",
+  "grocery",
+  "economics",
+  "bird flu"
+ ]
+}

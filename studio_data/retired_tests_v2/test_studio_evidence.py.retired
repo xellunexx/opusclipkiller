@@ -1,0 +1,198 @@
+"""Evidence gate, caption alignment and chart layout gate (no network). The must-fail cases A-M are the ones the
+2026-12-04 audit measured passing through the old number gate."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from studio import assemble, evidence  # noqa: E402
+from studio.bls import SERIES_UNITS  # noqa: E402
+from studio.ledger import Ledger  # noqa: E402
+from studio.script import Script  # noqa: E402
+
+SID = "APU0000708111"
+# synthetic stand-in values (not real BLS data)
+SERIES = {SID: [("2019-06", 1.203), ("2020-01", 1.465), ("2021-01", 2.007), ("2022-01", 3.47), ("2023-01", 4.823),
+                ("2024-01", 5.0), ("2025-01", 6.227)]}
+ERS = "https://www.ers.usda.gov/data-products/charts-of-note/1"
+BLS_URL = f"https://data.bls.gov/timeseries/{SID}"
+DOC_TEXT = ("Highly pathogenic avian influenza from October 2024 to March 2025 led to the depopulation of "
+            "50.7 million egg-laying hens. The wholesale price fell to $3.74 per dozen, down from $8.20 in February.")
+DOCS = {ERS: evidence.Doc(ERS, "a" * 64, DOC_TEXT, "2026-12-04T00:00:00+00:00"),
+        BLS_URL: evidence.Doc(BLS_URL, f"bls-series:{SID}", "", "2026-12-04T00:00:00+00:00", kind="bls_series",
+                              series_id=SID)}
+FACTS = [{"claim": "Average price 1.20 in Jun 2019 and 6.23 in Jan 2025", "source_url": BLS_URL},
+         {"claim": "50.7 million hens were lost between October 2024 and March 2025", "source_url": ERS}]
+
+
+def counter(frm="2019-06", to="2025-01", label="A dozen eggs"):
+    return {"type": "counter", "series": SID, "label": label, "from_date": frm, "to_date": to}
+
+
+def mk(beat1="In June 2019 eggs cost about $1.20. By 2025 they were $6.23.", *, visual1=None, facts=None,
+       title="Why eggs got so expensive", hook="EGGS", desc="A look at the data for this item.", card="EGGS",
+       label="A dozen eggs", mark=None) -> Script:
+    line = {"type": "line", "series": SID, "label": label, "from_date": "2020-01", "to_date": "2025-01",
+            "marks": [mark] if mark else []}
+    beats = [{"text": beat1, "visual": visual1 or counter()},
+             {"text": "Then the hens got sick.", "visual": {"type": "card", "text": card}},
+             {"text": "Here is the whole path.", "visual": line},
+             {"text": "And that is the story.", "visual": {"type": "card", "text": "THE END"}}]
+    return Script.model_validate({"schema_version": "studio.script.v1", "channel": "original", "topic_key": "egg-probe",
+                                  "title": title, "hook_text": hook, "beats": beats, "facts": facts or FACTS,
+                                  "description": desc, "tags": []})
+
+
+def run(s: Script, docs=None):
+    return evidence.check(s, kind="original", series=SERIES, docs=DOCS if docs is None else docs,
+                          unit_prefixes=SERIES_UNITS)
+
+
+class EvidenceGate(unittest.TestCase):
+    def test_clean_script_passes_and_records_proof(self):
+        rep = run(mk())
+        self.assertTrue(rep.ok, rep.problems)
+        refs = {e["raw"]: e["matched"] for e in rep.evidence if e["surface"] == "narration[1]"}
+        self.assertEqual(refs["$1.20"], f"bls:{SID}@2019-06")
+        self.assertEqual(refs["$6.23"], f"bls:{SID}@2025-01")
+        self.assertEqual({s["url"] for s in rep.sources}, {ERS, BLS_URL})
+
+    def test_doc_number_on_a_card_beat_passes(self):
+        s = mk("Bird flu wiped out 50.7 million hens.",
+               visual1={"type": "card", "text": "50.7 million hens"})
+        self.assertTrue(run(s).ok, run(s).problems)
+
+    def _fails(self, s: Script, *codes: str):
+        rep = run(s)
+        self.assertFalse(rep.ok)
+        for c in codes:
+            self.assertTrue(any(p.startswith(c) for p in rep.problems), (c, rep.problems))
+        return rep
+
+    def test_A_self_sourced_fact_refused(self):
+        s = mk("Eggs cost $9.99 now.", facts=[*FACTS, {"claim": "Eggs cost $9.99 a dozen", "source_url": ERS}])
+        self._fails(s, "FACT_NOT_IN_SOURCE:fact3:'$9.99'", "UNSOURCED_NUMBER:narration[1]:'$9.99'")
+
+    def test_B_C_no_substring_matching(self):
+        self._fails(mk("Eggs cost $20 now and prices are up 1% since 2019."), "UNSOURCED_NUMBER:narration[1]:'$20'",
+                    "UNSOURCED_NUMBER:narration[1]:'1%'")
+
+    def test_D_E_precision_as_written(self):
+        # 5.0 and 4.823 exist in the series but are not cited by any visual; 3.47 is not cited either
+        self._fails(mk("Eggs cost $5.00 now, $4.80 before, $3 at first."), "UNSOURCED_NUMBER:narration[1]:'$5.00'",
+                    "UNSOURCED_NUMBER:narration[1]:'$4.80'", "UNSOURCED_NUMBER:narration[1]:'$3'")
+
+    def test_F_non_money_numbers_checked(self):
+        self._fails(mk("Bird flu killed 51.9 million hens in 2031 and prices tripled 300 times."),
+                    "UNSOURCED_NUMBER:narration[1]:'51.9 million'", "UNSOURCED_NUMBER:narration[1]:'2031'",
+                    "UNSOURCED_NUMBER:narration[1]:'tripled'", "UNSOURCED_NUMBER:narration[1]:'300 times'")
+
+    def test_G_cents_and_spelled_out(self):
+        self._fails(mk("Eggs were 99 cents, now four dollars and fifty cents."),
+                    "UNSOURCED_NUMBER:narration[1]:'99 cents'", "UNPARSED_NUMBER:narration[1]")
+
+    def test_H_per_cent_and_points(self):
+        self._fails(mk("Up 412 per cent, or 37 percentage points."), "UNSOURCED_NUMBER:narration[1]:'412 per cent'",
+                    "UNSOURCED_NUMBER:narration[1]:'37 percentage points'")
+
+    def test_I_every_surface_checked(self):
+        self._fails(mk(title="Eggs hit $14.99 a dozen", hook="UP 900%", desc="Eggs now cost $14.99.",
+                       card="EGGS $14.99", label="$14.99 PER DOZEN", mark={"date": "2023-01", "text": "PEAK $14.99"}),
+                    "UNSOURCED_NUMBER:title", "UNSOURCED_NUMBER:hook_text", "UNSOURCED_NUMBER:description",
+                    "UNSOURCED_NUMBER:visual.text[2]", "UNSOURCED_NUMBER:visual.label[3]",
+                    "UNSOURCED_NUMBER:visual.mark[3]")
+
+    def test_J_other_money_forms(self):
+        self._fails(mk("It was $.99 then and USD 12 later."), "UNSOURCED_NUMBER:narration[1]:'$.99'",
+                    "UNSOURCED_NUMBER:narration[1]:'USD 12'")
+
+    def test_K_no_substring_inside_claims(self):
+        self._fails(mk("Eggs cost $4.5 now.", facts=[*FACTS, {"claim": "A carton cost $14.50", "source_url": ERS}]),
+                    "UNSOURCED_NUMBER:narration[1]:'$4.5'", "FACT_NOT_IN_SOURCE:fact3:'$14.50'")
+
+    def test_L_only_cited_months(self):
+        # 1.203 is a real point, but in this script no visual cites 2019-06
+        s = mk("Today eggs cost $1.20.", visual1=counter("2020-01", "2025-01"))
+        self._fails(s, "UNSOURCED_NUMBER:narration[1]:'$1.20'")
+
+    def test_M_thousands_percent(self):
+        self._fails(mk("Up 1,000% since then."), "UNSOURCED_NUMBER:narration[1]:'1,000%'")
+
+    def test_spoken_price_must_be_on_screen(self):
+        # $8.20 is in the fetched source, but beat 1 shows a counter of other prices
+        self._fails(mk("Wholesale was $8.20 while shelves showed $1.20."), "NUMBER_NOT_ON_SCREEN:narration[1]:'$8.20'")
+
+    def test_unfetched_source_refused(self):
+        rep = run(mk(), docs={BLS_URL: DOCS[BLS_URL]})
+        self.assertFalse(rep.ok)
+        self.assertTrue(any(p.startswith("SOURCE_NOT_FETCHED:fact2") for p in rep.problems))
+
+    def test_derived_change_allowed(self):
+        rep = run(mk("From $1.20 to $6.23, up $5.02, a 418% jump."))
+        self.assertTrue(rep.ok, rep.problems)
+
+
+class GatherDocs(unittest.TestCase):
+    def test_domains_https_and_unreachable(self):
+        s = mk(facts=[*FACTS, {"claim": "claim x 1", "source_url": "https://example.com/a"},
+                      {"claim": "claim y 2", "source_url": "http://www.ers.usda.gov/b"},
+                      {"claim": "claim z 3", "source_url": "https://www.ers.usda.gov/broken"}])
+
+        def fake_fetch(ledger, url):
+            if url.endswith("broken"):
+                raise ConnectionError("down")
+            return evidence.Doc(url, "b" * 64, DOC_TEXT, "now")
+
+        with tempfile.TemporaryDirectory() as d:
+            docs, probs = evidence.gather_docs(Ledger(Path(d) / "l.sqlite3"), s,
+                                               domains={"bls.gov": "BLS", "ers.usda.gov": "ERS"}, fetch=fake_fetch)
+        self.assertEqual(docs[BLS_URL].kind, "bls_series")
+        self.assertIn(ERS, docs)
+        self.assertTrue(any(p.startswith("SOURCE_DOMAIN_NOT_ALLOWED:fact3:example.com") for p in probs), probs)
+        self.assertTrue(any(p.startswith("SOURCE_NOT_HTTPS:fact4") for p in probs), probs)
+        self.assertTrue(any(p.startswith("SOURCE_UNREACHABLE:fact5") for p in probs), probs)
+
+    def test_html_text_extraction_skips_scripts(self):
+        self.assertEqual(evidence.html_to_text("<p>A $8.20</p><script>var x=999</script><p>B&nbsp;2</p>"),
+                         "A $8.20 B 2")
+
+
+class CaptionAlignment(unittest.TestCase):
+    def test_script_words_replace_misheard_words(self):
+        s = mk("Bird flu forced farms to cull 50.7 million egg-laying hens.")
+        asr = [{"word": w, "start": i * 0.5, "end": i * 0.5 + 0.4} for i, w in enumerate(
+            ["Bird", "flew", "forced", "farms", "to", "call", "50", ".7", "million", "egg", "-laying", "hens."])]
+        rest = [t for b in s.beats[1:] for t in b.text.split()]
+        asr += [{"word": w, "start": 6 + i * 0.5, "end": 6 + i * 0.5 + 0.4} for i, w in enumerate(rest)]
+        al = assemble.align_words(s, asr)
+        self.assertEqual([w["word"] for w in al[:10]], s.beats[0].text.split())
+        self.assertTrue(all(al[i]["start"] <= al[i + 1]["start"] for i in range(len(al) - 1)))
+        spans = assemble.beat_spans_aligned(s, al, 20.0)
+        self.assertEqual(len(spans), 4)
+        self.assertAlmostEqual(spans[1][0], 6.0)
+
+
+class ChartLayoutGate(unittest.TestCase):
+    def test_detects_off_frame_caption_band_and_overlap(self):
+        import matplotlib.pyplot as plt
+
+        from studio import charts
+        fig = charts._fig()
+        fig.text(0.5, charts.fy(520), "SHELF PRICE, ONE MONTH LATER", ha="center", fontsize=60, family=charts.HEAVY)
+        fig.text(0.5, charts.fy(1300), "IN THE CAPTION BAND", ha="center", fontsize=30)
+        fig.text(0.5, charts.fy(700), "A", fontsize=40)
+        fig.text(0.505, charts.fy(700), "B", fontsize=40)
+        probs = charts.layout_problems(fig)
+        plt.close(fig)
+        self.assertTrue(any(p.startswith("OFF_FRAME") for p in probs), probs)
+        self.assertTrue(any(p.startswith("IN_CAPTION_BAND") for p in probs), probs)
+        self.assertTrue(any(p.startswith("OVERLAP") for p in probs), probs)
+
+
+if __name__ == "__main__":
+    unittest.main()

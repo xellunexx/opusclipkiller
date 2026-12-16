@@ -1,0 +1,58 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "topic_key": "aurora-green-oxygen-light",
+ "title": "Auroras Glow Green. Why?",
+ "hook_text": "{q:colors|roughly between 60 to 120 miles}. Why?",
+ "beats": [
+  {
+   "text": "{q:colors|Green occurs roughly between 60 to 120 miles (100-200 km) altitude}. Why green? Scientists can read it.",
+   "footage": "aurora from space"
+  },
+  {
+   "text": "The easy guess is sunlight. But this light is made in the air.",
+   "footage": "green aurora"
+  },
+  {
+   "text": "The Sun sends charged particles. Earth's magnetic shield gathers their energy.",
+   "footage": "solar wind earth"
+  },
+  {
+   "text": "So the energy rains into the upper air. There it strikes oxygen.",
+   "footage": "aurora australis"
+  },
+  {
+   "text": "The oxygen holds that energy briefly, then releases it as light.",
+   "footage": "green aurora"
+  },
+  {
+   "text": "At that height, oxygen glows green. So the color is energy leaving oxygen. The air itself is glowing.",
+   "footage": "aurora borealis"
+  }
+ ],
+ "facts": [
+  {
+   "id": "colors",
+   "quote": "Oxygen excited to different energy levels can produce green and red. Green occurs roughly between 60 to 120 miles (100-200 km) altitude, and red occurs above 120 miles (200 km). Excited nitrogen gas from about 60 to 120 miles (100-200 km) glows blue.",
+   "source_url": "https://science.nasa.gov/sun/auroras/"
+  },
+  {
+   "id": "wind",
+   "quote": "The Sun continuously produces an outflow of charged particles into the solar system known as the solar wind. When the solar wind reaches Earth, it can interact with Earth’s magnetic shield, often depositing and accumulating energy there. When this energy is finally released, much of it rains down on our atmosphere, causing auroras.",
+   "source_url": "https://science.nasa.gov/sun/auroras/"
+  },
+  {
+   "id": "calm",
+   "quote": "The light is emitted when the atoms return to their original unexcited state.",
+   "source_url": "https://eol.jsc.nasa.gov/Collections/EarthObservatory/articles/Green_Aurora_Seen_from_the_Space_Station.htm"
+  }
+ ],
+ "description": "Why do auroras glow green? The answer is oxygen high above Earth, releasing energy carried into the atmosphere after the solar wind reaches Earth's magnetic shield.",
+ "tags": [
+  "aurora",
+  "space",
+  "science",
+  "oxygen",
+  "solar wind"
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "original",
+ "topic_key": "milk-not-just-cow-price-spread",
+ "title": "Milk {d:jump.pct_short}: Not Just the Cow",
+ "hook_text": "Milk {d:jump.range}. Why?",
+ "beats": [
+  {
+   "text": "Milk {d:jump.move}. The surprise: America is not making less milk.",
+   "visual": {
+    "type": "counter",
+    "id": "jump",
+    "series": "APU0000709112",
+    "label": "Milk, US average",
+    "from_date": "2019-01",
+    "to_date": "2026-10"
+   }
+  },
+  {
+   "text": "{q:production|U.S. milk production has increased over the past two decades}.",
+   "visual": {
+    "type": "card",
+    "text": "More milk"
+   }
+  },
+  {
+   "text": "{q:size|Compared with dairy farms with fewer cows, larger dairy farms have lower costs per unit of milk produced}.",
+   "visual": {
+    "type": "card",
+    "text": "Bigger farms"
+   }
+  },
+  {
+   "text": "Why? The cow is only the start. {q:marketing|Value added to commodities through these companies’ marketing services accounts for a substantial portion of consumer food prices}.",
+   "visual": {
+    "type": "card",
+    "text": "After the farm"
+   }
+  },
+  {
+   "text": "Spreads reflect technology shifts {q:inputs|and changes in prices for inputs such as labor, energy, and raw agricultural commodities}.",
+   "visual": {
+    "type": "card",
+    "text": "The middle costs"
+   }
+  },
+  {
+   "text": "Milk is not just the cow. It is milk plus processing, distribution, labor, and energy. And that is why milk…",
+   "visual": {
+    "type": "card",
+    "text": "Not just the cow"
+   }
+  }
+ ],
+ "facts": [
+  {
+   "id": "production",
+   "quote": "Consistent with longer-term trends, U.S. milk production has increased over the past two decades, while the number of dairy farms has decreased. Dairy farm size, measured by the number of milk cows, has increased.",
+   "source_url": "https://www.ers.usda.gov/topics/animal-products/dairy"
+  },
+  {
+   "id": "size",
+   "quote": "Compared with dairy farms with fewer cows, larger dairy farms have lower costs per unit of milk produced, though some dairy farms in all size classes have been profitable.",
+   "source_url": "https://www.ers.usda.gov/topics/animal-products/dairy"
+  },
+  {
+   "id": "marketing",
+   "quote": "Food processors, manufacturers, wholesalers, retailers, and foodservice providers transform raw agricultural commodities into convenient food products for U.S. consumers. Value added to commodities through these companies’ marketing services accounts for a substantial portion of consumer food prices.",
+   "source_url": "https://www.ers.usda.gov/data-products/price-spreads-from-farm-to-consumer"
+  },
+  {
+   "id": "inputs",
+   "quote": "Long-run trends in farm-to-consumer price spreads may reflect a variety of underlying economic conditions. These underlying conditions include advances in technology used to process and distribute food, and changes in prices for inputs such as labor, energy, and raw agricultural commodities.",
+   "source_url": "https://www.ers.usda.gov/data-products/price-spreads-from-farm-to-consumer"
+  }
+ ],
+ "description": "Milk {d:jump.move}. Here is why more milk can still mean a higher shelf price.",
+ "tags": [
+  "milk",
+  "prices",
+  "grocery",
+  "dairy",
+  "supply chain"
+ ]
+}

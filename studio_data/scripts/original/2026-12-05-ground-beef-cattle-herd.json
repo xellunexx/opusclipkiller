@@ -1,0 +1,85 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "original",
+ "topic_key": "ground-beef-shrinking-cattle-herd",
+ "title": "Ground Beef Hit {d:jump.to_value}: The Cattle Cycle Behind the Price",
+ "hook_text": "Beef {d:jump.range}. Why?",
+ "beats": [
+  {
+   "text": "Ground beef {d:jump.move}. Greed? The real story starts on the ranch.",
+   "visual": {
+    "type": "counter",
+    "id": "jump",
+    "series": "APU0000703112",
+    "label": "Ground beef, US average",
+    "from_date": "2019-06",
+    "to_date": "2026-08"
+   }
+  },
+  {
+   "text": "Most people blame inflation. But beef runs on the cattle cycle.",
+   "visual": {
+    "type": "card",
+    "text": "The cattle cycle"
+   }
+  },
+  {
+   "text": "{q:herd25|As of January 1, 2025}, {q:herd25|the herd has decreased by 8 percent since the peak to 86.7 million cattle head}.",
+   "visual": {
+    "type": "card",
+    "text": "Herd {q:herd25|to 86.7 million cattle head}"
+   }
+  },
+  {
+   "text": "Fewer cattle means less beef to grind. The price kept climbing.",
+   "visual": {
+    "type": "line",
+    "id": "climb",
+    "series": "APU0000703112",
+    "label": "Ground beef, per pound",
+    "from_date": "2023-01",
+    "to_date": "2026-08",
+    "marks": [
+     {
+      "date": "2025-01",
+      "text": "Smaller herd"
+     }
+    ]
+   }
+  },
+  {
+   "text": "Then the twist. Rebuilding the herd means {q:trim|fewer cows and heifers are destined for slaughter}.",
+   "visual": {
+    "type": "card",
+    "text": "Rebuilding means less beef"
+   }
+  },
+  {
+   "text": "So the price is set by a small herd that takes years to regrow. And that is why ground beef…",
+   "visual": {
+    "type": "card",
+    "text": "Small herd, slow rebuild"
+   }
+  }
+ ],
+ "facts": [
+  {
+   "id": "herd25",
+   "quote": "As of January 1, 2025, the herd has decreased by 8 percent since the peak to 86.7 million cattle head.",
+   "source_url": "https://www.ers.usda.gov/topics/animal-products/cattle-beef/sector-at-a-glance"
+  },
+  {
+   "id": "trim",
+   "quote": "However, as the herd contraction slows down and begins the process of expanding, fewer cows and heifers are destined for slaughter.",
+   "source_url": "https://www.ers.usda.gov/topics/animal-products/cattle-beef/sector-at-a-glance"
+  }
+ ],
+ "description": "Ground beef {d:jump.move}. Here is how the shrinking US cattle herd, and the slow cattle cycle, drove the price.",
+ "tags": [
+  "beef",
+  "ground beef",
+  "prices",
+  "grocery",
+  "cattle"
+ ]
+}

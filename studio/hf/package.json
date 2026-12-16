@@ -1,0 +1,11 @@
+{
+  "name": "studio-hf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned tools for the hyperframes look of the zoom-out ladder (studio/hf.py). Install: npm ci --ignore-scripts",
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.44",
+    "three": "0.187.0"
+  }
+}

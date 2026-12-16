@@ -1,0 +1,385 @@
+"""Must-fail and must-pass cases from the adversarial review of 2026-12-04 (30 verified findings, CHANGELOG).
+No network: series, pages and the ffmpeg pipe are stand-ins."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from pydantic import ValidationError  # noqa: E402
+
+import test_studio_evidence as base  # noqa: E402
+from studio import assemble, evidence  # noqa: E402
+from studio.bls import SERIES_UNITS  # noqa: E402
+from studio.script import Script  # noqa: E402
+
+SID, ERS, BLS_URL = base.SID, base.ERS, base.BLS_URL
+FED = "https://www.federalreserve.gov/newsevents/pressreleases/monetary20241218a.htm"
+CENSUS = "https://www.census.gov/library/publications/2024/demo/p60-282.html"
+
+
+def doc(url: str, text: str, sha: str = "c" * 64) -> evidence.Doc:
+    return evidence.Doc(url, sha, text, "2026-12-04T00:00:00+00:00")
+
+
+def run(s: Script, *, docs=None, series=None, kind="original") -> evidence.Report:
+    return evidence.check(s, kind=kind, series=series or base.SERIES, docs=docs or base.DOCS,
+                          unit_prefixes=SERIES_UNITS)
+
+
+def script(beats, *, facts=None, title="Why eggs got so expensive", hook="EGGS",
+           desc="A look at the data for this item.") -> Script:
+    return Script.model_validate({"schema_version": "studio.script.v1", "channel": "original", "topic_key": "probe",
+                                  "title": title, "hook_text": hook, "beats": beats, "facts": facts or base.FACTS,
+                                  "description": desc, "tags": []})
+
+
+def card(text):
+    return {"type": "card", "text": text}
+
+
+class Base(unittest.TestCase):
+    def fails(self, rep, *codes):
+        self.assertFalse(rep.ok, "expected a refusal")
+        for c in codes:
+            self.assertTrue(any(p.startswith(c) for p in rep.problems), (c, rep.problems))
+
+    def passes(self, rep):
+        self.assertTrue(rep.ok, rep.problems)
+
+
+class ParsingFailsClosed(Base):
+    """Findings 1, 2, 3, 12, 13: a number the reader cannot parse is refused, never shortened or dropped."""
+
+    def test_magnitude_suffixes(self):
+        self.fails(base.run(base.mk("Egg farms lost $6.2B. In June 2019 eggs cost $1.20.")),
+                   "UNSOURCED_NUMBER:narration[1]:'$6.2B'")
+        for t in ("$1.2m", "$1.2 m", "$6.2 B", "$6.2b"):
+            self.fails(base.run(base.mk(f"Farm aid hit {t}. Eggs cost $1.20 in June 2019.")),
+                       "UNPARSED_NUMBER:narration[1]")
+        self.fails(base.run(base.mk(hook="6.9M HENS LOST")), "UNSOURCED_NUMBER:hook_text:'6.9M'")
+        self.fails(base.run(base.mk("Bird flu culled 90M hens.")), "UNSOURCED_NUMBER:narration[1]:'90M'")
+
+    def test_correct_glued_magnitude_passes(self):
+        self.passes(base.run(base.mk(hook="50.7M HENS LOST")))  # the page says 50.7 million
+
+    def test_glued_and_odd_forms(self):
+        for t in ("$9½", "$14⁹⁹", "$14ish", "1e6"):
+            self.fails(base.run(base.mk(f"Eggs now cost {t} a dozen.")), "UNPARSED_NUMBER:narration[1]")
+        self.fails(base.run(base.mk("Eggs went up x10 since June 2019.")), "UNSOURCED_NUMBER:narration[1]:'x10'")
+        self.fails(base.run(base.mk("Then prices jumped...900% in a year.")), "UNSOURCED_NUMBER:narration[1]:'900%'")
+        self.fails(base.run(base.mk("Bird flu hit the 1880s record.")), "UNSOURCED_NUMBER:narration[1]:'1880s'")
+
+    def test_number_words(self):
+        for t in ("forty-eight states", "a billion hens", "two-thirds of flocks", "four-dollar eggs",
+                  "one and a half times more"):
+            self.fails(base.run(base.mk(f"Bird flu hit {t}.")), "UNPARSED_NUMBER:narration[1]")
+        self.fails(base.run(base.mk("Egg prices rose tenfold since June 2019.")),
+                   "UNSOURCED_NUMBER:narration[1]:'tenfold'")
+        self.passes(base.run(base.mk("Then one of the farms, and nine others, closed.",
+                                     visual1=card("FARMS CLOSED"))))
+
+    def test_foreign_money_refused(self):
+        for t in ("£6", "6 euros", "C$6", "€6"):
+            self.fails(base.run(base.mk(f"Abroad eggs cost {t} a dozen.")), "UNPARSED_NUMBER:narration[1]")
+
+
+class UnitClasses(Base):
+    """Findings 7, 8, 9, 22, 23: a number with no unit never proves money, percents or years."""
+
+    def test_light_years_do_not_prove_dollars(self):
+        nasa = doc(ERS, base.DOC_TEXT + " Proxima Centauri is 4.24 light-years away, with a tilt of 7.25 degrees.")
+        self.fails(run(base.mk(title="The $4.24 secret of eggs"), docs={**base.DOCS, ERS: nasa}),
+                   "UNSOURCED_NUMBER:title:'$4.24'")
+
+    def test_plain_does_not_match_price_year_or_percent(self):
+        self.fails(base.run(base.mk("Bird flu hit 6 states and 2,025 farms.")),
+                   "UNSOURCED_NUMBER:narration[1]:'6'", "UNSOURCED_NUMBER:narration[1]:'2,025'")
+        self.fails(base.run(base.mk("Since June 2019 eggs are up 418 percentage points.")),
+                   "UNSOURCED_NUMBER:narration[1]:'418 percentage points'")
+        self.fails(base.run(base.mk("Eggs cost 6× more than in June 2019.")), "UNSOURCED_NUMBER:narration[1]:'6×'")
+
+    def test_unknown_series_unit_is_named(self):
+        series = {**base.SERIES, "LNS14000000": [("2024-06", 4.0), ("2025-01", 4.1)]}
+        s = base.mk("A dozen eggs now costs $4.10.", visual1=base.counter("2024-06", "2025-01"))
+        s.beats[0].visual.series = "LNS14000000"
+        self.fails(run(s, series=series), "SERIES_UNIT_UNKNOWN:LNS14000000")
+
+    def test_points_card_matches_percentage_points(self):
+        src = doc(CENSUS, "The share rose 3.2 percentage points between 2019 and 2025.")
+        facts = [*base.FACTS, {"claim": "The share rose 3.2 percentage points", "source_url": CENSUS}]
+        s = base.mk("Eating out's share rose 3.2 percentage points.", visual1=card("+3.2 POINTS"), facts=facts)
+        self.passes(run(s, docs={**base.DOCS, CENSUS: src}))
+
+
+class Changes(Base):
+    """Findings 4, 5, 10, 14: only each visual's own from->to change, signed, at written precision."""
+
+    def test_direction_and_reverse_pairs(self):
+        self.fails(base.run(base.mk("Since June 2019 egg prices are up 81%.")), "UNSOURCED_NUMBER:narration[1]:'81%'")
+        self.fails(base.run(base.mk("Between 2019 and 2025 egg prices fell 418%.")),
+                   "UNSOURCED_NUMBER:narration[1]:'418%'")
+        self.fails(base.run(base.mk(card="DOWN -81%")), "UNSOURCED_NUMBER:visual.text[2]:'-81%'")
+        self.fails(base.run(base.mk("Egg prices halved after 2019.")), "UNSOURCED_NUMBER:narration[1]:'halved'")
+        self.passes(base.run(base.mk("From $1.20 to $6.23, up $5.02, a 418% jump.")))
+
+    def test_multiplier_written_precision(self):
+        self.fails(base.run(base.mk("Eggs now cost 5.6 times what they did, or 4.7x.")),
+                   "UNSOURCED_NUMBER:narration[1]:'5.6 times'", "UNSOURCED_NUMBER:narration[1]:'4.7x'")
+        self.passes(base.run(base.mk("Eggs now cost 5.2 times what they did in June 2019.")))
+
+    def test_no_cross_visual_pairs(self):
+        # 2025-01 vs 2020-01 of different visuals: 6.227/4.823-1 = 29.1% is no visual's own change
+        s = script([{"text": "Eggs were $1.20 in June 2019 and $6.23 by 2025.", "visual": base.counter()},
+                    {"text": "Wholesale eggs fell about 29% after February.", "visual": card("WHOLESALE DOWN 29%")},
+                    {"text": "Here is the path.", "visual": {"type": "line", "series": SID, "label": "Eggs",
+                                                          "from_date": "2020-01", "to_date": "2023-01"}},
+                    {"text": "And that is the story.", "visual": card("THE END")}])
+        self.fails(run(s), "UNSOURCED_NUMBER:narration[2]:'29%'")
+
+    def test_undrawn_fields_rejected_by_schema(self):
+        with self.assertRaises(ValidationError):
+            base.mk(visual1={"type": "card", "text": "EGGS", "series": SID, "from_date": "2022-01",
+                             "to_date": "2024-01"})
+        with self.assertRaises(ValidationError):
+            base.mk(visual1={**base.counter(), "marks": [{"date": "2022-01", "text": "X"}]})
+        with self.assertRaises(ValidationError):
+            base.mk(mark={"date": "2019-06", "text": "BEFORE"})  # line is 2020-01..2025-01
+
+
+class BlsClaims(Base):
+    """Finding 6 (and 24): a BLS claim must pair each value with its month."""
+
+    def facts(self, claim):
+        return [{"claim": claim, "source_url": BLS_URL}, base.FACTS[1]]
+
+    def test_wrong_month_refused(self):
+        self.fails(base.run(base.mk(facts=self.facts("Eggs cost 6.23 in Jun 2019 and 1.20 in Jan 2025"))),
+                   "FACT_NOT_IN_SOURCE:fact1:'6.23'", "FACT_NOT_IN_SOURCE:fact1:'1.20'")
+        self.fails(base.run(base.mk(facts=self.facts("In January 2017 a dozen eggs cost 6.2"))),
+                   "FACT_NOT_IN_SOURCE:fact1")
+        self.fails(base.run(base.mk(facts=self.facts("A dozen eggs cost 6.23 at the peak"))), "FACT_DATE_UNCLEAR:fact1")
+
+    def test_schema_date_form_passes(self):
+        self.passes(base.run(base.mk(facts=self.facts("Average price 1.20 in 2019-06 and 6.23 in 2025-01"))))
+
+
+class FalseRefusals(Base):
+    """Findings 15-20, 23-25: correct scripts that the first gate refused."""
+
+    def test_fed_fractions(self):
+        fed = doc(FED, "The Committee decided to lower the target range for the federal funds rate by 1/4 "
+                       "percentage point to 4-1/4 to 4-1/2 percent.")
+        facts = [*base.FACTS, {"claim": "The target range was lowered by 1/4 percentage point to 4-1/4 to 4-1/2 "
+                                        "percent", "source_url": FED}]
+        good = base.mk("Then the Fed set its rate between 4.25% and 4.5%.", visual1=card("4.25% TO 4.5%"),
+                       facts=facts)
+        self.passes(run(good, docs={**base.DOCS, FED: fed}))
+        bad = base.mk("Then the Fed cut its rate by 4 percentage points.", visual1=card("CUT 4 POINTS"), facts=facts)
+        self.fails(run(bad, docs={**base.DOCS, FED: fed}), "UNSOURCED_NUMBER:narration[1]")
+
+    def test_shared_unit_in_ranges(self):
+        ers = doc(ERS, base.DOC_TEXT + " Egg prices are predicted to increase 41.1 percent in 2025, with a "
+                                       "prediction interval of 13.4 to 85.6 percent.")
+        s = base.mk("The forecast for 2025 ranged from 13.4% to 85.6%.", visual1=card("13.4% TO 85.6%"))
+        self.passes(run(s, docs={**base.DOCS, ERS: ers}))
+
+    def test_rounded_whole_numbers(self):
+        cen = doc(CENSUS, "Real median household income was $80,610 in 2023.")
+        facts = [*base.FACTS, {"claim": "Real median household income was $80,610 in 2023", "source_url": CENSUS}]
+        for t in ("$81,000", "$80,600", "$81 thousand"):
+            s = base.mk(f"The typical household earned about {t} in 2023.", visual1=card(f"ABOUT {t}"), facts=facts)
+            self.passes(run(s, docs={**base.DOCS, CENSUS: cen}))
+        s = base.mk("The typical household earned about $85,000 in 2023.", visual1=card("ABOUT $85,000"), facts=facts)
+        self.fails(run(s, docs={**base.DOCS, CENSUS: cen}), "UNSOURCED_NUMBER:narration[1]:'$85,000'")
+
+    def test_axis_years_drawn_by_the_line(self):
+        self.passes(base.run(base.mk(visual1=card("EGGS"), beat1="Prices first jumped in 2022.")))  # axis 2020/22/24
+        self.fails(base.run(base.mk(visual1=card("EGGS"), beat1="Prices first jumped in 2021.")),
+                   "UNSOURCED_NUMBER:narration[1]:'2021'")
+
+    def test_label_numbers_are_on_screen(self):
+        s = base.mk("Wholesale fell from $8.20 to $3.74. The shelf price went from $1.20 to $6.23.",
+                    visual1={"type": "compare", "series": SID, "label": "Wholesale: $8.20 to $3.74",
+                             "from_date": "2019-06", "to_date": "2025-01"})
+        self.passes(base.run(s))
+
+    def test_names_with_digits(self):
+        covid = doc(ERS, base.DOC_TEXT + " Demand shifted during COVID-19.")
+        s = base.mk("It looked like leftover COVID-19 shortages.", visual1=card("NOT COVID"))
+        self.passes(run(s, docs={**base.DOCS, ERS: covid}))
+        self.fails(base.run(s), "UNPARSED_NUMBER:narration[1]:'COVID-19'")
+        self.passes(base.run(base.mk("Egg prices went from $1.20 in mid-2019 to $6.23 in 2025.")))
+
+    def test_spoken_money_and_links(self):
+        self.passes(base.run(base.mk("In June 2019 eggs cost 1 dollar and 20 cents. By 2025, $6.23.")))
+        self.passes(base.run(base.mk(desc="A look at the data. Source: https://www.ers.usda.gov/x/112677")))
+
+
+class Sources(Base):
+    def test_fragment_url_refused(self):
+        s = base.mk(facts=[*base.FACTS, {"claim": "claim 1", "source_url": ERS + "#eggs-now-cost-14.99"}])
+        with tempfile.TemporaryDirectory() as d:
+            from studio.ledger import Ledger
+            _, probs = evidence.gather_docs(Ledger(Path(d) / "l.sqlite3"), s, domains={"ers.usda.gov": "ERS",
+                                                                                         "bls.gov": "BLS"},
+                                            fetch=lambda ledger, url: doc(url, base.DOC_TEXT))
+        self.assertTrue(any(p.startswith("SOURCE_URL_FRAGMENT:fact3") for p in probs), probs)
+
+
+class Captions(unittest.TestCase):
+    """Findings 26, 27, 28, 30 and the 3-row caption measurement."""
+
+    def _asr(self, tokens):
+        return [{"word": w, "start": i * 0.4, "end": i * 0.4 + 0.3} for i, w in enumerate(tokens)]
+
+    def test_recognizer_drops_and_adds_tokens(self):
+        s = base.mk("In June 2019 eggs cost $1.20 — a record.")
+        toks = [t for b in s.beats for t in b.text.split()]
+        dropped = [t for t in toks if t not in ("—", "the")]          # 'delete': script-only tokens
+        added = toks[:5] + ["uh"] + toks[5:7] + ["percent"] + toks[7:]  # 'insert': recognizer-only tokens
+        for asr in (self._asr(dropped), self._asr(added)):
+            al = assemble.align_words(s, asr)
+            self.assertEqual([w["word"] for w in al], toks)
+            self.assertTrue(all(al[i]["start"] <= al[i + 1]["start"] for i in range(len(al) - 1)))
+            self.assertEqual(len(assemble.beat_spans_aligned(s, al, 30.0)), 4)
+
+    def test_blank_text_rejected(self):
+        with self.assertRaises(ValidationError):
+            base.mk(visual1=card("   "))
+        with self.assertRaises(ValidationError):
+            base.mk("   ")
+
+    def test_no_padding_shift(self):
+        s = base.mk("Why?")
+        toks = [t for b in s.beats for t in b.text.split()]
+        al = [{"word": t, "start": i * 0.38, "end": i * 0.38 + 0.3} for i, t in enumerate(toks)]
+        spans = assemble.beat_spans_aligned(s, al, 20.0)
+        self.assertAlmostEqual(spans[1][0], al[1]["start"])  # beat 2's picture starts with its first word
+
+    def test_caption_lines_stay_two_rows(self):
+        words = [{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.19}
+                 for i, w in enumerate(["Transportation", "infrastructure", "unemployment", "eggs", "cost", "more"])]
+        lines = assemble.caption_lines(words)
+        for line in lines:
+            if len(line) == 3:
+                self.assertLessEqual(len(" ".join(w["word"] for w in line)), assemble.CAPTION_MAX_CHARS)
+        self.assertEqual([w["word"] for w in lines[0]], ["Transportation", "infrastructure"])
+
+    def test_pre_gate_captions_need_their_own_check(self):
+        from studio import publish
+        rec = {"evidence": {"version": publish.TRUSTED_EVIDENCE_VERSION, "ok": True}}
+        self.assertFalse(publish.evidence_ok(rec))
+        self.assertTrue(publish.evidence_ok({**rec, "caption_check": {"ok": True}}))
+        self.assertTrue(publish.evidence_ok({**rec, "caption_source": "script_text_aligned_to_asr"}))
+        self.assertFalse(publish.evidence_ok({"evidence": {"version": 2, "ok": True}, "caption_check": {"ok": True}}))
+        self.assertFalse(publish.evidence_ok({"evidence": {"version": 2, "ok": True},
+                                              "caption_source": "script_text_aligned_to_asr"}))
+        self.assertFalse(publish.evidence_ok({"evidence": {"version": 1, "ok": True},
+                                              "caption_source": "script_text_aligned_to_asr"}))
+        s = base.mk("About 10,000 degrees.")
+        with tempfile.TemporaryDirectory() as d:
+            ass = Path(d) / "c.ass"
+            words = [t for b in s.beats for t in b.text.split()]
+            heard = ["About", "99,000", "degrees."] + words[3:]
+            assemble.build_ass([{"word": w, "start": i * 0.4, "end": i * 0.4 + 0.3} for i, w in enumerate(heard)],
+                               "HOOK", 1.0, ass)
+            bad = assemble.caption_check(ass, s)
+            assemble.build_ass([{"word": w, "start": i * 0.4, "end": i * 0.4 + 0.3} for i, w in enumerate(words)],
+                               "HOOK", 1.0, ass)
+            good = assemble.caption_check(ass, s)
+        self.assertFalse(bad["ok"])
+        self.assertTrue(good["ok"], good)
+
+
+class Publish(unittest.TestCase):
+    """Findings 11 and 29: the original channel's receipts have no footage keys."""
+
+    def test_original_snippet(self):
+        from studio import publish
+        from studio.config import load_channels
+        s = base.mk()
+        rec = {"beats": [{"beat": 1, "shot": 1, "span": [0, 1], "visual": {}, "timing": {}, "segment": "x"}],
+               "created_at": "2026-12-04T00:00:00", "evidence": {"bls": {SID: {"points": 7}}}}
+        snip = publish.build_snippet(s, rec, load_channels()["original"])
+        self.assertIn(f"({SID})", snip["description"])
+        long = base.mk(desc="x" * 4500)
+        with self.assertRaises(ValueError):
+            publish.build_snippet(long, {**rec}, load_channels()["original"])
+
+
+class SeriesCommand(unittest.TestCase):
+    """`studio series`: the writer reads BLS values through the same cache the gate uses (no network here)."""
+
+    def _run(self, sid, since=None):
+        import argparse
+        import contextlib
+        import io
+        import json
+        from unittest import mock
+
+        from studio import cli
+        buf = io.StringIO()
+        with mock.patch("studio.cli.Ledger"), mock.patch("studio.bls.fetch", return_value=base.SERIES[SID]), \
+                contextlib.redirect_stdout(buf):
+            rc = cli.cmd_series(argparse.Namespace(id=sid, since=since))
+        return rc, json.loads(buf.getvalue())
+
+    def test_lists_points_and_refuses_unknown_units(self):
+        rc, out = self._run(SID, "2023-01")
+        self.assertEqual((rc, out["unit"], out["points"][0]), (0, "currency", ["2023-01", 4.823]))
+        rc, out = self._run("LNS14000000")
+        self.assertEqual(rc, 2)
+        self.assertTrue(out["problems"][0].startswith("SERIES_UNIT_UNKNOWN"))
+
+
+class Charts(unittest.TestCase):
+    """Minor chart findings: landing frame, bar order, text on the line, every frame checked."""
+
+    def setUp(self):
+        from studio import charts
+        self.charts = charts
+        self.frames = []
+        test = self
+
+        class Sink:
+            def __init__(self):
+                self.stdin = self
+
+            def write(self, b):
+                test.frames.append(len(b))
+
+        self._pipe, self._finish = charts._pipe, charts._finish
+        charts._pipe = lambda out: Sink()
+        charts._finish = lambda proc, out: None
+
+    def tearDown(self):
+        self.charts._pipe, self.charts._finish = self._pipe, self._finish
+
+    def test_landing_frame_is_on_screen(self):
+        self.assertEqual(self.charts._reveal_frames(60, 0.3, 2.0, 2.0, default_to=0.6)[1], 59)
+
+    def test_text_on_line_detected(self):
+        import matplotlib.pyplot as plt
+        fig = self.charts._fig()
+        ax = fig.add_axes([0.1, 0.4, 0.8, 0.2])
+        ax.plot([0, 1], [0, 1], linewidth=7)
+        ax.text(0.5, 0.5, "$6.20", fontsize=36)
+        probs = self.charts.layout_problems(fig)
+        plt.close(fig)
+        self.assertTrue(any(p.startswith("TEXT_ON_LINE") for p in probs), probs)
+
+    def test_flat_top_line_renders_clean_on_every_frame(self):
+        pts = [(f"{2020 + k // 12}-{k % 12 + 1:02d}", 2 + min(k, 14) * 0.3) for k in range(25)]
+        with tempfile.TemporaryDirectory() as d:
+            self.charts.line(pts, "Eggs", pts[0][0], pts[-1][0], [], 2.0, Path(d) / "x.mp4", "Data: test")
+        self.assertEqual(len(self.frames), 60)  # every frame emitted (and each one gated)
+
+
+if __name__ == "__main__":
+    unittest.main()

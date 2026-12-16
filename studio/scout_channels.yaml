@@ -1,0 +1,21 @@
+schema_version: studio.scout.v1
+# Read-only public metadata benchmark pools per channel (YouTube Data API v3; never downloads/reuses footage).
+defaults:
+  max_duration_sec: 65
+  lookback_days: 365
+  per_channel_limit: 50
+  min_channel_shorts: 4
+
+channels:
+  mode_b:
+    handles:
+      - "@AstroKobi"
+      - "@Astrumspace"
+      - "@EpicSpaceman"
+      - "@MetaBallStudios"
+      - "@kurzgesagt"
+      - "@veritasium"
+      - "@CleoAbram"
+      - "@RealLifeLore"
+      - "@NASAGoddard"
+      - "@StarTalk"

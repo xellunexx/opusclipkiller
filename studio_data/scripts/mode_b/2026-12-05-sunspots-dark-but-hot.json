@@ -1,0 +1,66 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "sunspots-dark-but-hot",
+  "title": "Sunspots Aren't Black: Why They Only Look Dark",
+  "hook_text": "Why do sunspots look black?",
+  "beats": [
+    {
+      "text": "Sunspots look black. {q:spot|The temperature of a sunspot is still very hot though—around 6,500 degrees Fahrenheit}!",
+      "footage": "sunspot"
+    },
+    {
+      "text": "So why so dark? You'd guess holes, or cold patches, {q:dark|but they are actually areas that are slightly cooler than the surrounding photosphere}.",
+      "footage": "sun surface"
+    },
+    {
+      "text": "For ages, researchers sketched them by hand, with pencil and paper.",
+      "footage": "sunspots"
+    },
+    {
+      "text": "The real cause is magnetism. The Sun's moving gas twists its magnetic field into knots.",
+      "footage": "sun magnetic field"
+    },
+    {
+      "text": "So those knots act like a lid. {q:snarl|These magnetic snarls prevent heat from flowing to the surface}.",
+      "footage": "solar active region"
+    },
+    {
+      "text": "Meanwhile, the surface around them glows far brighter, {q:photo|with temperatures reaching about 10,000 degrees Fahrenheit}.",
+      "footage": "sun surface"
+    },
+    {
+      "text": "So sunspots only look black beside that glare. Now look at those dark spots again.",
+      "footage": "sunspot"
+    }
+  ],
+  "facts": [
+    {
+      "id": "spot",
+      "quote": "The temperature of a sunspot is still very hot though—around 6,500 degrees Fahrenheit!",
+      "source_url": "https://spaceplace.nasa.gov/solar-activity/"
+    },
+    {
+      "id": "dark",
+      "quote": "Sunspots: They look like dark holes in the Sun, but they are actually areas that are slightly cooler than the surrounding photosphere.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "sketch",
+      "quote": "Using mirrors that project an image of the Sun onto a surface, researchers have long sketched the dark spots mottling the face of the Sun every day with pencil and paper.",
+      "source_url": "https://science.nasa.gov/sun/sunspots/"
+    },
+    {
+      "id": "snarl",
+      "quote": "These magnetic snarls prevent heat from flowing to the surface, creating darker, cooler regions — the sunspots.",
+      "source_url": "https://science.nasa.gov/sun/sunspots/"
+    },
+    {
+      "id": "photo",
+      "quote": "It's about 250 miles thick, with temperatures reaching about 10,000 degrees Fahrenheit (5,500 degrees Celsius).",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    }
+  ],
+  "description": "Sunspots look like dark holes in the Sun. {q:spot|The temperature of a sunspot is still very hot though—around 6,500 degrees Fahrenheit}. Tangled magnetic fields hold heat back, and the brighter surface around them makes them look black.",
+  "tags": ["space", "sun", "sunspots", "astronomy", "science"]
+}

@@ -1,0 +1,184 @@
+schema_version: studio.ideas.v1
+# The idea library of the mode_b writer: LENSES (what kind of story a fact becomes) and LEVERS (why a person stops,
+# stays, shares). Read by studio/ideas.py; printed by `studio ideas`; enforced by `studio check` and `studio render`
+# where a channel has `idea_gate: true`.
+#
+# No lever was measured on YouTube Shorts. Each is a hypothesis for this channel; `studio ideas` compares the lenses
+# on this channel's own numbers. `checked: true` = the finding was read at the source (paper or abstract) on
+# 2026-12-15. `checked: false` = it comes from the operator's research notes and was not re-read.
+
+rotation:
+  lens_window: 4        # a lens rests for this many uploads after it was used
+  weak_lens_window: 8   # a lens whose videos all stayed under the channel median rests longer
+  opening_run: 2        # this many uploads in a row may open the same way (question, you, command, scene, statement)
+  ladder_window: 0      # HyperFrames ladders allowed back-to-back (diversified by opening/cast rules)
+  min_openings: 5       # different first sentences written before one is chosen
+  min_lenses: 4         # ... from at least this many lenses
+  min_opening_kinds: 3  # ... that open in at least this many ways
+  max_similarity: 0.5   # word overlap above this = the same sentence again
+  min_views: 100        # a video with fewer analytics views says nothing about its lens yet
+  min_videos: 2         # videos a lens needs before it is called promising or weak
+
+lenses:
+  clock:
+    pitch: "The Short lasts as long as the event. A real countdown runs on screen."
+    example: "You just crossed into a black hole. You have seconds left."
+    levers: [open_task, prediction_error]
+    picture: "one continuous clip with a running timer"
+  message:
+    pitch: "Send something across space and wait for what comes back."
+    example: "Say hi to this spacecraft. The reply takes two days."
+    levers: [self_relevance, human_scale]
+    picture: "spacecraft, signal path, Earth shrinking"
+  your_body:
+    pitch: "A cosmic quantity is measured on the viewer's own body or pocket."
+    example: "Your fingernails and the Moon move at the same speed."
+    levers: [self_relevance, human_scale]
+    picture: "the familiar thing first, the cosmic thing second"
+  hidden_motion:
+    pitch: "The viewer is already doing something enormous right now and cannot feel it."
+    example: "You have never sat still in your life."
+    levers: [self_relevance, prediction_error]
+    picture: "Earth from orbit, motion growing with every step"
+  forecast:
+    pitch: "A weather report, travel advert or menu for a place that would never have one."
+    example: "Tomorrow's forecast: glass. Sideways."
+    levers: [prediction_error, awe]
+    picture: "a planet presented straight-faced, one condition at a time"
+  ranking:
+    pitch: "Five to seven real places or events, ranked, played out of order, number one last."
+    example: "The five worst places to stand in space."
+    levers: [open_task, isolation]
+    picture: "a numbered board that fills in as the clips play; NASA clips only"
+  other_sense:
+    pitch: "Space through hearing, smell, touch or taste instead of sight."
+    example: "This black hole hums a single note."
+    levers: [prediction_error, curiosity_gap]
+    picture: "waves, textures, close surfaces"
+  swap:
+    pitch: "Replace one familiar thing with a cosmic one and show the first consequence."
+    example: "Hang Saturn where the Moon is. Look up."
+    levers: [prediction_error, awe]
+    picture: "before and after of one view"
+  wrong_belief:
+    pitch: "Say out loud what nearly everybody believes, then break it with evidence."
+    example: "Summer is not when Earth is closest to the Sun."
+    levers: [prediction_error, share_value]
+    picture: "the belief drawn first, then the evidence over it"
+  object_diary:
+    pitch: "Follow one object - a photon, a footprint, a grain of dust - through its whole trip."
+    example: "This light left before there were people."
+    levers: [awe, open_task]
+    picture: "one thing in every shot, the place changes"
+  detective:
+    pitch: "A strange trace was found. Follow the evidence to what made it."
+    example: "Something pulled this star apart and left."
+    levers: [curiosity_gap, open_task]
+    picture: "the trace first, the suspect last"
+  zoom_out:
+    pitch: "One unbroken pull-back where every step makes the last one small."
+    example: "This is everything you have ever known. Now zoom out."
+    levers: [awe, human_scale]
+    picture: "the ladder (`ladder` in the script)"
+
+levers:
+  curiosity_gap:
+    stage: stop
+    do: "Name one concrete thing and leave one answerable question open."
+    avoid: "Vague teasing (nobody knows what is missing) and giving the answer away."
+    finding: "Meta-analysis of 8,977 headline experiments: more concreteness raises clicks when the wording is too vague and lowers them when it is already too concrete."
+    source: "Aubin Le Quere & Matias, Scientific Reports, 2025"
+    url: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11704130/
+    context: "news headlines, clicks"
+    strength: strong
+    checked: true
+  self_relevance:
+    stage: stop
+    do: "Put the viewer, their body or their day inside the first sentence."
+    avoid: "An empty 'you' that could be cut without losing anything."
+    finding: "Meta-analysis: people remember better what they tie to themselves; the size varies between studies."
+    source: "Symons & Johnson, Psychological Bulletin, 1997"
+    url: https://digitalcommons.lib.uconn.edu/chip_docs/9
+    context: "memory for words in the lab, not attention in a feed"
+    strength: moderate
+    checked: true
+  prediction_error:
+    stage: stop
+    do: "State what the viewer expects, then show that it is wrong."
+    avoid: "A surprise the source does not support."
+    finding: "One standard deviation more surprise: 14% higher odds of making the most e-mailed list."
+    source: "Berger & Milkman, Journal of Marketing Research, 2012"
+    url: https://faculty.wharton.upenn.edu/wp-content/uploads/2011/11/Virality.pdf
+    context: "6,956 New York Times articles, e-mail sharing"
+    strength: moderate
+    checked: true
+  threat:
+    stage: stop
+    do: "Let a real danger or loss be visible in the first sentence, when the page supports it."
+    avoid: "Deaths or disasters as the hook (channel rule) and any invented danger."
+    finding: "Each extra negative word in a headline of average length raised the click rate by 2.3%; each positive word lowered it by 1.0%."
+    source: "Robertson et al., Nature Human Behaviour, 2023"
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10202797/
+    context: "randomized news headline tests, clicks"
+    strength: strong
+    checked: true
+  open_task:
+    stage: stay
+    do: "Start something with a visible end - a countdown, a board with empty places - and finish it."
+    avoid: "Stretching the wait, or ending without the last piece."
+    finding: "Meta-analysis: people tend to resume an interrupted task. The better-known claim that unfinished things are remembered better did not hold up."
+    source: "Ghibellini & Meier, Humanities and Social Sciences Communications, 2025"
+    url: https://ideas.repec.org/a/pal/palcom/v12y2025i1d10.1057_s41599-025-05000-w.html
+    context: "lab tasks people did themselves, not videos they watched"
+    strength: moderate
+    checked: true
+  human_scale:
+    stage: stay
+    do: "Give every huge number one thing the viewer has held, walked or waited for."
+    avoid: "A second big number as the explanation of the first."
+    finding: "Comparisons with familiar things improved understanding of numbers, and the gain was still there after six weeks."
+    source: "Riederer, Hofman & Goldstein, CHI 2018"
+    url: https://www.microsoft.com/en-us/research/?p=594019
+    context: "over 1,000 participants reading numbers"
+    strength: strong
+    checked: true
+  isolation:
+    stage: stay
+    do: "Make exactly one moment different from everything around it: one silence, one flash, one number."
+    avoid: "Making every beat loud. Then nothing stands out."
+    finding: "An item that differs from its surroundings is remembered better than the rest."
+    source: "Von Restorff effect; Fabiani & Donchin, 1995"
+    url: null
+    context: "memory for lists in the lab"
+    strength: moderate
+    checked: false
+  awe:
+    stage: share
+    do: "Show something so large or old that the viewer has to rethink their own place."
+    avoid: "The words amazing, incredible, mind-blowing. Show it instead."
+    finding: "One standard deviation more awe: 30% higher odds of making the most e-mailed list."
+    source: "Berger & Milkman, Journal of Marketing Research, 2012"
+    url: https://faculty.wharton.upenn.edu/wp-content/uploads/2011/11/Virality.pdf
+    context: "6,956 New York Times articles, e-mail sharing"
+    strength: strong
+    checked: true
+  share_value:
+    stage: share
+    do: "Leave the viewer with one sentence they can say at dinner and be right."
+    avoid: "A takeaway that needs the whole video to make sense."
+    finding: "One standard deviation more practical value: 30% higher odds of making the most e-mailed list."
+    source: "Berger & Milkman, Journal of Marketing Research, 2012"
+    url: https://faculty.wharton.upenn.edu/wp-content/uploads/2011/11/Virality.pdf
+    context: "6,956 New York Times articles, e-mail sharing"
+    strength: strong
+    checked: true
+  strong_end:
+    stage: share
+    do: "Put the best picture or line in the last seconds and stop right after it."
+    avoid: "An outro, a request to subscribe, a summary."
+    finding: "People judge an experience mostly by its peak and its end, and hardly by its length."
+    source: "Kahneman et al., 1993 (peak-end rule)"
+    url: null
+    context: "unpleasant and pleasant experiences in the lab"
+    strength: moderate
+    checked: false

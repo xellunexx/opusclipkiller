@@ -1,0 +1,66 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "solar-flare-magnetic-reconnection",
+  "title": "Solar Flares: Power the Whole World?",
+  "hook_text": "{q:energy|the whole world for 20,000 years}. Why?",
+  "beats": [
+    {
+      "text": "{q:energy|In just minutes, a flare on the Sun can release enough energy to power the whole world for 20,000 years}. Why? Scientists blame magnetism.",
+      "footage": "solar flare"
+    },
+    {
+      "text": "The easy guess is fire. But the Sun is not burning like wood.",
+      "footage": "sun surface"
+    },
+    {
+      "text": "{q:plasma|Plasma forms when a gas has been energized enough to break apart its atoms}.",
+      "footage": "sun surface closeup"
+    },
+    {
+      "text": "{q:sensitive|This energetic, fluid-like material is exquisitely sensitive to magnetic fields}. So the field carries stored energy.",
+      "footage": "sun magnetic field"
+    },
+    {
+      "text": "Then the turn: {q:convert|plasmas throughout the universe undergo magnetic reconnection, which rapidly converts magnetic energy into heat and acceleration}.",
+      "footage": "magnetic reconnection"
+    },
+    {
+      "text": "Here is the snap. {q:vacuum|Pressure from the magnetic fields around the energy vacuum causes the vacuum to implode}.",
+      "footage": "solar eruption"
+    },
+    {
+      "text": "So a flare is not fire. It is magnetic energy becoming heat and speed. Now watch the next flash.",
+      "footage": "solar flare"
+    }
+  ],
+  "facts": [
+    {
+      "id": "energy",
+      "quote": "In just minutes, a flare on the Sun can release enough energy to power the whole world for 20,000 years.",
+      "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+    },
+    {
+      "id": "plasma",
+      "quote": "Plasma forms when a gas has been energized enough to break apart its atoms, leaving a motley of negatively charged electrons and positively charged ions existing side-by-side.",
+      "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+    },
+    {
+      "id": "sensitive",
+      "quote": "This energetic, fluid-like material is exquisitely sensitive to magnetic fields.",
+      "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+    },
+    {
+      "id": "convert",
+      "quote": "From flares on the Sun, to near-Earth space, to black holes, plasmas throughout the universe undergo magnetic reconnection, which rapidly converts magnetic energy into heat and acceleration.",
+      "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+    },
+    {
+      "id": "vacuum",
+      "quote": "Pressure from the magnetic fields around the energy vacuum causes the vacuum to implode, which quickly releases immense amounts of energy at a predictable rate.",
+      "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+    }
+  ],
+  "description": "Why are solar flares so powerful? NASA research points to magnetic reconnection, where magnetic energy becomes heat and acceleration.",
+  "tags": ["space", "sun", "solar flares", "magnetism", "science"]
+}

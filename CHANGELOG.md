@@ -1,0 +1,1045 @@
+# creator-tools changelog
+
+Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
+
+## 2026-12-16: flight path for `mode_b` (`flight` block, `studio/flight.py`)
+Operator order "go" on three stills, then "Build it". One Short rendered, not uploaded.
+- **Why:** Voyager has almost no usable NASA clips (the clip search ran 15+ minutes without an opening shot), and the
+  zoom-out ladder was the only drawn format.
+- **New:** seven drawn scenes (silence, route, signal, bubble, relay, history, return) timed on spoken words; the last
+  scene runs into the first frame. Positions from JPL Horizons, stored in `studio/flight_data/voyager-1.json` by
+  `scripts/fetch_flight_data.py`; a render makes no network call for them. Years on screen must be in the fact's quote
+  and in the voice. Frames are drawn in parallel processes. No clip search and no Ollama for a flight Short.
+- **Publishing:** the description names the illustration and its data source, as for ladders.
+- **QC caught and fixed:** render 20261215T231923Z failed `LADDER_HOLD:11.50s` (bubble, relay and history shared one
+  view) and opened at luma 24/255. The relay now follows the light, history starts close and pulls back, the opening is
+  brighter; a test holds both. Render 20261215T232259Z: QC passed, craft 86/100, longest hold 7.5 s, opening luma 74.
+- **Measured:** 36.1 s Short rendered in 2 min 33 s, voice included.
+- **Not done:** only Voyager 1; the bubble is drawn round and at the distance of the 2012-08-25 crossing.
+
+## 2026-12-15: idea engine for `mode_b` (`studio ideas`, `idea` block in the script, `idea_gate`)
+Branch `feat/idea-engine`, operator order "да, вгради го" (build it in, deeper viewer psychology, no endless sameness).
+Nothing was rendered or published.
+- **Illness:** the writer picked one topic and nothing competed with it; every gate judged how a script was written,
+  none judged the idea. The only anti-repeat gate (`diversity.check_diversity`) looked at zoom-out ladders alone, and 5
+  of the 6 pillars recommended a ladder, so `studio plan` itself steered to the same format.
+- **Library `studio/ideas.yaml`:** 12 lenses (kinds of story) and 10 levers (reasons to stop, stay, share), each lever
+  with finding, source, context and `checked`. 8 were read at the source on 2026-12-15; `isolation` and `strong_end` come from the
+  operator's notes and are marked unchecked. None was measured on Shorts. Two claims of the notes were corrected: the
+  six-week effect of Riederer et al. 2018 is comprehension, not recall; sadness lowers e-mail sharing but is not shown
+  to lower clicks. Left out: Zeigarnik memory effect, omission-MMN, colour priming.
+- **`studio ideas --channel mode_b`** (read-only): free and resting lenses, levers, what to avoid, and each lens
+  against this channel's own median "stayed to watch" (2 videos of at least 100 analytics views before any verdict).
+- **Gate `studio/ideas.py: problems`** in `studio check` and `studio render`, switch `Channel.idea_gate` (on for
+  `mode_b`; remove the line to roll back; `--no-idea-gate` for one operator run). Refuses: no `idea` block, fewer than
+  5 openings / 4 lenses / 3 ways of opening, openings that are one idea reworded, a copied library example, a chosen
+  opening beat 1 does not speak, and a repeated lens, subject, ladder, way of opening, lever set or first sentence.
+- **`diversity`:** pillar keywords match whole words ("ring" matched "during"); `recommend_next_theme` no longer
+  recommends a ladder within 2 uploads of one.
+- **Measured:** full suite 421 passed, 4 skipped (406 before). On a copy of the real ledger: 11 of 12 lenses free, `zoom_out` rests 4 uploads. The
+  last upload's script sent through again: 5 new refusals next to the 2 existing ones. A new Voyager script
+  (`studio_data/scripts/mode_b/2026-12-15-voyager-lost-its-words.json`) passes every check.
+- **Not measured:** whether any lens or lever raises "stayed to watch" here; the Voyager script's footage and render.
+
+## 2026-12-15: zoom-out ladder drawn by hyperframes (`ladder_renderer: hyperframes` on `mode_b`)
+Branch `claude/viral-shorts-overhaul-5f8f4e` (worktree), operator orders "Yes, try it" (one-jump spike) and "Port it
+now"; design choice "Keep as a switch". Nothing was published; the Short already on YouTube is untouched.
+- **Why:** the spike of the Earth-to-Jupiter jump looked clearly better than the painter (lit spheres, light at the
+  limb, star streaks) at 79 ms a frame against 65 ms.
+- **Split of work:** `studio/ladder.py` decides, the renderer draws. New `Painter.state(t)` returns one frame as plain
+  data in screen pixels (camera, bodies, drawing steps under / over the bodies, HUD steps, flash, shake, plus `fx` /
+  `glow` hints that only the richer look uses). `Painter.frame(t)` now draws exactly that state; `studio/hf.py` writes
+  the same states to `data.js` and `studio/hf/film/scene.js` draws them (WebGL for sky, stars, galaxy and bodies; 2D
+  canvas for the drawing steps). The page has no clock and no numbers of its own.
+- **Switch:** `Channel.ladder_renderer` (`painter` default, `hyperframes` set for `mode_b` in `channels.yaml`). With
+  `hyperframes`, `studio render` checks the tools in preflight (before the voice) and a failed render stops with
+  `HYPERFRAMES_*`; the painter is never used as a silent fallback. Receipt: `ladder.renderer`, `ladder.hyperframes`.
+- **Tools:** `studio/hf/package.json` + lock pin hyperframes 0.10.44 (Apache-2.0), three 0.187.0 (MIT), gsap 3.15.1
+  (GSAP standard no-charge licence); 129 packages, all from registry.npmjs.org with sha512. Install once per checkout:
+  `npm ci --ignore-scripts --prefix studio/hf` (`node_modules` is git-ignored, about 136 MB). hyperframes keeps its
+  headless Chrome in `~/.cache/hyperframes` (291 MB). Telemetry is off for every run (`HYPERFRAMES_NO_TELEMETRY=1`).
+  **The main checkout needs that install before it can render a ladder with this setting.**
+- **Painter fix found by the spike:** a body wider than 2,600 px on screen was not drawn, so the next body popped in
+  late; `_sprite` now scales only the part in view (`WHOLE_SPRITE_PX`).
+- **Measured, painter unchanged otherwise:** 59 of 59 sampled frames (holds, zooms, arrivals, count, unit break,
+  marker, snap back) hash identical to the painter before the port.
+- **Measured, hyperframes:** real `studio render --channel mode_b`, render
+  `mode_b-zoom-out-earth-to-galaxy-scale-20261215T023056Z`: 1,262 frames planned = 1,262 rendered at 1080x1920; state
+  3.9 s + render 48.2 s (other runs 50-71 s); 42.1 s, 16.5 MB; -14.2 LUFS, true peak -1.3 dBTP; QC passed; longest
+  hold 7.0 s; viral-craft 88. Frame sync: the 8 hit flashes start on video frames 0, 186, 270, 539, 632, 799, 960,
+  1134, exactly where the state says. Two runs of the page, lossless PNG, 15 frames of a zoom: largest difference 1
+  of 255 on at most 12 pixels; the MP4s are not bit-identical (parallel encode chunks, median MSE 0.15).
+- **Side effect found and fixed:** hyperframes honours each step's alpha; the painter drops it in the picture layer
+  (an RGBA draw on an RGBA image does not blend), so its marks pop on at full strength. With true fades the longest
+  hold first measured 9.0 s (the QC limit); glow hints on orbit rings and rulers brought it back to 7.0 s. The painter's
+  own behaviour was left as it is (its look was the approved one). Not measured: the painter's time on the whole film
+  today; how the new look holds viewers.
+- **Tests:** new `tests/test_studio_hf.py` (22; three start the real renderer and are skipped where the tools are not
+  installed). Full suite **350 passed**.
+- **Merged into `main`** (fast-forward to `c792f0c`, operator order "Yes, merge it") and the tools installed in the
+  main checkout (`npm ci --ignore-scripts --prefix studio/hf`: 77 packages, `hf.problems()` empty). Run from the main
+  checkout afterwards: 350 tests pass with none skipped (the three real-renderer tests ran there), `studio check` of
+  the zoom-out script ok, `studio audio-pack` ok with 26 tracks. Not pushed. Not measured: a full 42 s ladder render
+  from the main checkout (the render above was made in the worktree).
+
+## 2026-12-14: zoom-out Short "Zoom Out Until Earth Disappears" uploaded (private, scheduled)
+- **Upload (operator order "Upload it", scheduled on "Yes, schedule it"):** render `mode_b-zoom-out-earth-to-galaxy-scale-20261214T002641Z` -> video `RN2aEosdimg` on the pinned `mode_b` channel, upload `up-4220f4eb40be`, private, `publishAt` 2026-12-16T20:00:00Z. `studio sync --channel mode_b` (read-only) afterwards: ledger `PRIVATE_SOAKING`, live privacy `private`.
+- **Why it was scheduled:** `studio publish` at 2026-12-14T00:38Z refused it with "daily cap reached (1/1)" (previous upload claimed 2026-12-13T23:11:47Z); the gate was left as it is and the upload ran after the gap opened.
+
+## 2026-12-14: zoom-out ladder, a drawn scale format for `mode_b` (`studio render` makes it from a script's `ladder` block)
+Branch `claude/viral-shorts-overhaul-5f8f4e` (worktree), operator order "Yes, build it in". Nothing was published.
+- **Why:** operator, 2026-12-14: the Sun close-ups repeat and "give no notion of the cosmic scale/magnitude"; asked
+  for something that shows scale with a "hype build up on every magnitude of measurement".
+- **Script field `ladder`** (`studio/script.py`: `Rung`, `Ladder`; mode_b only, not together with `compare`): 4-12
+  rungs of kind body / fill / orbit / ruler / star / galaxy. The script types no size: a rung's `figure` must be a
+  piece of its fact's quote AND be spoken through a `{q:...}` clause, in rung order; `studio/ladder.py` reads the size
+  from it (kilometers directly, "11 times" through `of`, any other unit through an earlier ruler that `defines` it).
+  Labels and notes may hold no digit and no number word. Beat rules unchanged (each beat still carries `footage`).
+- **Renderer `studio/ladder.py`:** one continuous zoom on a log scale; every camera arrival is pinned to the aligned
+  start of the spoken word; magnitude chips (THOUSAND ... LIGHT-YEARS) light up when first spoken; a fill rung runs a
+  counter; a round scale bar changes unit once a ruler defined one; the last 0.5 s snaps back to the first rung (loop).
+- **Pictures:** a body's `picture` is a NASA Image Library id, fetched through `rights.assess_nasa_record` (refused
+  record = no drawing); `find_disc` refuses a picture that is not one whole disc with a clear edge. Bodies without a
+  picture and the galaxy are drawn, tagged ILLUSTRATION on screen, and `publish.build_snippet` adds "Illustrations
+  drawn by this channel: ..." to the description (operator choice "Draw, tag as illustration").
+- **Sound:** 17 synthesized CC0 effects added to the pack (`sfx_ladder_riser_1..8`, `sfx_ladder_note_1..8`,
+  `sfx_ladder_count`); `studio audio-pack --build`: 26 of 26 verify, the 9 older hashes unchanged.
+  `ladder.plan_cues`: a build-up that ends on each arrival, a sub hit and a rising note, each louder than the last.
+- **Gates:** `ladder.problems` runs in `studio check` and in render preflight. `qc.ladder_checks` replaces
+  `qc.mode_b_checks` for a ladder (those measure cut footage): `LADDER_FRAMES` (planned = rendered), `LADDER_HOLD`
+  (picture looks the same longer than `ladder.MAX_HOLD_SEC` = 9 s; measured 7.5 s on the prototype, 7.0 s on this
+  render), `TRUE_PEAK`. `qc.check`, the audio allowlist and the evidence gate are untouched. The frame checker
+  (Ollama) is not required for a ladder render: no footage is picked.
+- **Measured, real `studio render --channel mode_b`** (`studio_data/test_scripts/v2/zoom-out-earth-to-galaxy.json`,
+  render `mode_b-zoom-out-earth-to-galaxy-scale-20261214T002641Z`): `studio check` ok, craft 92; 1,260 frames planned
+  = 1,260 rendered; 42.0 s, 12.3 MB; -14.2 LUFS, true peak -1.8 dBTP; QC passed; 37 cues on `cosmic_tension_pulse`;
+  viral-craft score 88 ("viral-ready"). Effects stem, first 0.25 s of the 7 hits: -16.2, -15.5, -14.7, -13.6, -12.8,
+  -12.2, -11.3 dB; last 0.3 s of the build-ups: -29.4 ... -21.8 dB (both rise at every jump). Not measured: how it
+  sounds to a person; a second ladder script (only this one was rendered).
+- **Known rough edge:** a two-line caption touches the lower edge of a full-size body (seen on the Sun frame).
+- **Tests:** `tests/test_studio_ladder.py` (45); `test_studio_viral_audio` pack list updated for the 17 sounds.
+  Full suite **328 passed**.
+- **Merged into `main`** (fast-forward to `2b68106`, operator order "Yes, merge it"); run from the main checkout
+  afterwards: 328 tests pass, `studio audio-pack` 26 of 26, `studio check` of the zoom-out script ok. Not pushed.
+  Not yet rendered from the main checkout (the render above was made in the worktree).
+
+## 2026-12-14: showcase Short "The Sun Twists Its Own Magnetic Field Into Knots" uploaded (private, scheduled); renders named after their topic
+- **Upload (operator order "upload it"):** render `mode_b-sun-magnetic-field-twists-until-it-snaps-20261213T220236Z`
+  -> video `CECqHYTix-A` on the pinned `mode_b` channel, upload `up-effd648a9d92`, private, `publishAt`
+  2026-12-15T20:00:00Z (the channel's `scheduled_publish_at` soak). `studio sync --channel mode_b` (read-only)
+  afterwards: ledger `PRIVATE_SOAKING`, live privacy `private`.
+- **How it got to the main ledger:** the render was made in the worktree, whose git-ignored `studio_data` has no
+  channel sign-in. Its directory and its `renders` row were copied into the main `studio_data` by a one-off script
+  (refuses an existing id or a non-`QC_PASSED` row; re-hashes video, `script.json` and `expanded.json` after the
+  copy), then `studio publish` ran from the main checkout with all its own gates. The branch was merged into `main` afterwards
+  (fast-forward, operator order "Yes, merge it"); on `main`: 283 tests pass, `studio audio-pack` 9 of 9, not pushed.
+- **Render file name:** `cli.video_name(topic_key)`; a render's video is `<topic_key>.mp4`, not `final.mp4` for
+  every render (operator, 2026-12-14). The ledger stores the full path, so older renders keep working. Unit test
+  added; not yet run through a full render.
+- **Tests:** full suite **283 passed**.
+
+## 2026-12-13: Viral craft v2 for `mode_b` Shorts (voice chain, synthesized CC0 audio pack, camera moves, kinetic captions, viral-craft score)
+Branch `claude/viral-shorts-overhaul-5f8f4e` (worktree). Nothing was published. Voice chain, mix, camera moves,
+grade, kinetic captions and the score floor are per-channel switches that default to off; `mode_b` turns them on in
+`studio/channels.yaml`, `original` is unchanged. Not behind a switch: the frame-exact segments and the footage
+picker's brightness floors (both apply to every NASA-footage render).
+
+- **Illness found by measurement (2026-12-13 Sun render, `mode_b-sun-equator-spins-faster-than-poles-20261213T194622Z`):**
+  one mono voice and nothing under it; 9 pauses over 0.25 s (4.83 s in all, the longest 1.02 s) plus 0.60 s of
+  silence after the last word; no shot moved; first frame luma 41 of 255 in the picture area; captions static; ending
+  closed the thought. Viral-craft score of that render, computed from its own files: **47 / 100 ("bleak")**.
+- **Bug fixed, cut drift (`VISUAL_HOLD:29.35s` on that render):** `-t 1.567` let ffmpeg write a 48th frame for a
+  planned 47, so 7 of 16 segments ran one frame long (975 frames planned, 982 rendered) and QC sampled both sides of
+  each planned cut inside one shot. `media.frame_count` + `-frames:v N` now pin the count in
+  `media.render_video_segment`, `media.render_image_segment` and `assemble.render_native_vertical_segment`.
+- **Bug fixed, worktree render:** `config.VENV_PY` falls back to the running interpreter when the checkout has no
+  `.venv` (a git worktree), so the voice child process no longer dies after the render directory is made.
+- **Bug fixed, `studio source` under a redirected cp1251 console:** `cli._out` prints UTF-8 (a page's `³` raised
+  `UnicodeEncodeError`, the command printed nothing).
+- **Pillar 1, script doctrine:** `studio/themes/mode_b.md` rewritten around six beats (`hook`, `setup`, `twist`,
+  `mechanism`, `payoff`, `loop`), 28-38 s. `Beat.role` (optional) in `studio/script.py`; `"twist"` is the one the
+  render acts on. Evidence gate untouched: numbers are still whole `{q:...}` clauses.
+- **Pillar 2, voice:** `scripts/tts.py --plan` speaks one WAV per beat in one process. `studio/voice.py`:
+  `make_voice_beats` (per-beat tempo: hook x1.03, twist x0.97, loop x1.02 of the channel speed), `tighten_dead_air`
+  (inner pauses over 0.18 s cut to 0.09 s, 10 ms raised-cosine splice), `trim_edges`, `join_beats` (0.10 s between
+  beats, 0.19 s before the twist, no tail). Vocal chain in `studio/mixer.py` (`highpass=f=85`, -2.5 dB at 300 Hz,
+  +3 dB at 4.2 kHz, +1.5 dB shelf at 10 kHz, `acompressor=threshold=-18dB:ratio=3.5:attack=5:release=60:makeup=4`).
+  Channel voice `am_fenrir` at 1.15 (9-voice audition, measured: pitch range 13.9 semitones vs 8.5 for `am_michael`).
+  `script.pace` scales the length estimate for the chain (measured: 37.09 s predicted, 37.16 s spoken).
+- **Pillar 3, audio:** `studio/sfxsynth.py` synthesizes the studio's own pack with numpy only (no samples, no
+  downloads): beds `cosmic_tension_pulse`, `mystery_reveal_bed`, `economic_pulse_bed`; effects `sfx_sub_drop`,
+  `sfx_whoosh_fast`, `sfx_riser_tension`, `sfx_text_pop`, `sfx_glitch_snap`, `sfx_heartbeat_thump`. Files in
+  `studio_data/audio/`, registered as `CC0` with their SHA-256 in `studio/music_library.yaml` (new `kind: music|sfx`
+  key); `studio audio-pack [--build]` verifies or rebuilds them. `audio.get_track(id)` fails closed;
+  `select_track(mood)` never returns an effect. `mixer.plan_cues`: sub drop at 0.02 s, whoosh peaking on each beat
+  change, heartbeats then a riser that ends on the twist, sub drop + snap on the twist, a tick on each number badge.
+  `mixer.master_mix`: one stereo 48 kHz mix, bed ducked 6.8 dB under the voice (bounded at 8 dB by `mix=0.6`),
+  about 19 dB below it; QC now checks every bed and effect hash against the library file.
+- **Pillar 4, picture:** `studio/look.py`: `plan_moves` (every shot pushes in or pulls out 1.00-1.10; a shot with a
+  number or the twist punches in to 1.15), `final_filter` (`eq=contrast=1.10:saturation=1.22:brightness=0.02`,
+  `unsharp=5:5:0.6:3:3:0.0`, `vignette=PI/5`, a 4-frame flash on frame 0 and on the twist only), applied in the final
+  encode so QC's cut measurements still run on ungraded frames. `footage.opening_start` adds first-frame brightness
+  to its score and a clip that only opens dark is kept as a fallback while up to 2 more are tried. Every other shot
+  has a floor too (`SHOT_MIN_LUMA = 0.06`, `footage.shot_is_dim`): the first showcase render ended on a particle
+  simulation on black (band luma 0.042, luma 9 of 255 at the loop seam) because only the opening was guarded.
+- **Pillar 5, captions:** `assemble.build_ass(..., kinetic=True, badges=...)`: pop-in on every new line
+  (`\fscx92 -> 104 -> 100`), gold `#FFD400` spoken word, orange `#FF5A1F` and 110% for power words (numbers and turn
+  words), no line across a sentence end, black-on-gold hook box that pops in, and `plan_badges`: a stat badge with a
+  depleting bar for every quoted number, two rows so paired figures are read against each other. Default output is
+  byte-for-byte what it was. Font check: Arial Black is installed; Montserrat, Anton, Bebas Neue are not.
+- **Pillar 6, score:** `studio/craft.py`, Viral Craft & Retention Score 0-100. Script half in `studio check`
+  (hook, first line, twist, re-hooks, causal spine, loop, length); measured half in `studio render` (dead air, picture
+  rhythm, first frame, loudness, bed and effects, captions, camera moves). Each lost point names its fix.
+  `Channel.craft_min_score` refuses a script or render under a floor (`mode_b`: 70).
+- **Tests:** 89 new in `tests/test_studio_viral_audio.py`, `tests/test_studio_viral_picture.py`,
+  `tests/test_studio_viral_craft.py`. Full suite: **282 passed** (`python -m unittest discover -s tests`; was 193).
+- **Showcase render (measured, not uploaded):** `studio_data/test_scripts/v2/sun-magnetic-twist.json` ("The Sun
+  twists until it snaps") -> `studio_data/renders/mode_b-sun-magnetic-field-twists-until-it-snaps-20261213T220236Z/final.mp4`.
+  QC passed, no problems. Old Sun render -> new: viral-craft score 47 -> 97; pauses over 0.25 s 9 -> 0; silence
+  after the last word 0.60 s -> 0.00 s; audio mono voice -> stereo voice + bed + 15 effect cues (hit at 0.02 s, riser
+  5.22 s ending on the twist at 7.02 s); bed ducks 6.5 dB under the voice; loudness -14.2 -> -14.1 LUFS, true peak
+  -1.9 dBTP both; shots 16 (mean 2.03 s) -> 19 (mean 1.94 s); moving shots 0 -> 19 with 5 punch-ins and 2 flashes;
+  frames planned vs rendered 975 / 982 -> 1104 / 1104; picture luma at 0.2 s 41 -> 90 of 255; stat badges 0 -> 5;
+  footage fits 14 of 16 -> 19 of 19. An earlier render of the same script (`...-20261213T211227Z`) is the one whose
+  black last shot led to the every-shot brightness floor; after the fix the last shot reads luma 117.
+- **Not done / not measured:** nobody has listened to the mix or watched the Short yet; the voice was chosen by
+  measured pitch range and presence, not by ear. `OPENING_MIN_LUMA` is a first setting, not a calibration. The NASA
+  page's flare sentence is glued to its photo credit by the page extractor ("...hydrogen bombs.NASA/SDO"), so that
+  quote is unusable; the extractor was left alone. The retention effect on real viewers is not measured (nothing was
+  uploaded). The showcase topic overlaps `2026-12-09-solar-flare-magnetic-snap`; it is a comparison piece, and
+  publishing it is the operator's call.
+
+## 2026-12-13: YouTube Supremacy Slice 4 (Hook Punch Gate, Peak-Window Scheduling, Hashtags & `original` Visual Overhaul) + Slice 5 (Closed-Loop Winner Multiplier, Experiment Engine & Weekly Compilation Planner)
+- **Slice 4 (Retention Gates, Peak-Window `publishAt` per Xel `D5=A`, Hashtags & `original` Shifted Charts):**
+  - Added `beat1_punch_problems(script)` (`BEAT1_TOO_LONG` when Beat 1 `> 4.2s` or `> 14` words) and `loop_seam_problems(script)` (`LOOP_SEAM_SIGNOFF` / `LOOP_SEAM_TOO_LONG` > 10 words) in `studio/script.py`, wired into `validate(..., enforce_beat1_punch=...)` and `studio/cli.py::_prepare`.
+  - Added optional backward-compatible Slice 4 switches to `Channel` in `studio/config.py` (`enforce_beat1_punch`, `soak_mode`, `schedule_peak_hour_utc`, `append_hashtags`, `hashtags`, `notify_subscribers`, `original_v2_hook`).
+  - Added `next_peak_publish_at(now, *, min_soak_hours=24.0, target_hour_utc=20)` in `studio/publish.py`, `soak_mode == "scheduled_publish_at"` (`publishAt` on private upload) + `notify_subscribers` handling in `publish_render`, and targeted `#shorts` + niche hashtags in `build_snippet` strictly respecting `MAX_DESC_BYTES = 4900`.
+  - Shifted `studio/charts.py` layout (`TITLE_Y = 640`, `AX_TOP = 740`), added dynamic non-text animated progress/delta accent bars and glow halo transitions across `counter`, `line`, `compare`, and `card`, parameterized `frame_check(fig, *, hook_kind="original")`, and added `original_v2` hook band support in `studio/assemble.py` + `studio/cli.py` with zero `IN_HOOK_BAND`/`OVERLAP` collisions and zero regressions on existing `original` hook tests.
+  - Added adversarial Rule J tests in `tests/test_studio_retention_gates.py`.
+- **Slice 5 (Closed-Loop Winner Multiplier, Experiment Engine & Weekly 4-6m Compilation Planner per Xel `D7=A`):**
+  - Created `studio/experiments.py` with `score_video(snap)` (composite 0..100 Supremacy Score across stayed rate, AVP, engagement, and sub conversion), `recommend_next_arm(ledger, channel)` (balanced `SHORT`/`STANDARD` exploration below 6 settled videos, 70/30 exploit/explore at `>= 6`), `plan_compilation(ledger, channel, *, min_sec=240.0, max_sec=360.0)` (weekly 4-6 min long-form compilation selector), and `channel_report(ledger, channel)`.
+  - Added `settled_experiments(channel)` and `settled_video_candidates(channel)` query helpers in `studio/ledger.py`.
+  - Wired `studio report [--channel]`, `studio next-arm --channel <ch>`, and `studio compile-plan --channel <ch> [--min-sec] [--max-sec]` in `studio/cli.py`.
+  - Added adversarial Rule J tests in `tests/test_studio_experiments.py`.
+
+## 2026-12-13: YouTube Supremacy Slice 2 (Audio Supremacy) + Slice 3 (NASA SVS Footage, Ollama Cache & Preflight)
+- **Slice 2 (Audio Supremacy, per Xel `D4=A`):**
+  - Unified `-2.0 dBFS` 192 kHz true-peak limiter ceiling (`DEFAULT_TRUE_PEAK_DB = -2.0`) across BOTH `original` and `mode_b` in `studio/assemble.py` and `studio/cli.py`, eliminating `+0.6 dBTP` clipping on `original`.
+  - Enforced `TRUE_PEAK <= -1.0 dBTP` for BOTH channels in `studio/qc.py` and added backward-compatible `audio_inputs` provenance validation (preserving `expected_audio_inputs=1` legacy behavior).
+  - Added strict SHA-256 allowlist module `studio/audio.py` (`RightsError("AUDIO_NOT_ALLOWLISTED")`, `AudioTrack`, `select_track`, `verify_track`, `validate_audio_inputs`), `studio/music_library.yaml` (`YT_AUDIO_LIBRARY` / `CC0` only), optional `Channel.music_mood` and `Channel.sfx_enabled` in `studio/config.py`, and sidechain-ducked `assemble.mix_audio_bed(...)` preserving voice duration within `<= 0.05s`.
+  - Added adversarial Rule J tests in `tests/test_studio_audio.py`.
+- **Slice 3 (`mode_b` NASA SVS Native-9:16 Footage, SQLite Frame Verdict Cache & Fail-Fast Ollama Preflight, per Xel `D3=A`):**
+  - Added keyless NASA SVS adapter `studio/svs.py` (`search(query, *, vertical_first=True, limit=30)`) prioritizing native `1080x1920` vertical animations first.
+  - Allowlisted `nasa_svs` ONLY (no ESO/JPL per `D3=A`, `strip_audio_always: true`) in `studio/rights_policy.yaml` and added `assess_svs_record()` in `studio/rights.py`.
+  - Added `vision.ensure_ready(timeout=3.0)` (`OllamaUnavailable`), `vision.prompt_hash()`, and fail-fast `OLLAMA_UNREACHABLE` preflight at the start of `cmd_render` in `studio/cli.py` BEFORE creating any render directory.
+  - Added additive SQLite `frame_verdicts(asset_key, t_bucket, prompt_hash, verdict_json, checked_at)` table + `get_frame_verdict`/`put_frame_verdict` helpers in `studio/ledger.py`, raised `MAX_RECORDS_PER_QUERY = 30`, and wired SVS vertical-first search + verdict caching in `studio/footage.py`.
+  - Added full-frame `assemble.render_native_vertical_segment(...)` (unconditional `-an`, `sharp_coverage == 1.0`, optional subtle top-left `CAMERA`/`VISUALIZATION` provenance badge) and vertical coverage handling in `studio/qc.py`.
+  - Added adversarial Rule J tests in `tests/test_studio_svs_footage.py`.
+
+## 2026-12-13: YouTube Supremacy Slice 0 (ledger sync & manual-public policy) + Slice 1 (telemetry & retention ingestion)
+- **Slice 0 (`studio sync` & `allow_manual_public`):**
+  - Added `allow_manual_public: bool = True` to `Channel` in `studio/config.py`.
+  - Updated `hazards()` and `sweep_channel()` in `studio/publish.py` and added `reconcile_uploads(name, ch, ledger, *, apply=False)` so manual `PRIVATE_SOAKING` -> `PUBLIC_MANUAL` flips reconcile cleanly without halting while real hazards (`REJECTED`, `FAILED`, `REGION_RESTRICTED`, `CHANNEL` mismatch, or `PRIVACY_CHANGED` when disabled) still latch `halts`. External/manual YouTube uploads are reported in `external_uploads` without mutating `uploads`.
+  - Wired `python -m studio sync [--channel] [--apply]` in `studio/cli.py`.
+  - Updated `tests/test_studio_publish.py::Cadence::test_real_channels_wait_24_hours` (`24.0`, per Xel `D1=A`) and added adversarial sync tests in `tests/test_studio_sync.py`.
+- **Slice 1 (`studio telemetry` & retention drop-to-word mapping):**
+  - Added additive SQLite tables `video_telemetry_snapshots`, `video_retention_drops`, and `experiments` plus query/write helpers in `studio/ledger.py`.
+  - Added read-only `build_analytics_service(creds)` and `list_all_uploads(yt, channel_id)` (+ `ChannelAPI.list_uploads()`) in `studio/youtube.py`.
+  - Added `studio/telemetry.py` (`pull_channel_telemetry`, `map_retention_drops`, `redact_secrets`) handling 48h `PENDING_ANALYTICS` lag, 403 `SCOPE_MISSING` degradation, retention drop-to-word/shot mapping, and secret redaction.
+  - Wired `python -m studio telemetry [--channel] [--retention]` in `studio/cli.py` and added adversarial telemetry tests in `tests/test_studio_telemetry.py`.
+
+## 2026-12-10: daily mode_b Short "Earth Twists Hurricanes" rendered (QC passed, not uploaded; channel now halted)
+Scheduled "mode_b channel daily Short" run. No studio code changed (per the run notes). The Devin agent ended its turn
+without a reply twice while the render was running; Jarvis finished the close-out by hand (due check, sweep, this
+entry, stopping Ollama). No third agent run was started.
+- **Script:** `studio_data/scripts/mode_b/2026-12-10-hurricane-earth-rotation-spin.json`, topic
+  `hurricane-earth-rotation-spin` (new on this channel). 6 beats. `studio check` passed: 0 problems, narration
+  estimate 37.5 s.
+- **Numbers/evidence:** evidence gate ok, expanded sha `bda84ac7…67a8b3`. NASA page
+  `https://science.nasa.gov/earth/natural-disasters/hurricanes-typhoons/hurricanes-the-greatest-storms-on-earth/`
+  (snapshot sha256 `22849e75…b2c48`) proves heat and buoyancy, pressure/winds/moisture, the Coriolis spiral and air
+  curving right.
+- **First attempt failed:** folder `mode_b-hurricane-earth-rotation-spin-20261210T081205Z`, exit 1 after about 10
+  minutes, because the Ollama frame-gate server on 127.0.0.1:11434 was not running; every frame check failed closed,
+  so no footage was cleared. Not a studio bug. The partial folder was left in place. `ollama serve` was then started
+  by the run.
+- **Render `mode_b-hurricane-earth-rotation-spin-20261210T083353Z`: QC_PASSED** in the ledger, created
+  2026-12-10T09:28:58Z after about 55 minutes, exit 0. QC: 41.433 s, voice/audio 40.825 s, -14.2 LUFS, true peak
+  -1.9 dBTP, h264/aac, no problems, no black stretches. 13 shots, longest shot 3.767 s, longest visual hold 3.767 s,
+  sharp coverage 0.625 in every shot, no same-looking cuts. Receipt evidence ok.
+- **Upload:** no. `studio due --channel mode_b` said `due: false`: last claim 2026-12-09T06:41:02Z, next due
+  2026-12-10T22:41:02Z (40 h minimum gap). `studio publish` was not run.
+- **Sweep (`studio sweep`, 09:40 UTC):** mode_b 2 due: `f5maPLp4XdI` `hold_no_evidence`, stays private;
+  `l8LWu_8ww0w` (the 2026-12-09 solar flare Short) `halt` with `PRIVACY_CHANGED:public`. **mode_b is now halted**
+  (`SOAK_HAZARD`, halted_at 2026-12-10T09:40:36Z) and upload row `up-c37b6a29ed43` is `HAZARD`. original
+  `skipped: halted`. Nothing was published or made public by the sweep, and `studio resume` was not run. The
+  operator has to decide about the public solar flare video before mode_b can upload again.
+- **Cost:** 2 ledger-counted YouTube API units today, both mode_b from the sweep: `channels.list` 1, `videos.list` 1.
+  No `videos.insert` or `videos.update` units. Render/vision/voice used local compute only; monetary cost not
+  measured.
+- **Files changed:** the script above, the logged run files `studio_data/logs/20261210-render-modeb.cmd` and
+  `studio_data/logs/20261210-render-modeb-attempt2.cmd` plus their logs, this entry. Render artifacts and ledger rows
+  were generated by the studio. Ollama (`ollama serve`, started by this run) was stopped at the end.
+
+## 2026-12-10: daily original Short "Milk up 41%: Not Just the Cow" rendered (QC passed, not uploaded)
+Scheduled "original channel daily Short" run. PRIVATE-FIRST: nothing uploaded or made public for original; the channel remains
+halted for the eggs SOAK_HAZARD and `studio resume` was not run. No studio code changed (per the run notes).
+- **Script:** `studio_data/scripts/original/2026-12-10-milk-not-just-cow-price-spread.json`, topic
+  `milk-not-just-cow-price-spread` (new; prior original topics were eggs, coffee, rent and ground beef). 6 beats.
+  `studio check` passed: 0 problems, narration estimate 47.8 s. Milk was chosen over tomatoes because the tomato
+  evidence did not match the BLS field-grown series.
+- **Numbers/evidence:** BLS APU0000709112 milk: $2.91 Jan 2019 to $4.10 Oct 2026 (title expands to up 41%). BLS raw
+  sha256 `33bf3f2c…93f91`. 8 expansion slots checked (4 data, 4 quoted); evidence ok, drawn ok, expanded sha
+  `810fd8bd…60482`, drawn sha `e78c0782…403f`. USDA ERS page `https://www.ers.usda.gov/topics/animal-products/dairy`
+  proves rising US milk production and larger farms' lower unit costs;
+  `https://www.ers.usda.gov/data-products/price-spreads-from-farm-to-consumer` proves marketing services as a
+  substantial part of consumer food prices (labor, energy, raw commodities).
+- **Render `original-milk-not-just-cow-price-spread-20261210T083657Z`: QC_PASSED** in the ledger, created
+  2026-12-10T08:39:02Z, exit 0. QC: 50.067 s, voice/audio 49.475 s, -13.4 LUFS, h264/aac, no problems, evidence ok,
+  drawn ok. Not uploaded because original is halted (`SOAK_HAZARD`, video `3fLvVlPdSZM` found public on 2026-12-05);
+  this was QC-only, as instructed.
+- **Sweep (`studio sweep`, 09:40 UTC):** original `skipped: halted`. See the mode_b entry above for the mode_b result
+  (that channel is now halted too). The operator still needs to decide what to do about the public eggs video before
+  original can resume.
+- **Cost:** no original-channel API calls; run total 2 ledger-counted YouTube API units (mode_b sweep). Render/voice
+  used local compute only; monetary cost not measured.
+- **Files changed:** the script above, the logged run file `studio_data/logs/20261210-render-original.cmd` plus its
+  logs, this entry. Render artifacts and ledger rows were generated by the studio.
+
+## 2026-12-09: daily mode_b Short "Solar Flares Hide a Giant Snap" (scheduled run; rendered, uploaded private)
+Scheduled "mode_b channel daily Short" run. No studio code changed. The render and upload were run as logged background
+processes because the calling tool kills long synchronous commands; both exit codes were 0.
+- **Script:** `studio_data/scripts/mode_b/2026-12-09-solar-flare-magnetic-snap.json`, topic `solar-flare-magnetic-snap`
+  (new on this channel). 6 beats, no compare picture. `studio check` passed: 0 problems, narration estimate 39.7 s.
+- **Numbers/evidence:** the only viewer-facing number is 20,000 years, inside quote slots. 5 quote expansion slots,
+  evidence gate ok, expanded sha `9e8d78bc…dc3628`. NASA MMS page
+  `https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/`
+  (snapshot sha256 `ee99c90c…2711d`) proves the world-power number and magnetic reconnection converting magnetic energy
+  into heat and acceleration; `https://science.nasa.gov/sun/solar-storms-and-flares/` (snapshot sha256 `6211029d…58d2f`)
+  proves the equator/poles twisting and snap-and-reconnect mechanism.
+- **Render `mode_b-solar-flare-magnetic-snap-20261209T062503Z`: QC_PASSED** in the ledger, created
+  2026-12-09T06:40:12Z after about 15 minutes. QC: 42.167 s, voice/audio 41.475 s, -14.1 LUFS, true peak -1.9 dBTP,
+  h264/aac, no problems, no black stretches. 13/13 shots are NASA video, longest shot 3.833 s, longest visual hold
+  3.834 s, sharp coverage 0.625 in every shot, no same-looking cuts. Receipt fit: 13/13 MATCH; evidence ok.
+- **Upload:** yes, private by design. `studio publish` uploaded `l8LWu_8ww0w` (upload row `up-c37b6a29ed43`) at
+  2026-12-09T06:41:16Z to the pinned mode_b channel; status after the sweep is `PRIVATE_SOAKING`. Nothing was made
+  public by hand.
+- **Sweep (`studio sweep`, 06:43 UTC):** mode_b 1 due: old sun-corona upload `f5maPLp4XdI` `hold_no_evidence`, so it
+  stays private; original `skipped: halted`. Nothing was published or made public by the sweep.
+- **Cost:** 4 ledger-counted YouTube API units today: `channels.list` 2 (publish verify and sweep verify),
+  `videos.insert` 1, `videos.list` 1. No `videos.update` units. Render/vision/voice used local compute only; monetary
+  cost not measured.
+- **Files changed:** the script above, the logged run files `studio_data/logs/20261209-render-modeb.cmd` and
+  `studio_data/logs/20261209-publish-modeb.cmd` plus their logs, this entry. Render artifacts and ledger rows were
+  generated by the studio. No code changed.
+
+## 2026-12-09: daily original Short "Coffee up 122%: The Weather Chain" rendered (QC passed, not uploaded)
+Scheduled "original channel daily Short" run. PRIVATE-FIRST: nothing uploaded or made public for original; the channel remains
+halted for the eggs SOAK_HAZARD and `studio resume` was not run. No studio code changed.
+- **Script:** `studio_data/scripts/original/2026-12-09-coffee-import-weather-chain.json`, topic
+  `coffee-import-weather-chain` (new; prior original uploads/renders were eggs, ground beef and rent). 6 beats:
+  counter, card, line, card, card, card. `studio check` passed: 0 problems, narration estimate 36.9 s.
+- **Numbers/evidence:** BLS APU0000717311 coffee, 100%, ground roast, all sizes, per lb.: $4.17 Oct 2019 to $9.25
+  Oct 2026 (title expands to up 122%); the counter uses those endpoints and the line uses Jun 2024 to Oct 2026. BLS
+  raw sha256 `34b5d0ad…5382a` (cache fetched 2026-12-05T07:30:25Z). 7 expansion slots checked (4 data, 3 quoted);
+  evidence ok, drawn ok, expanded sha `dc7e5d3e…52dd9`, drawn sha `533ed87e…f3716`. USDA ERS page
+  `https://www.ers.usda.gov/data-products/charts-of-note/90186` (snapshot sha256 `ab81d0f4…c8f1`) proves minimal US
+  production and imports; `https://www.ers.usda.gov/data-products/charts-of-note/110079` (snapshot sha256
+  `239395e2…9813`) proves the 2023 Colombia fertilizer / Brazil drought upward-price-pressure chain.
+- **Render `original-coffee-import-weather-chain-20261209T064201Z`: QC_PASSED** in the ledger, created
+  2026-12-09T06:42:40Z. QC: 38.7 s, voice/audio 38.1 s, -13.3 LUFS, h264/aac, no problems, no black stretches,
+  evidence ok, drawn ok. Not uploaded because original is halted (`SOAK_HAZARD`, video `3fLvVlPdSZM` found public on
+  2026-12-05); this was QC-only, as instructed.
+- **Sweep (`studio sweep`, 06:43 UTC):** mode_b 1 due: `f5maPLp4XdI` `hold_no_evidence`, so it stays private;
+  original `skipped: halted`. Nothing was published or made public by the sweep. The operator still needs to decide
+  what to do about the public eggs video before original can resume.
+- **Cost:** same run total, 4 ledger-counted YouTube API units today: `channels.list` 2, `videos.insert` 1,
+  `videos.list` 1; no original-channel API calls and no `videos.update` units. Render/voice used local compute only;
+  monetary cost not measured.
+- **Files changed:** the script above, the logged run file `studio_data/logs/20261209-render-original.cmd` plus its
+  logs, this entry. Render artifacts and ledger rows were generated by the studio. No code changed.
+
+## 2026-12-06: daily mode_b Short "Auroras Glow Green. Why?" (scheduled run; rendered, not uploaded)
+Scheduled "mode_b channel daily Short" run, finished after the earlier agent stopped mid-run; no second render was started.
+PRIVATE-FIRST: nothing uploaded or made public.
+- **Script:** `studio_data/scripts/mode_b/2026-12-06-aurora-green-oxygen-light.json`, topic `aurora-green-oxygen-light`.
+  The surviving first render ran about 23 minutes and completed at 2026-12-06T07:34:53Z.
+- **Render `mode_b-aurora-green-oxygen-light-20261206T071159Z`: QC_PASSED** in the ledger. Re-measured with the
+  studio QC gates: 33.133 s, -14.2 LUFS, true peak -1.9 dBTP, h264/aac, 12 shots, longest shot/visual hold 3.633 s,
+  sharp coverage 0.625 in every shot, no black stretches, no audio gaps, no same-looking cuts. Contact sheet: 12/12
+  MATCH (model judgement).
+- **Numbers/evidence:** 4 of 4 distinct numbers in viewer-facing surfaces (60, 120, 100, 200) sit inside quote slots
+  and are proven from saved nasa.gov snapshots; no unproven numeric occurrence was found. `studio recheck` passed from
+  stored snapshots only, expanded sha `8628d21e…c1ba2c`. Sources: `https://science.nasa.gov/sun/auroras/`
+  (snapshot sha256 `99c4eb23…1a4141`, fetched 2026-12-06T07:02:24Z) proves the green altitude range and the solar-wind
+  energy mechanism; `https://eol.jsc.nasa.gov/Collections/EarthObservatory/articles/Green_Aurora_Seen_from_the_Space_Station.htm`
+  (snapshot sha256 `3caffb64…8a8ecc`, fetched 2026-12-06T07:03:40Z) proves emission when atoms return to their original state.
+- **Odd, not a gate failure:** no `asset_key` repeats across the 12 shots. Two adjacent Kennedy Space Center shots are
+  distinct assets but share the title "Aurora Borealis at Kennedy Space Center". The vision fit check looks generous on
+  indirect or abstract matches; most clearly, shot 11 is described as a red aurora over an industrial area while the line
+  says oxygen glows green, yet the model marked it MATCH.
+- **Sweep (`studio sweep`, 08:50 UTC):** mode_b 1 due: `f5maPLp4XdI` `hold_no_evidence`, so it stays private; original
+  `skipped: halted`. Nothing uploaded or made public by this run.
+- **Cost:** 2 YouTube API units in this finishing pass (`channels.list` 1, `videos.list` 1); 4 units total in today's
+  ledger including the earlier agent's sweep. No `videos.insert` or `videos.update` units. Render/vision/voice used local
+  compute only; monetary cost not measured.
+- **Files changed:** this entry; the render receipt in its folder and in the ledger gained `rechecked_at` from
+  `studio recheck`. No code changed.
+
+## 2026-12-06: daily original Short "rent / lease lag" rendered (QC passed); line-label placement fixed
+Scheduled "original channel daily Short" run. PRIVATE-FIRST: nothing uploaded or made public.
+- **Script:** `studio_data/scripts/original/2026-12-06-rent-lease-lag-index.json`, topic `rent-lease-lag-index`
+  (new; only eggs had an upload row and ground beef was used in a render). 6 beats: counter, card, line, card, card, card.
+  `studio check` passed after exact-quote and length corrections: 0 problems, narration estimate 50.0 s.
+- **Numbers/evidence:** BLS CUUR0000SEHA rent of primary residence, 330.6 Jun 2019 -> 451.5 Oct 2026,
+  with Apr 2025 433.0 marked; title/hook/description expand to 37%. Federal Reserve Monetary Policy Report June 2025
+  quotes housing inflation "4.2 percent" vs "5.7 percent" and the market-rent lag mechanism. 6 expansion slots checked
+  (4 data, 2 quoted spans); evidence and drawn checks ok in the render receipt.
+- **Studio code:** `studio/charts.py` `_place_value` now searches a general offset grid when the preferred moving-value
+  positions are all blocked, and raises `VALUE_LABEL_NOWHERE` if none is clean. Illness fixed: the placement mechanism
+  could exhaust its fixed candidates and silently keep a label on the plotted line. The fallback runs only after those
+  candidates fail; `_place_value` has one caller, `line()`. Verification: `py_compile` passed, and the input that failed
+  before (`TEXT_ON_LINE:'451.5'` in `seg_02_0.mp4`) rendered cleanly end to end.
+- **Render `original-rent-lease-lag-index-20261206T075416Z`: QC_PASSED**, 51.667 s (voice 51.05 s), -13.4 LUFS
+  (-16.2 + 2.2 dB), h264/aac, no problems, evidence ok, drawn ok. Not uploaded.
+  Left on disk, not valid ledger renders: `...T074552Z` (calling tool killed the first long synchronous render) and
+  `...T074826Z` (pre-fix layout failure). The successful render was run as a logged background batch because the
+  synchronous calling tool kills long renders; its exit code was 0.
+- **Sweep:** mode_b `f5maPLp4XdI` `hold_no_evidence`; original `skipped: halted`. The prior eggs SOAK_HAZARD remains
+  untouched for the operator: `3fLvVlPdSZM` was found public yesterday, and `studio resume --channel original` still
+  needs an operator decision after investigating why.
+- **Files changed:** the script above, `studio/charts.py`, this entry.
+
+## 2026-12-05: daily original Short "ground beef / cattle herd" rendered (QC passed, not uploaded); sweep halted original
+Scheduled "original channel daily Short" run. No studio code changed.
+- **Script:** `studio_data/scripts/original/2026-12-05-ground-beef-cattle-herd.json`, topic `ground-beef-shrinking-cattle-herd`
+  (new; only eggs was used). Story type: follow-the-cause (cattle cycle). Length arm SHORT (eggs was 50.1 s):
+  `studio check` estimate 39.5 s after cutting a beat (first draft 45.3 s). 6 beats: counter, card, card, line, card, card.
+- **Numbers (8 slots, all proven):** BLS APU0000703112 ground beef $3.81 Jun 2019 -> $6.92 Aug 2026 (counter, title,
+  hook, description; line 2023-01..2026-08). ERS Cattle & Beef Sector at a Glance: "As of January 1, 2025, the herd has
+  decreased by 8 percent since the peak to 86.7 million cattle head." and "...fewer cows and heifers are destined for
+  slaughter." `studio check` ok on the first draft; no gate problems.
+- **Render `original-ground-beef-shrinking-cattle-herd-20261205T073320Z`: QC_PASSED**, 39.93 s (voice 39.35 s), -13.3 LUFS
+  (-15.8 + 1.8 dB), no problems, drawn check ok. Not uploaded (`studio due`: original not due until 2026-12-05 18:57 UTC).
+  Left on disk: `...T073215Z`, a first attempt killed by the calling tool's time limit at beat 4 (never in the ledger).
+- **Sweep:** mode_b `f5maPLp4XdI` hold_no_evidence (as before). **original HALTED (SOAK_HAZARD): `3fLvVlPdSZM` (eggs) is
+  already `public` on YouTube (`PRIVACY_CHANGED:public`)**; the sweep did not publish it, it found it public and halted.
+  Upload row now HAZARD. Left for the operator (`studio resume --channel original` only after checking why it is public).
+
+## 2026-12-05: daily mode_b Short "Why do sunspots look black?" (scheduled run; rendered, not uploaded)
+- **Script:** `studio_data/scripts/mode_b/2026-12-05-sunspots-dark-but-hot.json`, topic `sunspots-dark-but-hot`
+  (new; used topics: sun corona, neutron star). 7 beats, no compare picture. `studio check` ok: 0 problems,
+  narration estimate 43.7 s (STANDARD arm). 2 quoted numbers, both from nasa.gov pages: "around 6,500 degrees
+  Fahrenheit" (spaceplace.nasa.gov/solar-activity/) and "about 10,000 degrees Fahrenheit" (science.nasa.gov/sun/facts/);
+  other facts quote science.nasa.gov/sun/sunspots/. First check refused `{q:spot|around 6,500 ...}` with
+  SPAN_START_NOT_CLAUSE (the page glues the em dash: "though—around"), so the whole sentence is quoted.
+- **CLI note:** render is `studio render --channel mode_b --script <path>` (no positional arguments).
+- **Environment:** the first render attempt found Ollama not running (127.0.0.1:11434 refused; every frame-gate call
+  failed closed). Started the installed `ollama serve` (qwen3-vl:4b present) and stopped that first attempt; its
+  render folder is left in place. Render attempt 2 ran ~90 min, mostly the frame gate refusing SDO sunspot clips for
+  on-screen text.
+- **Result:** render `mode_b-sunspots-dark-but-hot-20261205T070659Z` (`studio_data/renders/.../final.mp4`), ledger
+  status QC_PASSED, no problems: 45.6 s (voice 44.95 s), -14.2 LUFS (3 passes from -16.0), true peak -1.9 dBTP,
+  14 shots, longest shot/visual hold 3.77 s, sharp picture 0.625 in every shot, no same-look cuts. Evidence ok:
+  5 sourced facts, both numbers (6,500 and 10,000 degrees Fahrenheit) proven from snapshotted nasa.gov pages.
+  Contact sheet: 14/14 MATCH (model judgement); beat 6 reused 2 clips ("second round"). Not uploaded.
+- **Sweep (`studio sweep`, 10:32 local):** mode_b 1 due: `f5maPLp4XdI` (sun corona) `hold_no_evidence`, nothing
+  published; original `skipped: halted`. Nothing uploaded or made public by this run (daily_cap 1, private-first).
+- **Files changed:** the script above, this entry. No code changed.
+
+## 2026-12-04/05: mode_b picture and sound review of the neutron-star Short (built, tested, rendered; not published)
+Review of render `mode_b-neutron-star-sugar-cube-weight-20261204T185827Z` (the one sent to the operator). Six items;
+each is now a pipeline rule with a measured QC check, not a fix to this one video. Original channel (The Price Tag)
+untouched: every new step runs only for `kind == "mode_b"`. Backups of every file changed after the lane header:
+`backups/2026-12-04_mode_b_review/` (taken 21:41, before the first edit).
+- **1. Fill the frame (QC `SHARP_COVERAGE`, needs >= 60% of the height in every shot).**
+  - Illness: the sharp picture was the source scaled to 1.3x the frame width (`scale=1404:-2`), so a 16:9 clip
+    covered 790 of 1920 rows (stills the same: zoompan to 1404x790); the rest was the blurred copy.
+  - Fix: one band geometry for video and stills, `media.BAND_H = 1200` rows (62.5%), source scaled to cover the band
+    and centre-cropped (`BAND_CROP`); stills zoom inside the same band.
+  - Measure (`media.sharp_coverage`): a random-noise test pattern of the shot's own source size is pushed through
+    the shot's own renderer, and rows with sharp detail are counted (blurred rows score < 2, sharp ~60, threshold 12).
+    Before -> after: 16:9 video and stills 0.411 -> 0.625; 1280x720, portrait and square video 0.625. QC fails
+    closed: an unmeasured shot counts as 0.
+- **2. No shot over 4 s (QC `SHOT_TOO_LONG` and `VISUAL_HOLD`).**
+  - `assemble.MAX_SHOT_SEC = 4.0`; `sub_shots` splits every beat into shots of at most 4 s (was up to 4.2 s).
+  - Two NASA ids can hold the same animation, so a cut between them is invisible (the review's "one picture runs
+    on"). `media.same_look` compares the sharp band just before and after a cut (grey correlation >= 0.55 AND colour
+    overlap >= 0.60; calibrated on the 12 cuts of the reviewed render). The picker skips a candidate that looks like
+    the previous shot, and QC joins shots across same-looking cuts and fails if the joined picture runs over 4 s.
+- **3. Each shot fits its line (vision fit check; contact sheet).**
+  - `assemble.shot_lines` gives every shot the words spoken over it. `vision.check_fit` (separate call from the
+    unchanged safety prompt) asks the local model whether the frame shows hardware and whether it shows what the
+    line says. Hardware (spacecraft, satellite, telescope, instrument, rocket, ...) is refused unless the line names
+    such a thing (`vision.about_hardware`). The picker takes the first matching shot; when nothing for the query
+    matches, it uses a safe shot without hardware and the sheet marks it NO MATCH. Fails closed.
+  - Measured on the 13 shots of the reviewed render: the 4 hardware shots (NICER/SEXTANT/ISS) flagged hardware and not
+    matching; pulsar and jet shots matched; two abstract shots (green blobs, gold ring) passed: the model is lenient
+    on abstract pictures. Model judgement, not a measurement.
+  - `sheet.make` writes `contact_sheet.jpg` (one still per shot: time, MATCH/NO MATCH, safe, hardware, the line, what
+    the model sees) and `shots.json` into every mode_b render folder.
+- **4. Scale picture (`script.compare`, new `studio/scale.py`).** Optional, mode_b only: a balance drawn by the
+  pipeline with the small thing (cube or sphere) on one pan, the big thing (mountain or city) on the other, and the
+  figure above. Shown over the first 2 s and over the closing sentence (`assemble.overlay_graphic`). Checked before
+  rendering (`scale.compare_problems`, in `studio check` and `studio render`): the figure must be a `{q:fid|clause}`
+  excerpt of a clause spoken in beat 1 (same rule and same `evidence.excerpt_problems` as `hook_text`; evidence.py
+  itself unchanged), and both labels must be spoken in beat 1. Refuses a wrong figure, a figure from another beat and
+  an unspoken label (tests).
+- **5. Sound (QC `TRUE_PEAK`, at or under -1 dBTP).**
+  - Illness: `normalize_loudness` used `alimiter` with its default `level=true`, which auto-levels the output back up
+    to 0 dBFS, so the limiter clipped instead of protecting: the reviewed render peaks at +0.6 dBTP.
+  - Fix (mode_b only): gain, then `alimiter level=false` at 192 kHz with a -2.0 dBFS ceiling
+    (`cli.MODE_B_CEILING_DB`). The original channel keeps its old path (the lane forbids changing its behaviour): its
+    renders still have the same defect (eggs render +0.6 dBTP) and need the same fix by whoever owns that lane.
+  - Music: none added. No track with clean rights exists in the workspace and QC allows only the voice
+    (`AUDIO_INPUTS`).
+- **6. Wording.** Beat 6 "the densest object known" (was "the most dense object known"), beat 5 "crushing together
+  protons and electrons into neutrons". Both sentences are now free words; the facts `core` and `city` stay as
+  sources. Numbers unchanged; voice made again.
+- **Network blips:** render attempt `...20261204T195517Z` died on a DNS failure (`images-api.nasa.gov`
+  NameResolutionError). `footage._retry` retries NASA search, collection and download twice (5 s, 20 s) on
+  connection errors and timeouts only; downloads write to `.part` and rename.
+- **First full render with items 1-6 (`...20261204T200034Z`, kept as the "before" of the two fixes below):** QC
+  passed: 42.97 s, 14 shots, longest shot 3.73 s, longest visual hold 3.73 s (no cut looked the same), sharp
+  picture 0.625 in every shot, true peak -1.9 dBTP, -14.8 LUFS, scale picture at 0.00-2.00 s and 39.15-42.33 s.
+  Its contact sheet showed two defects, both fixed as classes:
+  - **Fallback off the subject:** 8 of 14 shots were NO MATCH, and at least two were not even the beat's subject:
+    an exoplanet volcano under "a massive star runs out of fuel" and a TESS star field with camera seams under
+    "supernova". Illness: the fallback took any safe shot without hardware. Now (`footage._frames_ok`,
+    `topic`) a frame that does not fit the line is asked a second time, whether it shows the beat's query ("massive
+    star"); if not, the shot is refused. A fallback may miss the sentence, never the subject.
+  - **Loudness 0.8 LU under the target:** the limiter (which now really limits) took back what the gain added
+    (-15.8 + 1.8 dB -> -14.8). `assemble._limited_gain` now measures each pass and re-encodes the untouched input with
+    the corrected gain, up to 3 passes, stopping within 0.3 LU; a pass counts only if its own true peak is within the
+    QC limit (`qc.MAX_TRUE_PEAK_DB`, passed from cli), since QC measures that same file. Speech-like test signal:
+    -14.7 (one pass) -> within 0.5 LU of -14, peak <= -1 dBTP. The original channel's step is byte-for-byte the old
+    code.
+  - Also seen, not fixed (model judgement): shot 6, a mostly grey "This Week @NASA" frame from the "pulsar" results,
+    was judged a MATCH ("diagram of atom") by the model.
+- **One beat ended the whole render (attempt `...20261204T205519Z`, after the subject rule):** nothing among the
+  "pulsar" results passed for the first shot of beat 3 (captions in the random segments of the Fermi pulsar clip,
+  people, JPL, hardware; the one safe still did not show a pulsar), and `LookupError` ended the render. Illness: a
+  beat's first shot had no fallback at all, later shots only the same query. Now `footage.pick_shot` tries the
+  beat's own query, then the same query allowing assets the Short already used, then the Short's other footage
+  queries nearest beat first (`footage.nearest_first`), allowing reuse. Every gate still applies and the shot must
+  show the subject of the query it came from; the render fails only when all of them fail. The receipt, `shots.json`
+  and the contact sheet ("from: ...") record which query each shot came from.
+- **Found, not fixed (model, Ollama 0.40.21):** `qwen3-vl:4b` thinks even with `"think": false` (every answer
+  carries a `thinking` block). On an ambiguous question it thinks until the length limit and returns empty content:
+  reproduced with the topic question "supernova explosion" on `GSFC_20171208_Archive_e001060` (2921 tokens,
+  `done_reason: length`); the line question on the same frame answers normally (444 tokens). The check fails closed
+  (the candidate is refused), so the cost is time and a lost candidate, never an unsafe shot. Only this model is
+  installed; installing another is outside this lane.
+- **The render for review (`studio_data/renders/mode_b-neutron-star-sugar-cube-weight-20261204T212007Z/final.mp4`,
+  all fixes above, not published):** QC passed, no problems. Before (`...T185827Z`) -> after:
+  - length 43.37 s -> 42.97 s; longest shot 4.2 s -> 3.73 s; longest visual hold 3.73 s (13 cuts, none looked the
+    same; highest grey correlation 0.65 with colour overlap 0.36);
+  - sharp picture 0.411 -> 0.625 of the height in all 14 shots;
+  - true peak +0.6 -> -1.9 dBTP; loudness -13.3 -> -14.1 LUFS (passes: -14.8, -14.3, -14.1, peak -1.9 each);
+  - scale picture at 0.00-2.00 s and 39.17-42.33 s; captions without bracket halves;
+  - shots (contact sheet `contact_sheet.jpg`, `shots.json` in the folder): 8 MATCH, 6 NO MATCH; every NO MATCH shot
+    was judged by the model to show its beat's subject; no hardware, no people, no volcano. Beat 3 and two shots of
+    beat 5 came from the reuse round, so two clips appear three times each (Fermi pulsar simulation: shots 4, 6, 7;
+    IXPE: shots 2, 10, 12). Repetition across non-adjacent shots is not measured by any gate.
+- **Tests:** `tests/test_studio_mode_b_picture.py` (new, 22 tests: fill the frame, no long holds, picture matches the
+  words and the subject, no beat ends the render, network blips, the scale picture, headroom and loudness on
+  target), red before (24 errors on the old code; the subject, loudness and fallback tests red against the code
+  before them), green after.
+  `tests/test_studio_gates.py::test_sub_shots_cap_length` now expects 4 shots of at most 4 s. Full suite
+  146/146 OK (was 141 before the subject, loudness and fallback fixes).
+- **Files changed:** studio/media.py, studio/vision.py, studio/footage.py, studio/assemble.py, studio/script.py,
+  studio/qc.py, studio/cli.py (mode_b path only), studio/themes/mode_b.md, studio/scale.py (new), studio/sheet.py
+  (new), tests/test_studio_mode_b_picture.py (new), tests/test_studio_gates.py, CHANGELOG.md,
+  studio_data/scripts/mode_b/2026-12-04-neutron-star-sugar-cube.json, handoff.md (new, short hand-over). Not touched: publish.py, youtube.py,
+  rights.py, rights_policy.yaml, evidence.py, the ledger by hand, existing render folders.
+- **Render folders left from this work (not deleted, per the lane):** `...T185656Z` (stopped: predates the caption
+  fix), `...T195517Z` (DNS failure), `...T200034Z` (complete, QC passed; superseded by the subject and
+  loudness fixes; the operator, pointed to it, said "i like it"), `...T205519Z` (ended at beat 3: no fallback,
+  fixed above).
+- **Not measured:** whether the subject sits inside the sharp band (only the fit check on the band frame); fit and
+  hardware verdicts are model judgement; the same-look thresholds come from one render's 12 cuts; motion, pacing and
+  the transitions were not reviewed by eye; loudness was measured by ffmpeg ebur128 only; repeated clips across
+  non-adjacent shots; the original channel's +0.6 dBTP clipping is reported, not changed (outside this lane).
+
+## 2026-12-04: final mux froze on the neutron-star render; captions showed bracket halves (built, tested, measured)
+- **Symptom:** neutron-star render attempt 3 had footage for all 6 beats, then `[3/5] assemble` ran 30 minutes and
+  died with `subprocess.TimeoutExpired` (the mux's 1800 s limit). Earlier renders spent about 45 s there.
+- **Root cause (reproduced on copies of the same inputs, ffmpeg 9.1):** `assemble.final_mux` put the video chain
+  (`ass`) and the voice chain (`loudnorm`, `aresample`, endless `apad`) in ONE `-filter_complex` graph and left the
+  ending to `-shortest`. With this render's video, ffmpeg put six ~3 s jumps into the audio timestamps (3 s =
+  loudnorm's lookahead) and stopped feeding the video at frame 1118 of 1301 (37.3 s); the endless pad kept writing
+  silence (9 hours of audio in 90 s) and `-shortest` never saw the video end. Isolated by swapping inputs: this
+  render's `video_noaudio.mp4` triggers it with either voice; the Sun render's video does not; the voice chain alone
+  has no jumps; the same chains in two separate graphs have none. The joined video itself has no timestamp jumps.
+  Why ffmpeg schedules this one video differently is not established; the coupling that lets it break the audio is.
+- **Fix:** video and voice in separate filtergraphs (`-filter:v ass=...`, `-filter:a loudnorm,...`), and the voice
+  padded to exactly the video's measured length (`apad=whole_dur=<video seconds>`) instead of forever. `-shortest`
+  stays but no longer has to end an endless stream.
+- **New QC checks (the defect passed every old check except time):** `AV_LENGTH` (audio and video lengths differ by
+  more than 0.5 s) and `AUDIO_GAPS` (any jump over 0.5 s in the audio timestamps; `media.audio_pts_gaps`). Good
+  renders measured: one ~0.09 s step near the end (loudnorm's flush), audio within 0.03 s of the video.
+- **Measured (new mux on copies of real render inputs):**
+  - neutron star: froze at 1118/1301 frames (30 min timeout) -> 12.9 s, 1301 frames, audio 43.36 s vs video 43.37 s,
+    0 jumps, -13.3 LUFS, QC passes;
+  - Sun corona and eggs (consequence check): the same frame counts and audio lengths as their existing finals, 0
+    jumps, QC passes. Their existing finals pass the new checks too, and so do the two uploaded renders
+    (`mode_b-sun-corona-hotter-than-surface-20261203T214503Z` = f5maPLp4XdI: audio 49.80 s = video 49.80 s, 0 jumps;
+    `original-eggs-price-spike-and-slow-fall-20261204T023725Z` = 3fLvVlPdSZM): the defect never reached YouTube.
+- **Captions showed bracket halves:** NASA's quote "(or 1 billion tons)" was split over 3-word caption lines, so
+  viewers read "(OR" and then "1 BILLION TONS)". Captions now drop `( ) [ ]` when drawn (`assemble._caption_text`);
+  the voice, the word order, the highlight and the evidence check (`values.guard` runs on the undropped text) are
+  unchanged.
+- **Tests:** `tests/test_studio_mux.py` (5: a 3 s audio jump and a long audio are refused, clean audio passes, the
+  mux keeps the voice in its own graph with a finite pad, a real mux of generated inputs gives equal lengths and no
+  jumps) and one caption test (no bracket reaches the screen; words and highlights intact). Red before, green after.
+  Full suite 124/124 OK.
+
+## 2026-12-04: frame gate: drawn people allowed; NASA stills finally checkable (built, tested, measured)
+- **Drawn people (operator decision):** the operator showed the illustrated couple by a lake (NASA eclipse promo)
+  and said such people are fine. `face` and `person` now ask about REAL (filmed or photographed) people only;
+  "Drawn, cartoon or animated people/faces do not count." Measured on the same cached frames, Ollama 0.40.21:
+  drawn couple 3/3 refused -> 0/3; real cleanroom technicians 16/16 -> 16/16 still refused; hands-only frames
+  unchanged (pass). In the neutron-star render the gate still refused real people (SEXTANT and NICER cleanroom
+  b-roll). The mode_b brief says the same. Test pins both flag lines.
+- **Stills were never checkable (found by the neutron-star render; illness in `media.grab_frame`):**
+  - Symptom: every NASA image was refused with "frame grab failed at 0.00s: b''", so `pick_for_beat`'s image
+    fallback could never pass; the first neutron-star render died with "no cleared footage for query 'pulsar'"
+    after all pulsar videos (text/logo/people) and all 12 pulsar stills (grab failed) were refused. All earlier
+    renders used video only.
+  - Root cause (reproduced): `ffmpeg -ss 0.000 -i still.jpg ...` encodes nothing ("Output file is empty, nothing
+    was encoded"); the same command without `-ss` gives the frame.
+  - Fix: seek only when there is somewhere to seek to (`t > 0`); for a video, t <= 0 is its first frame either way.
+  - Measured: the 10 NASA stills in `studio_data/cache` 0/10 -> 10/10 grabbed. Tests: a generated JPEG (red before,
+    green after) and a generated video at t=0 and t=1.5.
+- **Side effect caught and fixed (tiny date stamps):** with the "drawn" wording the model began refusing 5 SDO frames
+  (`GSFC_20160129_Dynamic_m12104_Magnetic`) for `text` because of a small "2014 Jun 28" corner stamp. The `text` line
+  now names it: "Ignore only tiny instrument labels and small date or time stamps in a corner (such as "2014 Jun 28")".
+  Measured: those 5 frames 5/5 refused -> 0/5; the frames with real on-screen text 7/7 and the title card 1/1 still
+  refused. Test pins the wording.
+- **Final regression (all 177 cached frames from every mode_b receipt, final prompt, Ollama 0.40.21, 0 errors):**
+  18 refused = the 16/16 cleanroom-technician frames (real people), 1 title card ("CORONAL HEATING PROBLEM", text)
+  and 1 fully black frame (blank). Every other frame passes: Sun, SDO, Parker and eclipse footage, the drawn couple
+  (3/3 now pass) and the 5 date-stamp frames. Against the hands-only prompt (21 refused) the only changes are the 3
+  drawn-couple frames.
+- **Neutron-star Short (operator asked for it, to upload by hand; nothing published):**
+  - Attempt 2 died at beat 6 with "no cleared footage for query 'magnetar'" (every magnetar result refused by the
+    rights or frame gate). The script's footage queries were changed to words NASA's library has cleared material
+    for (checked by searching first: "supernova explosion" 9 rights-cleared videos, "gamma-ray burst" 7).
+  - Attempt 3: all 6 beats found footage. The frame gate refused 77 frames on the way, 23 of them for real people
+    (Swift and NICER cleanroom b-roll, KSC cleanroom stills). Flags across the 77: text 60 (26 of them a "NASA
+    Animation" label, the rest captions and data panels), person 23, logo 11, face 9, blank 3. It then froze in the
+    final mux (entry above).
+- **Left on disk:** `studio_data/renders/mode_b-neutron-star-sugar-cube-weight-20261204T173847Z`, `...T174814Z`,
+  `...T180505Z` and `...T185656Z` (failed or stopped attempts 1-4, never recorded in the ledger).
+
+## 2026-12-04: one Short per channel every 40 hours (operator decision; built, tested, measured)
+- **Asked:** "one video every 40 hours" instead of one a day. Read as per channel (both channels, one setting each).
+- **Before:** the 40-hour rhythm had nowhere to live. The daily writer tasks stopped on their own prompt rule
+  ("claimed_at within the last 20 hours"), and the tool only enforced `daily_cap` (uploads in a rolling 24 h).
+- **Change (one rule, two users):**
+  - `channels.yaml`: `min_gap_hours: 40` for mode_b and original (new optional `Channel.min_gap_hours`, default 0 =
+    no gap, only `daily_cap`).
+  - `publish._slot` counts hours from the channel's last upload claim (a claim released before any upload does not
+    count). The upload claim refuses inside the gap (`MIN_GAP: ... next allowed at ...`) before any API call, and
+    the new read-only `studio due --channel X` prints the same answer (`due`, `last_claimed_at`, `next_due_at`).
+  - Scheduled tasks (desktop app): `shorts-writer-mode-b` now runs every 4 hours on the hour, `shorts-writer-original`
+    every 4 hours from 02:00 (so two renders never overlap). Step 2 of both prompts is now `studio due`: not due ->
+    stop with "not due until ...". Nothing else in the prompts changed. A run missed while the computer sleeps is
+    simply caught by the next check, so the real gap is 40-44 hours.
+- **Measured (real ledger, `studio due`):** mode_b last claim 2026-12-03 22:16 UTC -> next due 2026-12-05 14:16 UTC
+  (16:16 local); original last claim 2026-12-04 02:57 UTC -> next due 2026-12-05 18:57 UTC (20:57 local).
+- **Unchanged:** the 24 h private soak and the sweep at 15:05 / 21:05 that makes clean uploads public.
+- **Tests:** 6 new in `tests/test_studio_publish.py` (real channels are 40 h; no upload yet = due; due only after
+  the gap, to the minute; released claims and the other channel do not count; no gap = always due; the upload is
+  refused inside the gap with 0 API calls, even when `daily_cap` would allow it). Red before, green after. Full
+  suite 114/114 OK.
+- **Checked while here:** the mode_b numbers rule does not block the neutron-star idea: NASA's own page says "One
+  sugar cube of neutron star material would weigh about 1 trillion kilograms (or 1 billion tons) on Earth - about
+  as much as a mountain" (imagine.gsfc.nasa.gov, read with `studio source`).
+
+## 2026-12-04: mode_b frame gate asks about people, not only faces (built, tested, measured on real frames)
+- **The miss:** render `mode_b-sun-corona-v3-gate-measure-20261204T023923Z` shows cleanroom technicians in goggles
+  at about 25-28 s (beat 4, shot 2: `GSFC_20171206_Parker_m12795_LaserTesting_BROLL` from 59.918 s for 3.867 s).
+  The mode_b brief refuses faces and says to avoid people on screen.
+- **Where it broke (measured):** not the sampling and not the window. The gate checked 4 frames spread over exactly
+  the segment that was cut (`footage._frames_ok` and `media.render_video_segment` use the same start and length). On
+  all 4 the vision model described people ("person in white suit", "lab technicians in white coats") and still
+  answered `face: false`, because the only question about people was "a human face is clearly visible as a main
+  subject". Covered faces, silhouettes, people seen from behind or small in the frame are not that. Re-run live on
+  the same frames: same answers (temperature 0). The "known limits" note in the entry below ("the gate samples
+  frames") named the wrong suspect.
+- **The class, not one asset:** the 5 mode_b renders so far hold 177 frames the gate cleared. People are in 4 of
+  their shots: the cleanroom shot (in 4 renders), two people by a lake (`GSFC_20170621_Eclipse_m12551_Promo`) and
+  hands at a campfire (`GSFC_20180725_Parker_m12903_CoronalHeating` and `..._Short`).
+- **Fix (`studio/vision.py`, no asset named anywhere):**
+  - New flag `person`: true if any person is visible anywhere in the frame, even small, blurred, in silhouette, seen
+    from behind or partly hidden, and even if the face is covered (lab coats, cleanroom suits, masks, goggles,
+    helmets, spacesuits count). `face` is kept as it was.
+  - One `FLAGS` tuple builds the JSON schema and the verdict, so a flag can no longer be asked and then ignored.
+  - The verdict fails closed: a frame passes only if every flag is answered with a real `false`. Before, a missing
+    or null flag passed (measured with a faked answer: `logo` missing -> ok=True), against the module's own "fails
+    closed" docstring. And an `ok` key in the model's answer could overwrite the verdict; the verdict is now written
+    last.
+- **Measured before -> after (same JPEGs, live qwen3-vl:4b, temperature 0):**
+  - The used segment through `footage._frames_ok` (what `pick_for_beat` calls): before 4/4 frames ok, the segment
+    went into the video; after 4/4 frames `person: true`, the segment is refused at its first frame.
+  - Consequence sweep with the shipped code on all 177 cleared frames (161 on Ollama 0.40.20; the last 16 on
+    0.40.21, after the Ollama app installed its update mid-run): 28 newly refused, every one `person` and every one
+    from the 4 people shots (cleanroom 16, lake 3, hands 9); 0 new refusals of Sun, eclipse, Earth, ISS or
+    spacecraft footage; 0 frames with `person: false` whose own description names a person. 2 more frames are
+    refused (a black frame, a title card); the old gate refuses the same 2 re-grabbed frames, so not this change.
+    The measured candidate and the shipped code gave the same verdict on all 73 frames both saw.
+- **Operator decision (same day): hands alone are allowed.** The first version also refused hands with no head or
+  body in view (the campfire analogy shot). The `person` question now ends "Hands or arms alone, with no head or
+  torso in view, do not count." Measured on the same cached frames, both questions on Ollama 0.40.21: cleanroom 16/16
+  refused before and after, lake 3/3 before and after, hands 9/9 refused before -> 0/9 after. All 177 frames with the
+  final question: the only other refusals are the title card (text) and the black frame, as before; 0 frames with
+  `person: false` whose description names a person. The mode_b brief now says what the gate refuses (any person,
+  even masked or in silhouette; logos; text) and that hands alone are allowed. New test pins the rule in the prompt.
+- **Found, not changed:** the private upload `f5maPLp4XdI` (render `...20261203T214503Z`) contains all 4 people
+  shots. It already stays private forever (pre-v3 proof, `hold_no_evidence`). While Ollama is not running, the gate
+  refuses every frame (fail closed), so a mode_b render stops at the footage step.
+- **Tests:** new `tests/test_studio_frame_gate.py` (7 tests, the model answer is faked, offline): people with covered
+  faces refused; `person` is asked and in the schema; hands alone are excluded in the `person` question; every flag
+  is in the prompt and refuses on its own; a missing, null or string flag refuses; the answer cannot overwrite the
+  verdict. Each was red before its change and green after. Full suite 108/108 OK (was 101).
+- **Files:** `studio/vision.py`, `studio/themes/mode_b.md`, `tests/test_studio_frame_gate.py`, this file.
+
+## 2026-12-04: evidence gate v3, part 2: numbers are computed or quoted, never typed (built, tested, rendered)
+- **What it is.** Design `design_v2.md` (four-lens attack, 57 probes, 0 mismatches against a reference) is now the
+  project code. A script (schema `studio.script.v2`) may carry numbers only through two placeholders, and the CLI
+  writes everything that carries number meaning:
+  - `{d:<visual id>.<field>}`: a phrase the CLI writes from the snapshotted BLS series that visual draws ("rose from
+    $1.20 in June 2019 to $6.23 a dozen in March 2025"); fields from/to/move/change/pct/times plus the short headline
+    fields. Derived values (change, %, times) are computed in Decimal from the DISPLAYED endpoints.
+  - `{q:<fact id>|<clause>}`: a whole clause of the fact's verbatim page quote (1-3 whole sentences of one prose
+    block of the fetched page); the page's own characters are inserted.
+  - Free text: a positive character set (no digits or symbols), voice-dictionary words or cited-page words only, and
+    closed lists for number words, quantity phrases, months, time words / negation / relation words next to a value.
+  - Series identity: a reviewed `series:` table in channels.yaml (17 rows: item, nouns, unit phrase, kind); every
+    sentence with a data phrase must name its product, and no other product's noun may share its clause.
+  - One canonical `expanded.json` per render drives voice, captions, charts and the published title/description;
+    its sha is in the receipt. Every digit-bearing string any chart frame draws must be a proven one
+    (DRAWN_NOT_PROVEN). Recheck reads only stored snapshots (`source_pages`, `bls_snapshots`) and requires the
+    re-expansion to be byte-equal. `publish.evidence_ok` needs v3 + `expanded_sha256` + aligned captions + `drawn.ok`.
+  - New commands: `studio check` (every rule, no voice, prints the expanded text), `studio source` (prints a page's
+    prose sentences to copy quotes from), `studio series` (table row + values exactly as the render says them).
+  - Files: new `studio/values.py`, `studio/sources.py`, rewritten `studio/evidence.py`, `studio/script.py`; changes in
+    `bls.py`, `config.py`, `charts.py`, `assemble.py`, `voice.py`, `publish.py`, `cli.py`, `channels.yaml`.
+- **Page extraction fix (measured):** the NASA facts page gave 0 prose blocks because its `<body>` class matched
+  the chrome filter, so the whole page was dropped. Page-level containers (html/body/main/article) are no longer
+  judged as chrome. After: facts page 79 blocks, hot-corona 43, Parker 36, ERS 7.
+- **Found by the tests and fixed:** a card/hook excerpt that broke a rule inside a spoken clause reported only the
+  generic EXCERPT_NOT_SPOKEN_IN_BEAT; it now reports the specific rule (EXCERPT_CUTS_TOKEN, EXCERPT_DROPS_MODIFIER).
+- **Found by the first real render and fixed (illness: the length gate counted written words):**
+  - Before: `check` estimated the v3 eggs narration at 54.3 s (written words / 2.65); Kokoro spoke 67.8 s and QC
+    refused the finished video (DURATION). Numbers are 1-2 written tokens but 3-5 spoken words.
+  - Fix: `estimate_seconds` counts the phonemes of the voice front end itself (misaki G2P, which Kokoro uses):
+    0.0715 s/phoneme, least-squares fit on the 4 distinct narrations rendered so far
+    (`tests/fixtures/voice_lengths.json`), worst error 7.0%. The gate allows for an 8% error (27.2-50.9 s).
+  - And the render now measures the real voice and stops BEFORE drawing anything if it is outside 25-55 s
+    (NARRATION_MEASURED), instead of rendering every picture first.
+  - After (measured): the shortened eggs golden was estimated 50.1 s and spoke 50.33 s (0.5% error); QC passed.
+  - Both golden scripts were shortened to pass (eggs 8 -> 6 beats; sun one sentence shorter).
+- **Found by the real render and fixed (illness: number groups did not know that a month comes before its year):**
+  captions read "$1.20 IN JUNE" | "2019 TO $6.23" and "18% FROM MARCH" | "2025 TO APRIL". A month right before a
+  number now joins its group, and a group never ends on a month whose year follows. After (same text):
+  "$1.20 IN JUNE 2019" | "TO" | "$6.23 A DOZEN" | "IN MARCH 2025." and "18% FROM MARCH 2025" | "TO APRIL 2025.".
+- **Found by the real renders and fixed (illness: the display rule kept page case for far more than it protects):**
+  captions and cards are upper case, but a quoted clause kept the page's lower case from its first digit to its end
+  ("50.7 million egg-laying hens LOST", "$8.20 in February,", "down from", "than the surface.") and a clause with no
+  digit stayed lower case ("By April,"). The case exists only so a symbol such as "mW" or "10 m" is never shown as
+  "MW" or "10 M" (ten million). Now only the tokens whose meaning can change with case keep the page's characters:
+  a token with a digit, a token with an inner capital ("mW", "kHz"), and a short token (at most 3 letters, not a
+  closed-class function word) right after a number ("430,000 mph", "10 m"). Everything else is upper case.
+- **Briefs:** new `studio/themes/rules_v3.md` (placeholder grammar, clause rules, word lists, lengths in seconds,
+  golden examples, a refusal -> fix table); `original.md` and `mode_b.md` rewritten for schema v2 (series table,
+  quote-only numbers for mode_b). The length arms are now in `narration_seconds_estimate` seconds (SHORT 30-40 s,
+  STANDARD 43-50 s) instead of words, because numbers make word counts meaningless. The brief's example script
+  passes `studio check`.
+- **Tests:** the v2 modules `test_studio_evidence.py` and `test_studio_hardening.py` tested removed mechanisms; they
+  are moved to `studio_data/retired_tests_v2/`. Their still-valid caption, chart and `studio series` tests live on in
+  `tests/test_studio_render_kept.py`. New: `tests/test_studio_evidence_v3.py` (goldens on offline pages built from
+  the real paragraphs, every must-fail attack with its specific code, must-pass forms and documented limits,
+  expansion values, sources/URL rules, NFKC and casefold pairs, a 200 KB page in under 1 s, drawn-subset-of-proven on
+  real chart frames, caption groups), `tests/test_studio_length.py`. `test_studio_publish.py` ported to v3 proofs
+  (older or partial proofs refused, edited expanded.json refused, BLS credit only with a drawn series).
+- **Measured end to end on the final code (2026-12-04):**
+  - Eggs (original), render `original-eggs-price-spike-and-slow-fall-20261204T023725Z`: estimate 50.1 s, voice
+    50.33 s; QC passed (50.93 s); drawn.ok (every digit string on 1,528 frames proven); `studio recheck` from the
+    stored snapshots byte-equal (ok). Uploaded PRIVATE as `3fLvVlPdSZM` to the pinned original channel (first upload
+    there); the sweep makes it public after the 24 h soak if it is still clean.
+  - Sun (mode_b), measurement render `mode_b-sun-corona-v3-gate-measure-20261204T023923Z` (test topic key, NOT
+    uploaded: the real topic is still held by the private `f5maPLp4XdI`, which the v3 publisher refuses as an old
+    proof): estimate 50.6 s, voice 52.65 s (3.9%; out of sample); QC passed (53.3 s); recheck byte-equal (ok).
+  - Recheck of a v3 render made before the display fix: EXPANSION_CHANGED (correct: its captions differ). Recheck
+    of a pre-v3 render: a SCRIPT_SCHEMA problem, not a traceback.
+  - Frames looked at (contact sheets): hook band, counters, line without y labels, cards, compare bars, captions.
+- **Known limits (not fixed here):** design_v2 L1-L13 (subject of a quoted clause, frame words like "record", the
+  page itself may be wrong, ...). Captions may run across a sentence end ("2021. AT CLOSEST"). The mode_b footage
+  frame gate samples frames and let one shot with cleanroom technicians through in the Sun render (pre-existing
+  footage gate, not the number gate). Kokoro reads "°F" as "degrees F" and "mph" as "M P H".
+- **Tests:** 101/101 OK.
+- **Daily automation (scheduled tasks in the Claude desktop app, local time; they run only while the app is open and the computer is awake):** `shorts-writer-mode-b` 09:00 and `shorts-writer-original` 09:45 (one Short each: check, render, upload PRIVATE; prompts follow `studio/themes/rules_v3.md` and the briefs), `shorts-sweep` 15:05 and 21:05 (makes soaked clean uploads public, halts a channel on any hazard). Their runs start in the app's default permission mode and may pause for a tool approval.
+
+## 2026-12-04: second adversarial review (44 confirmed findings) -> evidence gate v3, part 1 (trust cut-off, charts, captions)
+- **The illness:** the v2 gate tried to recognise every way free English can write a number, then prove each one against numbers taken from whole pages. A second review confirmed 44 more holes (48 claimed, 4 rejected), 33 of them in `evidence.py`. They included spelled-out numbers passing as "names", direction words it did not know, ranges, dates, units and page navigation text. A list of English number spellings never becomes complete. Design for the class fix: the writer never types a number; values are computed by the CLI or quoted verbatim from a page clause. The design was attacked from four sides, with 57 probes and 0 mismatches against a reference implementation, and is being built.
+- **Old proofs no longer trusted (`publish.TRUSTED_EVIDENCE_VERSION = 3`):** `evidence_ok` accepts only version-3 proofs, so nothing proven by the leaky v1/v2 gates can be uploaded or swept public.
+  - Measured read-only on the ledger: the private Sun upload `f5maPLp4XdI` (v2 receipt, ok) was `evidence_ok` True per the review's probe and is now False. The eggs v4 render (v2, ok) is now False.
+  - Its soak would have ended 2026-12-04T22:17Z; a sweep now reports `hold_no_evidence`, and the video stays private.
+- **Charts (findings C34-C39):**
+  - `fmt` rounds half-up from the shortest decimal (`$3.78` for 3.775, as spoken, not `$3.77`).
+  - Text is drawn literally (`text.parse_math` off; `$1.20 $6.23` was drawn `1.206.23`).
+  - The line chart's y ticks sit only on whole cents / 0.1 index points, with unique labels.
+  - The value label's bound equals the layout gate's frame bound (a real 2023-01..2026-10 line used to raise LayoutError).
+  - Mark tags pick anchors so they never overlap; impossible tag sets are refused by `line_preflight` before any voice is made.
+  - Every chart returns the visible text of every frame (`{"frames", "texts"}`).
+- **Captions (C41):** caption events never overlap; an untranscribed dash used to draw its line twice and then raise it a row.
+- **Tests:** 106/106 OK. The new files `tests/test_studio_charts_v3.py` (9 tests on the real BLS egg series in `tests/fixtures/APU0000708111.json`) and `tests/test_studio_captions_v3.py` (2) were written failing first: 9/9 and 1/2 failed before the fix.
+
+## 2026-12-04: retention rules added to both theme briefs (Jarvis; briefs only, no pipeline code)
+- **Changed:** `studio/themes/mode_b.md` and `studio/themes/original.md` gain a "## Retention rules" section, and the payoff line now allows one loop line after the payoff. Operator approved 2026-12-04 02:47.
+- **Rules:** shock in the first 5 spoken words; foreshadow line at the end of beat 1; one turn line at 40-60%; sentences of 15 words or fewer; payoff then one loop line of 8 words or fewer; alternate SHORT (80-110 words) and STANDARD (115-145 words) arms; title front-loaded. Both arms are inside the existing length gate (`MIN_SEC, MAX_SEC = 25.0, 55.0` in `studio/script.py`).
+- **Why (measured on the two QC_PASSED renders with ffmpeg):** shock number first spoken at 6.62 s (eggs) and 5.04 s (corona); 1.11 s and 1.23 s of silence after the last word; 0.41 s before the first word on eggs; chart frozen 2.3 s and 2.0 s on eggs; 0.3 s black flash on corona.
+- **Not done (code, needs the studio owner):** render/QC limits for lead-in silence, inter-beat pauses, tail silence, frozen frames and black frames. Whether loops or the SHORT arm win is not measured.
+- **Source:** `<user-home>\Jarvis\Agents\2026-12-04 YouTube retention playbook\files\shorts-retention-playbook.md`.
+- **Tests:** not run; no code changed.
+
+## 2026-12-04: independent verification pass (Jarvis builder lane; no pipeline changes)
+- **Tests re-run from a clean checkout:** `python -m unittest discover -s tests` -> 95/95 OK in 3.97 s (62 original + 33 hardening). Confirms the 30-finding evidence-gate hardening is fully applied.
+- **Render QC re-verified per channel:**
+  - `original`: fresh hardened render `original-eggs-price-spike-and-slow-fall-20261203T235418Z` -> QC_PASSED, 56.267 s, -13.5 LUFS, caption_source `script_text_aligned_to_asr`.
+  - `mode_b`: `studio recheck` on `mode_b-sun-corona-hotter-than-surface-20261203T214503Z` -> ok, 10 numbers proven against 3 NASA source docs, caption_check ok (4 = 4 numbers, 0 word diffs). That render predates the caption-source hardening; a fresh hardened render is still advisable but it passes today's gate.
+- **Daily automatic runs: NOT present.** No built-in scheduler -- `cli.py` exposes only render/recheck/status/bind/series/sweep and its docstring says scheduling is expected from an external "scheduled Claude run". Windows Task Scheduler is blocked here. Minimal proposal: one Jarvis scheduled job per channel running `studio render <channel> <script>` then `studio sweep` daily, private-first.
+- **No pipeline code changed this pass**; the only write was the `mode_b` recheck updating its own receipt with `rechecked_at`.
+
+## 2026-12-04: evidence gate hardened after an adversarial review (30 verified findings; operator-approved scope)
+- **Review:** workflow `wf_4f740f35-fe5`, 33 agents in 3 lenses (evidence bypass, false refusals, captions/charts/publish), each claim reproduced by an independent verifier.
+  - Result: 30 verified findings: 14 can let a wrong number reach viewers, 11 wrongly refuse correct scripts, 5 crash.
+  - Full list: scratchpad `wf_review/findings.md`.
+- **Illness 1: the number reader failed open.** Anything it could not parse was dropped or shortened:
+  - "$6.2B" was read as "$6" and proven by the $6.23 egg price;
+  - "90M", "1880s", "$9½", "x10", "jumped...900%", "forty-eight", "a billion" and "two-thirds" were never checked.
+  - **Fix (`evidence.extract_numbers`, fails closed):** every digit, superscript, vulgar fraction and number word is either parsed or returned as UNPARSED_NUMBER.
+    - Pre-passes: links, foreign money (refused), YYYY-MM and d/m/yyyy dates (year only), "6 dollars and 23 cents", Fed fractions ("4-1/4"), "x10".
+    - The number rule is atomic, so "6.2Q" can no longer backtrack to "6". Glued K/M/B/T (uppercase) are magnitudes, and "1880s" is a decade.
+    - Unknown abbreviations ("$1.2 m") are refused. A unit written once for a range or list applies to all of it ("13.4 to 85.6 percent").
+    - Whole numbers from 1,000 up may end in rounding zeros, to a step of at most about 2% of the value.
+    - Tokens with letters and digits (H5N1, COVID-19) pass only when a fetched source contains them verbatim. "mid-2019" is a year.
+- **Illness 2: unit classes leaked.**
+  - "plain" was a wildcard. A page's "4.24 light-years" proved "$4.24", "£6" proved a $6 price, and an unknown BLS prefix proved dollars.
+  - **Fix (`COMPATIBLE`):** money is proven only by money, percents only by percents, points only by points, years only by years.
+  - Unknown series units are refused by name (SERIES_UNIT_UNKNOWN). "N points" reads as percentage points.
+- **Illness 3: derived values were a dense, directionless pool.** Every pair of every cited month went both ways under `abs()`, so a +418% rise proved "fell 418%", "up 81%" and "halved". Multipliers had a fixed 10% slack.
+  - **Fix:** only each visual's own first→last change counts, signed (`evidence.change`), and direction words must agree (`polarity`). Multipliers are matched at written precision; only "doubled/halved" keep the 10%.
+  - **Schema (`script.Visual`):** cards cannot carry series, dates or marks. Counters and compares cannot carry marks. Line marks must lie inside the drawn range. Only drawn points are evidence (`drawn_points`).
+- **Illness 4: BLS fact claims matched any month of the series**, and are published verbatim in the description.
+  - **Fix (`_check_bls_claim`):** every value must name its month ("6.23 in Mar 2025") and equal that month's value. An undated value gives FACT_DATE_UNCLEAR.
+- **Illness 5: proof by an older, known-broken gate still counted.**
+  - **Fix:** `EVIDENCE_VERSION = 2`. `publish.evidence_ok` accepts only the current version. It also needs captions that show the script's words, or a passing `caption_check`.
+  - **Why:** before, a pre-gate render could be rechecked and swept public without its burned-in recognizer text ever being read.
+- **Illness 6: the original channel could never upload.** `build_snippet` indexed `asset_key` on chart beats, and the BLS credit listed no series.
+  - **Fix:** footage credits are built for mode_b only, and the series come from `receipt.evidence.bls`. A description over 4,900 bytes is refused up front (`validate` → DESCRIPTION_TOO_LONG) and in `build_snippet`.
+- **Illness 7: caption alignment read SequenceMatcher's opcodes the wrong way round.** Script-only tokens are "delete", recognizer-only tokens are "insert".
+  - **Effect:** a dropped dash or "the" aborted the render after TTS, and an extra "uh" or "percent" divided by zero.
+  - **Fix:** `align_words` times every script token and ignores recognizer-only tokens, or raises if any token is left untimed.
+- **Illness 8: validators counted characters, but the renderer splits words.** Whitespace-only text crashed the card drawer and the beat timer.
+  - **Fix:** every text field must contain a word.
+- **Timing and layout:**
+  - No 1-second beat padding, which had pushed later pictures up to 0.37 s behind their words.
+  - Segments end on the frame of the absolute boundary (`frame_dur`), so rounding never accumulates.
+  - Counters and compares land on the beat's last frame at the latest, and each compare bar lands when its own value is spoken.
+  - The layout gate now runs on every frame and flags TEXT_ON_LINE.
+  - The moving value label avoids the drawn line, mark tags and axis numbers. The every-frame gate caught a one-frame label-over-"$3.00" overlap, now fixed.
+  - Captions never wrap to a 3rd row: a 3rd word joins a line only if the line stays at most 20 characters. Measured: 3 long words painted rows 1102..1348, outside the 2-row band.
+  - The hook is measured with libass before any voice is made (`hook_problems`):
+    - "WHOLESALE MARKUP GROWTH WAS EXTRAORDINAR" → HOOK_TOO_TALL (rows 226..485);
+    - "$1.20 TO $6.23. WHY?" passes.
+- **New read-only command `studio series --id <SID> [--since YYYY-MM]`:** lists a BLS series' monthly values from the same cache the gate uses, so a scheduled writer can quote prices to the cent. Unknown units are refused.
+  - Measured: APU0000708111 since 2025-01 starts with ["2025-01", 4.953]. LNS14000000 gives SERIES_UNIT_UNKNOWN with exit 2.
+- **Briefs:** `themes/original.md` and `themes/mode_b.md` now state how numbers are read: digits only, US dollars only, signed changes, rounding, dated BLS claims, digit-names, and the 2-line hook.
+- **Tests:** 95/95 OK. The new file `tests/test_studio_hardening.py` (33 tests) puts every finding in as must-fail, or as must-pass for the false refusals. The original 62 still pass.
+- **Measured on real material** (read-only, stored pages and series):
+  - **Sun script:** ok, 10 numbers proven. `studio recheck` now records evidence v2 plus a caption check: 4 caption numbers = 4 script numbers, 0 differing words.
+  - **Eggs script:** refused at first. Its ERS claim wrote "3.74" where the page writes "$3.74", and a plain number no longer proves a price. The claim was corrected to the page's own form, and the script then passes with 32 numbers proven.
+  - **Old eggs render v3:** its receipt is version 1, so it can no longer be published.
+  - **End-to-end render `original-eggs-price-spike-and-slow-fall-20261203T235418Z`** with the hardened pipeline:
+    - QC passed: 56.267 s, −13.5 LUFS. Evidence v2 ok with 32 numbers, captions are the script's words.
+    - Beat spans run 0.0 → 56.275 with no gaps; the last one ends at the audio length plus the 0.6 s tail.
+    - Every chart frame passed the layout gate, and the 1 fps review of all 56 frames shows no text on the line.
+    - Prices land as they are spoken: the counter reaches $6.23, and the compare bars show $6.23 and then $5.12.
+- **Known limits (refused on purpose, not guessed):** lower bounds ("more than 50 million"), item-name numbers in BLS claims ("100% beef"), BLS series outside AP/CU/CW, and qualitative claims without numbers.
+
+## 2026-12-04: new channel connected; its six July OpusClip Shorts hidden (operator-approved)
+- **"Access blocked: ytgh has not completed the Google verification process" (403 access_denied):**
+  - **Cause:** the new Cloud project's OAuth app (ytgh, project 123456789012) is External + Testing with 0 test users, so Google refused even the owner.
+  - **Fix (operator asked):** added the owner's Google account as a test user in Google Auth Platform → Audience. The page went from "0 users (0 test)" to "1 user (1 test)".
+  - **Not fixed yet:** in Testing, refresh tokens expire after 7 days. "Publish app" stays disabled until the Branding page has a homepage URL and a privacy policy URL.
+- **`studio bind` change:**
+  - **Problem:** the first sign-in opened the default browser where the operator could not see it, and the link was never written anywhere.
+  - **Change:** `bind_interactive` now writes `SIGN_IN_URL <url>` to stderr, while stdout stays the JSON result. New flag `--no-browser`.
+  - **Tests:** unit tests OK.
+- **Bind result:** `mode_b` is pinned to "mode_b channel" `UC_REDACTED_MODE_B_CHANNEL`, project 123456789012. It is different from original channel (`UC_REDACTED_ORIG_CHANNEL`, project 674894130552).
+- **First private test upload:** render `mode_b-sun-corona-hotter-than-surface-20261203T214503Z` became video `f5maPLp4XdI`. Read back from YouTube: channel mode_b channel, private, uploaded.
+- **Six July Shorts hidden:**
+  - **What they were:** six off-theme public Shorts uploaded on 2026-07-04, three pairs: Free Will, GTA VI and base-building. The operator confirmed OpusClip posted them.
+  - **Change:** set to private on the operator's "yes", keeping every other status field. Before: 6 public. After: 6 private, read back.
+  - **Evidence:** the pairs had identical byte sizes, one API upload and one Studio upload with an `_`-sanitised file name.
+  - **Whole channel now:** 7 of 7 private.
+  - **Sweep safety:** `studio sweep` only touches ledger uploads in PRIVATE_SOAKING, so it never makes these six public.
+  - **Undo:** set each id back to public in Studio, or call `set_privacy(..., "public")`. Ids: wHEG25OEpt4, vx4txnNXPbs, MDwGMTU-IZ0, tc4rG5SaGoU, nCBrJYCAFCo, 3mJyh1WKm48.
+- **OpusClip (read-only check):** the connected OpusClip org has 0 social accounts and 0 posts, both from 2026-12-03 on and for 2026-07-01..07. Not checked: whether OpusClip still holds a Google OAuth grant on the account.
+- **Config:**
+  - `channels.yaml` theme fields are set: mode_b "What You're Actually Seeing"; original "The Price Tag".
+  - `soak_hours` changed from 6 to 24 for both channels, per the theme recommendation.
+  - New brain brief `studio/themes/original.md`.
+- **Quota:** 316 units logged for mode_b since 2026-12-03 22:00 UTC (22 calls).
+
+## 2026-12-04: evidence-bound numbers, script-text captions, chart layout gate (operator-approved)
+- **Root cause (audit of 2026-12-04, 13 probe scripts):** the old gate (`script.number_problems`) accepted the brain's own `Fact.claim` text as evidence.
+  - It used substring matching and checked narration dollars and percents only.
+  - It never fetched a `source_url`.
+  - It took any month of any fetched series as proof.
+  - Most of the 13 wrong-number probes passed.
+  - **Removed:** `number_problems` and `money_numbers`.
+- **New `studio/evidence.py`:**
+  - **`extract_numbers`:** classifies currency, cents, percent, percentage points, multiplier (including doubled/tripled/halved), count with magnitude, year, ordinal and plain. Number words next to a unit are refused as UNPARSED.
+  - **`gather_docs`:** fetches each `Fact.source_url`. It refuses non-https links and domains outside the channel's new `source_domains` allowlist, and stores page text with its sha256 append-only in the ledger table `source_docs`. A BLS timeseries URL resolves to the BLS API series instead of HTML.
+  - **`check`:**
+    - Each fact's numbers must be found in its own source.
+    - Every number in title, hook, description, tags, narration, card text, chart labels and marks must match, by unit class and at the precision it was written with:
+      - a BLS point that a visual actually cites (from/to/mark dates), or a diff/percent/ratio computed from cited points;
+      - or a number in a fetched page.
+    - On the original channel, spoken prices and percents must also be on screen in the same beat (NUMBER_NOT_ON_SCREEN).
+  - **Where it runs:** for both channels before any render.
+  - **Receipt:** gets `evidence` with every number → `bls:<series>@<month>` / `doc:<sha256>` / `derived:...`, the sources with sha256, and the BLS raw sha256.
+- **Captions (`assemble.align_words`):**
+  - **Change:** the burned-in words are now the script's own words, timed by the recognizer through difflib alignment, so homophones never reach the screen.
+  - **Spans:** beat spans now come from exact token positions (`beat_spans_aligned`).
+  - **Measured on the old eggs render:** 133 of 133 tokens aligned. "flew" became "flu", "call" became "cull", "egg -laying" became "egg-laying".
+- **Charts (`charts.py` rewritten):**
+  - **Layout gate:** checks the first, middle and last frame of every visual. Text off the frame, overlapping other text, or inside the caption band (1130–1368 px) or hook band (226–444 px, both computed from the ASS styles in `assemble.py`) raises `LayoutError`. A negative control catches all three kinds.
+  - **Text placement:** titles and the footer shrink to fit. Mark tags sit above the plot. The moving value label avoids the tags and the line.
+  - **Sync with the voice:** counters and comparison bars land on a value when the narrator says it (`_spoken_at`). Bars never show made-up in-between values.
+  - **Cards:** revealed row by row, with no re-wrapping.
+  - **Credit:** the footer names every source agency, not only BLS.
+  - **Units:** BLS units come from the series-id prefix (AP = dollars, CU/CW = index).
+- **Upload and publish guards:**
+  - `publish_render` refuses if `script.json` no longer matches the rendered sha256, or the receipt has no passing evidence.
+  - `sweep_channel` holds, without halting, any upload whose render has no evidence.
+  - New `studio recheck --render <id>` runs today's gate on an older render and records the proof.
+- **Tests:** 62/62 OK. 20 new evidence, alignment and layout tests, including the audit's cases A–M as must-fail. 3 new publish tests cover an edited script, a missing receipt, and a sweep hold. The shared-vault test now asserts its own refusal reason; before, it passed only on the new required field.
+- **Measured before → after:**
+  - **Old eggs script under the new gate:** 2 problems (`NUMBER_NOT_ON_SCREEN` for $8.20 and $3.74, the voice/picture mismatch the frame review found).
+  - **Corrected eggs script:** 0 problems, 36 numbers proven. Render `original-eggs-price-spike-and-slow-fall-20261203T230029Z` passed QC at 56.27 s and −13.5 LUFS.
+  - **Sun test video** (`f5maPLp4XdI`, uploaded before the gate): `recheck` OK, 10 numbers proven against 3 fetched NASA pages, each a verbatim sentence hit.
+- **Script corrections from two independent fact-checks:**
+  - "In 2019 … $1.20" became "In June 2019".
+  - "when people buy the most eggs" became "starting as the holidays approached".
+  - "Fewer eggs, same demand" became "Fewer eggs, higher prices", because ERS says demand fell in March.
+  - The wholesale numbers moved to a card beat.
+  - "kept prices high" became "prices stayed high longer".
+- **Limit:** sentences without numbers are not machine-checked. Qualitative overstatements still depend on the brain brief.
+
+## 2026-12-04: new channel moved to a Personal-mode OAuth client, so its sign-in no longer expires weekly (operator-approved)
+- **Why:** in Testing, Google issues refresh tokens that expire 7 days after consent. This applies to `youtube.force-ssl`, per developers.google.com/identity/protocols/oauth2 "Refresh token expiration" and support.google.com/cloud/answer/15549945.
+  - Publishing the External ytgh app was blocked until Branding has a homepage and a privacy policy on an owned domain.
+  - An independent check also found Oct 2026 reports of "This app is blocked" for unverified production apps with exactly these YouTube scopes.
+- **What was done:**
+  - Google Auth Platform "Personal mode onboarding" created project `example-gcp-project` (number 987654321098) with Desktop client "studio-mode-b".
+  - YouTube Data API v3 and YouTube Analytics API are enabled on that project.
+  - The client secret never went to disk in plaintext. It was copied once to the clipboard, written straight into a DPAPI staging vault, read back to compare, and the clipboard was cleared. The browser pane does not save downloads.
+- **New command `studio rotate-client --channel <name> --staging-dir <dpapi dir> [--no-browser]`** (`publish.rotate_client`, `ledger.update_pin_evidence`):
+  - Swaps a pinned channel to a new OAuth client without unpinning it.
+  - **Refused before consent:** no pin, staged client from the same project, or a project already used by another channel.
+  - **Refused after consent, with nothing stored:** a different channel, or credentials that are not the staged client's.
+  - **On success:** the old client and token are kept as `*.dpapi.bak-<UTC stamp>`, the new ones are stored, the pin evidence gets `project`, `previous_projects` and `rotated_at`, and the staging files are removed.
+  - `bind_interactive` and `rotate_client` now share `_consent()`.
+- **Tests:** 39/39 OK. 5 new tests: happy path, other channel refused with the vault unchanged, unpinned, same project, and another channel's project.
+- **Live result:** consent showed no "unverified app" screen. The pin stays `UC_REDACTED_MODE_B_CHANNEL`; the project went from 123456789012 to 987654321098. The guard passed with the new token, and test video `f5maPLp4XdI` reads back private on that channel.
+- **Not measured yet:** that the new refresh token outlives 7 days. Check after 2026-12-11.
+- **Left as is:** the old ytgh project (123456789012), its test user, and the API key that was pasted in chat. Deleting that key in Cloud Console is still recommended.
+
+## 2026-12-03: story, edit and growth rules added to the skill (operator-approved)
+- **Source:** 7 creator videos in `yt.txt`. Ten read-only agents extracted 146 lessons and 153 claims; 56 practices were flagged as risky and fact-checked against official YouTube and Google pages. The full playbook is in `docs\yt-shorts-playbook.md` (Bulgarian), with line references, verdicts and source links.
+- **Skill changes (`~/.claude/skills/youtube-toolkit/SKILL.md`):**
+  - New section "Story, edit and growth rules": script rules, edit recipes, pre-publish checks, after-publish analysis and experiment log, more monetization rules, research.
+  - The description now mentions story structure, retention and experiments.
+  - The VoiceStudio row and pipeline step 2 now say that published videos use Kokoro only, per the operator's decision. The draft playbook's suggestions to use jbuz were left out.
+- **Not tested:** the recipes marked "untested" (`auto-editor --cut-out` / `--set-speed`) were not run on a file.
+- **Proof the skill loads:** after the edit, Claude Code listed the skill with its new description.
+
+## 2026-12-03: GPU memory per tool (P0 of the factory collaboration design; nothing changed)
+- **Method:** total `memory.used` deltas, sampled with nvidia-smi every 200 ms, one tool at a time. Per-process numbers are N/A under WDDM.
+- **Results:** baseline about 4.3 GB (desktop, VoiceStudio loaded, Ollama).
+
+  | Tool | Peak delta | Wall time | Afterwards |
+  |---|---|---|---|
+  | VoiceStudio `generate_speech` | +279 MiB | 11.0 s | keeps +181 MiB |
+  | Kokoro `tts.py` | +945 MiB | 31.8 s (cold start) | released |
+  | `captions.py`, large-v3-turbo, 19-word clip | +2329 MiB | 11.5 s | released |
+- **Why it matters:** the APEX-2027 factory in `C:\lab\crucial project` uses the same GPU (its ASR peaked at 3,464 MiB) with a 9,216 MiB cap while the desktop is in use. The approved design makes `make_voiceover` and `make_captions` take the factory's GPU lease, and that is not built yet. Details are in the factory's CHANGELOG.
+
+## 2026-12-03: VoiceStudio MCP connection
+- **Root cause of "cannot connect":** VoiceStudio's MCP lives inside the backend of the desktop app (uvicorn on 127.0.0.1:3900, port fixed in `resources\config\app.json`). Claude Code's logs show both failed attempts (19:16 and 19:19 UTC) as TCP `ECONNREFUSED` while `voicestudio status` said "not running". It answers only while the app is open.
+- **Registration aligned to VoiceStudio's official config** (`voicestudio integrations mcp config --client claude-code`): URL `http://127.0.0.1:3900/mcp/` plus header `X-OmniVoice-Client-Id: claude-code`. This was not the cause of the refusal. Backup at `~/.claude.json.bak-20261203-voicestudio`.
+- **Measured with the app open:**
+  - `claude mcp get voicestudio` → Connected.
+  - 9 tools; `check_health` reports cuda (RTX 3080 Ti).
+  - `generate_speech` with voice `jbuz` (`0605ec28`) made 2.89 s of audio in 5.22 s. Whisper read it back 9/9 words.
+  - The two test generations remain in VoiceStudio's history (ids `5d76279c`, `e235da52`).
+- **Audio no longer floods the agent's context.**
+  - **Illness:** VoiceStudio's default `output_mode=resources` returns every WAV inline as base64 (`wav_base64`): about 185k characters for 2.9 s of audio.
+  - **Fix:** VoiceStudio's own settings, approved by the operator, as user env vars: `OMNIVOICE_MCP_OUTPUT_MODE=files` and `OMNIVOICE_MCP_BASE_PATH=<user-home>\creator-tools\voice`. The base path is also VoiceStudio's security boundary for file input and output. The app was restarted: backend pid 32088 → 1992.
+  - **Measured after:**
+    - `generate_speech` answered in 697 characters (3.28 s of audio, 4.1 s round trip) with `output_path` `voice\499441dd.wav` and no base64.
+    - ffprobe: pcm_s16le, 24 kHz, mono, 3.284 s.
+    - A path outside the folder was refused ("resolves outside OMNIVOICE_MCP_BASE_PATH").
+  - **Not fixed, outside this change:** `transcribe` with a path inside the folder passes the boundary but gets HTTP 403, "Licence not accepted for csukuangfj/sherpa-onnx-whisper-tiny". Accepting it is the operator's call (VoiceStudio → Model Catalogue). Until then, captions use `make_captions` (large-v3-turbo).
+  - **Not checked:** whether Jarvis reconnected after the restart. Jarvis uses `ws://127.0.0.1:3900/ws/tts`, not MCP, and held no open connection at the time of the check.
+  - **Test leftovers:** `voice\499441dd.wav` and its entry in VoiceStudio's history.
+
+## 2026-12-03: first install
+
+### What is installed
+| Piece | Version | Where | Source |
+|---|---|---|---|
+| FFmpeg | 9.1 (gyan.dev full) | already installed via winget (`Gyan.FFmpeg`) | not changed |
+| auto-editor | 31.11.0 | `bin\auto-editor.exe` | GitHub release; SHA-256 `2adae0f8…c88fa` checked against the release digest |
+| eSpeak NG | 1.52.0 | `C:\Program Files\eSpeak NG` | winget `eSpeak-NG.eSpeak-NG` (Kokoro's fallback phonemizer) |
+| Python env | 3.12 (uv, seeded) | `.venv` | PyPI |
+| PyTorch | 2.11.0+cu128 | `.venv` | download.pytorch.org/whl/cu128 |
+| kokoro / misaki | 0.9.4 / 0.9.4 | `.venv` | PyPI; spaCy `en_core_web_sm` 3.8.0 is fetched on first run |
+| faster-whisper / ctranslate2 | 1.2.1 / 4.9.1 | `.venv` | PyPI; model `large-v3-turbo` is downloaded to the Hugging Face cache on first use |
+| mcp (Python SDK) | 2.3.0 | `.venv` | PyPI |
+
+### Commands, on the user PATH via `bin\`
+- `yt-tts "text" -o vo.wav [--voice am_michael] [--file script.txt]`: Kokoro voiceover. The model is Apache-2.0, so the audio can be monetized.
+- `yt-captions video.mp4 [--upper] [--words 3]`: writes `.srt`, `.words.json` and `.ass` with word-by-word highlighted captions.
+- `auto-editor in.mp4 --margin 0.2sec -o out.mp4 --no-open`: silence cuts.
+
+### MCP
+`scripts\mcp_server.py` (server `youtube-tools`, 7 tools) runs behind the MCP hub (`C:\lab\mcp-hub\servers.json`), and Claude reaches it at `http://127.0.0.1:9100/youtube-tools`. VoiceStudio's own MCP is registered in Claude at `http://127.0.0.1:3900/mcp/` with header `X-OmniVoice-Client-Id: claude-code`.
+
+### Decisions, with their reasons
+- **PyTorch CUDA 12.8 build, not the newest 2.15.** CTranslate2 4.9.1 (faster-whisper) is built against cuBLAS 12 and cuDNN 9. torch 2.11.0+cu128 ships exactly those DLLs in `torch\lib`, so Kokoro and Whisper share one GPU stack, and `captions.py` adds that folder to the DLL search path. With `unsafe-best-match`, uv had first picked the CPU-only `torch 2.15.0`, because the cu128 index stops at 2.11.0.
+- **Captions decode audio with FFmpeg, not with faster-whisper's own decoder.** faster-whisper 1.2.1 allows any `av>=11` but calls `av.open(metadata_errors=...)`, which PyAV 19.0.2 removed (`TypeError`). Decoding with FFmpeg into a float32 array removes that dependency, so an upgrade of PyAV can no longer break captions.
+- **The MCP server is thin.** Every heavy job runs as a child process with stdin closed, so the server starts in about 1.5 s and frees the GPU after each call. Deliberate errors are `ToolError`, the only kind whose text mcp 2.x passes to the client.
+
+### Measured on 2026-12-03 (RTX 3080 Ti Laptop)
+- **CLI pipeline:**
+  - Kokoro on CUDA: 3.50 s + 3.75 s of speech.
+  - auto-editor: 9.75 s → 6.17 s.
+  - Captions: 19/19 words, large-v3-turbo on CUDA.
+  - Burned-in frame checked by eye.
+  - Music ducking: −40.1 dB under speech vs −31.5 dB in the pause, so 8.6 dB of ducking.
+- **Through the hub:** all 7 tools ran. A Kokoro call costs about 15–40 s of cold start, while warm synthesis takes 0.18 s.
+- **Not tested at install time:** VoiceStudio MCP tools, because the app was closed. They were tested later; see "VoiceStudio MCP connection" above.
+
+### How to remove everything
+1. `claude mcp remove youtube-tools -s user` and `claude mcp remove voicestudio -s user`. A backup of the previous `~/.claude.json` is at `~/.claude.json.bak-20261203-youtube-tools`.
+2. Delete the `youtube-tools` entry from `C:\lab\mcp-hub\servers.json`, then write `{"command":"restart"}` to `C:\lab\mcp-hub\ops\run\command.json`.
+3. Remove `<user-home>\creator-tools\bin` from the user PATH, and delete `<user-home>\creator-tools`.
+4. `winget uninstall eSpeak-NG.eSpeak-NG`.
+5. Delete `~/.claude/skills/youtube-toolkit`.
+6. Optional: free the model cache in `~/.cache/huggingface` (Kokoro-82M, faster-whisper large-v3-turbo).

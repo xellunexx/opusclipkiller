@@ -1,0 +1,69 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "sun-magnetic-field-twists-until-it-snaps",
+  "title": "The Sun Twists Its Own Magnetic Field Into Knots",
+  "hook_text": "The Sun twists until it snaps",
+  "beats": [
+    {
+      "role": "hook",
+      "text": "The Sun is tying its magnetic field in knots. Until it snaps.",
+      "footage": "solar flare"
+    },
+    {
+      "role": "setup",
+      "text": "You'd think a star spins like a solid ball. Every part turning together.",
+      "footage": "sun surface solar dynamics observatory"
+    },
+    {
+      "role": "twist",
+      "text": "But the Sun is a ball of gas, so {q:spin|different parts rotate at different rates}. Watch the middle: {q:day|25 Earth days at the equator and 36 Earth days at the poles}.",
+      "footage": "sun rotation"
+    },
+    {
+      "role": "mechanism",
+      "text": "So the middle keeps lapping the poles, and it drags the magnetic field along. Like a rubber band you keep twisting.",
+      "footage": "sun magnetic field loops"
+    },
+    {
+      "role": "payoff",
+      "text": "Then it lets go. That is a solar flare, the most powerful explosion in the solar system. A flare's storm hit Canada, {q:dark|plunging 6 million people into darkness for 9 hours}.",
+      "footage": "solar dynamics observatory"
+    },
+    {
+      "role": "loop",
+      "text": "{q:flip|Approximately every 11 years}, the whole field flips. And the winding starts over. Because right now…",
+      "footage": "sun corona"
+    }
+  ],
+  "facts": [
+    {
+      "id": "spin",
+      "quote": "Since the Sun is not solid, different parts rotate at different rates.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "day",
+      "quote": "Length of day: 25 Earth days at the equator and 36 Earth days at the poles.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "dark",
+      "quote": "Another solar flare on March 13, 1989, caused geomagnetic storms that disrupted electric power transmission from the Hydro Québec generating station in Canada, plunging 6 million people into darkness for 9 hours.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "flip",
+      "quote": "Approximately every 11 years, the Sun’s geographic poles change their magnetic polarity – that is, the north and south magnetic poles swap.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    }
+  ],
+  "description": "The Sun does not spin like a solid ball. Its middle turns faster, and that winds up its magnetic field until it lets go as a solar flare.",
+  "tags": [
+    "sun",
+    "space",
+    "physics",
+    "astronomy",
+    "solar"
+  ]
+}

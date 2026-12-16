@@ -1,0 +1,72 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "original",
+  "topic_key": "coffee-import-drought-prices",
+  "title": "Coffee {d:jump.pct_short}: The Import Bill",
+  "hook_text": "Coffee {d:jump.range}. Why?",
+  "beats": [
+    {
+      "text": "Coffee {d:jump.move}. That looks like greed. The reason starts on farms.",
+      "visual": {
+        "type": "counter",
+        "id": "jump",
+        "series": "APU0000717311",
+        "label": "Coffee, US average",
+        "from_date": "2019-10",
+        "to_date": "2026-10"
+      }
+    },
+    {
+      "text": "Coffee reaches the shelf through imports. {q:imports|about 80 percent of U.S. unroasted coffee imports came from Latin America}.",
+      "visual": {
+        "type": "card",
+        "text": "The import chain"
+      }
+    },
+    {
+      "text": "The line keeps climbing.",
+      "visual": {
+        "type": "line",
+        "id": "climb",
+        "series": "APU0000717311",
+        "label": "Coffee, price per pound",
+        "from_date": "2019-10",
+        "to_date": "2026-10",
+        "marks": [
+          {
+            "date": "2023-12",
+            "text": "Pressure builds"
+          }
+        ]
+      }
+    },
+    {
+      "text": "Then the twist. {q:pressure|In 2023, lower fertilizer use in Colombia and a drought in Brazil adversely affected coffee production in those countries}.",
+      "visual": {
+        "type": "card",
+        "text": "Trouble at the source"
+      }
+    },
+    {
+      "text": "So not just greed. Farm trouble reached the shelf, {q:pressure|placing upward pressure on prices}. And that is why coffee…",
+      "visual": {
+        "type": "card",
+        "text": "Not just greed"
+      }
+    }
+  ],
+  "facts": [
+    {
+      "id": "imports",
+      "quote": "The United States is the world’s second leading importer of coffee (both Arabica and Robusta varieties). In 2023, about 80 percent of U.S. unroasted coffee imports came from Latin America (valued at $4.8 billion), principally from Brazil (35 percent) and Colombia (27 percent).",
+      "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/110079"
+    },
+    {
+      "id": "pressure",
+      "quote": "In 2023, lower fertilizer use in Colombia and a drought in Brazil adversely affected coffee production in those countries, placing upward pressure on prices.",
+      "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/110079"
+    }
+  ],
+  "description": "Coffee {d:jump.move}. The trail runs through imports, drought in Brazil, and lower fertilizer use in Colombia.",
+  "tags": ["coffee", "prices", "imports", "drought", "grocery"]
+}

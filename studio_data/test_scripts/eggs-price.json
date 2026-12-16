@@ -1,0 +1,31 @@
+{
+  "schema_version": "studio.script.v1",
+  "channel": "original",
+  "topic_key": "eggs-price-spike-and-slow-fall",
+  "title": "Why Did a Dozen Eggs Hit $6.23? And Why the Price Stuck",
+  "hook_text": "$1.20 TO $6.23. WHY?",
+  "beats": [
+    {"text": "In June 2019, a dozen eggs cost about $1.20. By March 2025, it was $6.23.",
+     "visual": {"type": "counter", "series": "APU0000708111", "label": "A dozen eggs, US average", "from_date": "2019-06", "to_date": "2025-03"}},
+    {"text": "It looked like simple greed. But the real story starts on farms.",
+     "visual": {"type": "card", "text": "Follow the hens"}},
+    {"text": "From October 2024 to March 2025, bird flu forced farms to cull 50.7 million egg-laying hens, starting as the holidays approached.",
+     "visual": {"type": "card", "text": "50.7 million hens lost"}},
+    {"text": "Fewer eggs, higher prices. By March, the shelf price hit its all-time high.",
+     "visual": {"type": "line", "series": "APU0000708111", "label": "Eggs, price per dozen", "from_date": "2023-01", "to_date": "2025-03", "marks": [{"date": "2025-03", "text": "Record"}]}},
+    {"text": "Then the twist. Wholesale eggs fell from $8.20 in February to $3.74 by April.",
+     "visual": {"type": "card", "text": "Wholesale $8.20 to $3.74"}},
+    {"text": "The shelf price only dropped from $6.23 to $5.12.",
+     "visual": {"type": "compare", "series": "APU0000708111", "label": "Shelf price, one month later", "from_date": "2025-03", "to_date": "2025-04"}},
+    {"text": "Stores tend to follow wholesale late, both ways. Some sold eggs at a loss on the way up, and prices stayed high longer on the way down.",
+     "visual": {"type": "line", "series": "APU0000708111", "label": "Eggs, the way down", "from_date": "2025-01", "to_date": "2026-10"}},
+    {"text": "Today a dozen costs $2.32. The flu set the price. The shelf just held on longer.",
+     "visual": {"type": "counter", "series": "APU0000708111", "label": "A dozen eggs, today", "from_date": "2025-03", "to_date": "2026-10"}}
+  ],
+  "facts": [
+    {"claim": "BLS average price, eggs, grade A large, per dozen: 1.20 in Jun 2019, 6.23 in Mar 2025, 5.12 in Apr 2025, 2.32 in Oct 2026.", "source_url": "https://data.bls.gov/timeseries/APU0000708111"},
+    {"claim": "HPAI from mid-October 2024 through early March 2025 caused the depopulation of 50.7 million egg-laying hens as the winter holidays approached; the monthly average wholesale price fell to $3.74 per dozen in April 2025, down from $8.20 in February; retail prices lag wholesale, retailers occasionally sold eggs at a loss when wholesale spiked, and retail prices often remain elevated longer as wholesale falls.", "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/112677"}
+  ],
+  "description": "Egg prices went from about $1.20 a dozen in mid-2019 to a record $6.23 in March 2025, then fell. Here is what actually drove the spike, and why the shelf price came down so slowly.",
+  "tags": ["eggs", "prices", "grocery", "economics", "bird flu"]
+}

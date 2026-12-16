@@ -1,0 +1,42 @@
+schema_version: studio.rights.v1
+# Allowlisted sources. Anything not listed is refused.
+sources:
+  nasa_images:
+    basis: "U.S. government work, 17 USC 105; NASA media guidelines https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    allowed_centers: [ARC, AFRC, GRC, GSFC, HQ, JSC, KSC, LARC, MSFC, SSC, WSTF, MAF]
+  nasa_svs:
+    basis: "U.S. government work, 17 USC 105; NASA Goddard Scientific Visualization Studio https://svs.gsfc.nasa.gov/"
+    allowed_centers: [GSFC]
+    strip_audio_always: true
+attribution_sources:
+  jpl_caltech:
+    centers: [JPL]
+    basis: "JPL Image Use Policy (commercial/educational allowed with credit)"
+    required_credit: "Credit: NASA/JPL-Caltech"
+    license_url: "https://www.jpl.nasa.gov/jpl-image-use-policy/"
+  esa_cc_by_4:
+    license_patterns: ['\bcc[\s-]*by[\s-]*4(?:\.0)?\b', 'creativecommons\.org/licenses/by/4\.0']
+    org_patterns: ['\besa\b', '\bstsci\b', '\bhubble\b', '\bwebb\b', '\bjwst\b']
+    basis: "ESA / Hubble / Webb CC BY 4.0 (commercial allowed with attribution)"
+    required_credit: "Credit: ESA/NASA/STScI (CC BY 4.0)"
+    license_url: "https://creativecommons.org/licenses/by/4.0/"
+deny_cues:
+  # Regexes, case-insensitive, matched against title + description + credits + keywords + photographer + secondary_creator.
+  copyright: ['©', '\(\s*c\s*\)', '\bcopyright\b', '\ball rights reserved\b',
+              '\bcc[\s-]*by[\s-]*(?:nc|nd|sa)\b', '\bnon-?commercial\b']
+  courtesy_non_nasa: ['\bcourtesy\b(?!\s+(?:of\s+)?nasa(?:/jpl(?:-caltech)?)?\b)']
+  partners: ['\bspacex\b', '\bboeing\b', '\bblue origin\b', '\besa\b', '\beuropean space agency\b', '\bjaxa\b',
+             '\broscosmos\b', '\bcsa\b', '\bcanadian space agency\b', '\bgetty\b', '\bassociated press\b', '\breuters\b',
+             '\blockheed\b', '\bnorthrop\b', '\bsierra space\b', '\brocket lab\b', '\bvirgin galactic\b', '\baxiom\b',
+             '\bstsci\b', '\bcaltech\b', '\bjpl\b', '\bjohns hopkins\b', '\bapl\b', '\buniversity\b',
+             '\bswri\b', '\bsouthwest research\b', '\bmsss\b', '\bmalin\b', '\blmsal\b', '\bplanet labs\b',
+             '\bmaxar\b', '\bairbus\b', '\bnorthrop grumman\b', '\bball aerospace\b', '\bnational geographic\b',
+             '\bula\b', '\bunited launch alliance\b', '\barianespace\b', '\beso\b', '\bmit\b']
+  logos: ['\blogo\b', '\binsignia\b', '\bmeatball\b', '\bworm\b', '\bseal\b', '\bemblem\b',
+          '\b(?:mission|crew|flight|embroidered)\s+patch\b']
+  likeness: ['\bportrait\b', '\binterview\b', '\bheadshot\b', '\bpress conference\b', '\bbriefing\b', '\bpodcast\b',
+             '\bselfie\b', '\bastronaut\b']
+  music: ['\bmusic video\b', '\bsong\b', '\bsoundtrack\b']
+endorsement_lexicon: ['nasa endorses', 'endorsed by nasa', 'official nasa', 'nasa-approved', 'nasa approved',
+                      'approved by nasa', 'in partnership with nasa', 'partnered with nasa', 'nasa sponsors',
+                      'sponsored by nasa', 'nasa confirms', 'according to nasa']

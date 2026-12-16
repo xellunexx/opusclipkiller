@@ -1,0 +1,92 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "topic_key": "coronal-rain-alien-weather",
+ "title": "It Rains on the Sun: Coronal Rain Explained",
+ "hook_text": "IT RAINS ON THE SUN",
+ "beats": [
+  {
+   "text": "It rains on the Sun.",
+   "footage": "plasma rain"
+  },
+  {
+   "text": "On Earth, rain is water.",
+   "footage": "rain from space"
+  },
+  {
+   "text": "On the Sun, it's {q:globs|giant globs of plasma, or electrified gas}.",
+   "footage": "solar prominence"
+  },
+  {
+   "text": "{q:water|But instead of 60-degree water you're dealing with a million-degree plasma}. So how can it rain?",
+   "footage": "HD close up flare"
+  },
+  {
+   "text": "It {q:coaster|doesn't pool like water, but instead traces the magnetic loops that emerge from the Sun's surface like a rollercoaster on tracks}.",
+   "footage": "coronal loops"
+  },
+  {
+   "text": "Heated at its base, {q:cycle|it then expands up the loop and gathers at its peak, far from the heat source}.",
+   "footage": "sun active region"
+  },
+  {
+   "text": "{q:fall|As the plasma cools, it condenses and gravity lures it down the loop's legs as coronal rain}.",
+   "footage": "SDO year 3"
+  },
+  {
+   "text": "Arcs of rain, {q:tall|some as tall as five Earths stacked high}.",
+   "footage": "sun ultraviolet"
+  },
+  {
+   "text": "Alien Weather, next stop: Saturn. So when someone says the Sun is just fire, tell them:",
+   "footage": "magnetic loops sun"
+  }
+ ],
+ "facts": [
+  {
+   "id": "globs",
+   "quote": "Mason, a graduate student at The Catholic University of America in Washington, D.C., was searching for coronal rain: giant globs of plasma, or electrified gas, that drip from the Sun’s outer atmosphere back to its surface.",
+   "source_url": "https://www.nasa.gov/solar-system/unexpected-rain-on-sun-links-two-solar-mysteries/"
+  },
+  {
+   "id": "water",
+   "quote": "On the Sun, Mason said, coronal rain works similarly, “but instead of 60-degree water you’re dealing with a million-degree plasma.”",
+   "source_url": "https://www.nasa.gov/solar-system/unexpected-rain-on-sun-links-two-solar-mysteries/"
+  },
+  {
+   "id": "coaster",
+   "quote": "Plasma, an electrically-charged gas, doesn’t pool like water, but instead traces the magnetic loops that emerge from the Sun’s surface like a rollercoaster on tracks.",
+   "source_url": "https://www.nasa.gov/solar-system/unexpected-rain-on-sun-links-two-solar-mysteries/"
+  },
+  {
+   "id": "cycle",
+   "quote": "It then expands up the loop and gathers at its peak, far from the heat source.",
+   "source_url": "https://www.nasa.gov/solar-system/unexpected-rain-on-sun-links-two-solar-mysteries/"
+  },
+  {
+   "id": "fall",
+   "quote": "As the plasma cools, it condenses and gravity lures it down the loop’s legs as coronal rain.",
+   "source_url": "https://www.nasa.gov/solar-system/unexpected-rain-on-sun-links-two-solar-mysteries/"
+  },
+  {
+   "id": "tall",
+   "quote": "As it rained down, it condensed along twisted magnetic field lines close to the surface and formed giant streaming arcs, some as tall as five Earths stacked high.",
+   "source_url": "https://svs.gsfc.nasa.gov/11198"
+  }
+ ],
+ "description": "It rains on the Sun, but the rain is plasma, not water. Coronal rain explained: plasma heated at the base of a magnetic loop rises, gathers at the top, cools and falls back down the loop. Alien Weather; next stop: Saturn. Ultraviolet imagery from NASA's SDO and IRIS; the colors come from the instrument filters, not true color.",
+ "tags": [
+  "coronal rain",
+  "coronal rain explained",
+  "rain on the sun",
+  "it rains on the sun",
+  "alien weather",
+  "solar weather",
+  "space weather",
+  "sun",
+  "plasma",
+  "solar physics",
+  "space",
+  "science"
+ ]
+}

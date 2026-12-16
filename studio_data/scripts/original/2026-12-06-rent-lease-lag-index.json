@@ -1,0 +1,80 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "original",
+ "topic_key": "rent-lease-lag-index",
+ "title": "Rent {d:jump.pct_short}: The Lease Lag",
+ "hook_text": "Rent {d:jump.pct_short}. Why?",
+ "beats": [
+  {
+   "text": "Rent {d:jump.move}. That looks like a simple shortage. The answer starts with leases.",
+   "visual": {
+    "type": "counter",
+    "id": "jump",
+    "series": "CUUR0000SEHA",
+    "label": "Rent index, US average",
+    "from_date": "2019-06",
+    "to_date": "2026-10"
+   }
+  },
+  {
+   "text": "Part of the trick is the meter. Slower inflation still means prices rise.",
+   "visual": {
+    "type": "card",
+    "text": "Slower still means up"
+   }
+  },
+  {
+   "text": "The line keeps rising.",
+   "visual": {
+    "type": "line",
+    "id": "grind",
+    "series": "CUUR0000SEHA",
+    "label": "Rent index",
+    "from_date": "2019-06",
+    "to_date": "2026-10",
+    "marks": [
+     {
+      "date": "2025-04",
+      "text": "Inflation cools"
+     }
+    ]
+   }
+  },
+  {
+   "text": "Then the twist. Housing inflation moderated, {q:fed_rent|with prices rising 4.2 percent over the 12 months ending in April, down from 5.7 percent at the same time last year but still above its pre-pandemic pace}.",
+   "visual": {
+    "type": "card",
+    "text": "Slower, not lower"
+   }
+  },
+  {
+   "text": "{q:fed_rent|Inflation in this category reflects changes in rents paid by new and existing tenants, which tend to follow movements in rents for new leases to new tenants (\"market rents\") with a lag}.",
+   "visual": {
+    "type": "card",
+    "text": "The lease lag"
+   }
+  },
+  {
+   "text": "So rent is not falling. It is rising more slowly because the meter moves late. And that is why rent…",
+   "visual": {
+    "type": "card",
+    "text": "The meter moves late"
+   }
+  }
+ ],
+ "facts": [
+  {
+   "id": "fed_rent",
+   "quote": "Housing services price inflation has continued to moderate gradually this year, with prices rising 4.2 percent over the 12 months ending in April, down from 5.7 percent at the same time last year but still above its pre-pandemic pace. Inflation in this category reflects changes in rents paid by new and existing tenants, which tend to follow movements in rents for new leases to new tenants (\"market rents\") with a lag.",
+   "source_url": "https://www.federalreserve.gov/monetarypolicy/2025-06-mpr-part1.htm"
+  }
+ ],
+ "description": "Rent {d:jump.move}. Here is why slower inflation can still mean rising rent, and why leases make the meter lag.",
+ "tags": [
+  "rent",
+  "housing",
+  "prices",
+  "inflation",
+  "leases"
+ ]
+}

@@ -1,0 +1,170 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "black-holes-fascinating-and-scary",
+  "title": "Why Black Holes Are Both Terrifying And Mesmerizing",
+  "hook_text": "THE TRAP WRAPPED IN LIGHT",
+  "description": "Why do black holes scare us and pull us in at the same time? Every size and distance comes from NASA observations.",
+  "tags": [
+    "black hole",
+    "sagittarius",
+    "photon ring",
+    "accretion disk",
+    "spaghettification",
+    "milky way",
+    "nasa",
+    "shorts"
+  ],
+  "facts": [
+    {
+      "id": "spagh",
+      "quote": "Spaghettification occurs around 79,500 miles (128,000 kilometers) from the singularity, the center of the black hole.",
+      "source_url": "https://svs.gsfc.nasa.gov/14585/"
+    },
+    {
+      "id": "sirius",
+      "quote": "Sirius itself has a mass two times that of the Sun and a diameter of 1.5 million miles (2.4 million kilometers).",
+      "source_url": "https://science.nasa.gov/missions/hubble/measuring-a-white-dwarf-star/"
+    },
+    {
+      "id": "sgr_h",
+      "quote": "The event horizon radius is about 7.8 million miles (12.5 million kilometers).",
+      "source_url": "https://svs.gsfc.nasa.gov/14585/"
+    },
+    {
+      "id": "outer",
+      "quote": "The outer edge of the accretion disk extends to a radius of about 97 million miles (156 million kilometers), comparable to the distance between Earth and the Sun.",
+      "source_url": "https://svs.gsfc.nasa.gov/14585/"
+    },
+    {
+      "id": "ly_km",
+      "quote": "Light zips through interstellar space at 186,000 miles (300,000 kilometers) per second and 5.88 trillion miles (9.46 trillion kilometers) per year.",
+      "source_url": "https://science.nasa.gov/exoplanets/what-is-a-light-year/"
+    },
+    {
+      "id": "sgr_dist",
+      "quote": "Only one of these colossal objects resides in our own galaxy, and it lies 26,000 light-years away.",
+      "source_url": "https://svs.gsfc.nasa.gov/14335/"
+    },
+    {
+      "id": "gal_w",
+      "quote": "It’s a spiral galaxy with a disk of stars spanning more than 100,000 light-years.",
+      "source_url": "https://science.nasa.gov/universe/galaxies/"
+    }
+  ],
+  "ladder": {
+    "rungs": [
+      {
+        "id": "spaghettify",
+        "kind": "body",
+        "label": "Spaghettification Zone",
+        "note": "tidal gravity stretches atoms",
+        "fact": "spagh",
+        "figure": "128,000 kilometers",
+        "draw": "black_hole",
+        "tint": "red"
+      },
+      {
+        "id": "sirius_a",
+        "kind": "body",
+        "label": "Dog Star Sirius",
+        "note": "blazing blue star span",
+        "fact": "sirius",
+        "figure": "2.4 million kilometers",
+        "draw": "star",
+        "tint": "blue"
+      },
+      {
+        "id": "horizon",
+        "kind": "body",
+        "label": "Event Horizon",
+        "note": "boundary of no return",
+        "fact": "sgr_h",
+        "figure": "12.5 million kilometers",
+        "draw": "black_hole",
+        "tint": "gold"
+      },
+      {
+        "id": "outer_disk",
+        "kind": "orbit",
+        "of": "horizon",
+        "label": "Accretion Disk",
+        "note": "sheared plasma halo",
+        "fact": "outer",
+        "figure": "156 million kilometers"
+      },
+      {
+        "id": "light_year",
+        "kind": "ruler",
+        "label": "Light-Year",
+        "note": "year of starlight",
+        "fact": "ly_km",
+        "figure": "9.46 trillion kilometers",
+        "defines": "light-year"
+      },
+      {
+        "id": "sgr_core",
+        "kind": "star",
+        "label": "Galactic Core",
+        "note": "quiet center of sky",
+        "fact": "sgr_dist",
+        "figure": "26,000 light-years"
+      },
+      {
+        "id": "milky_way",
+        "kind": "galaxy",
+        "label": "Milky Way",
+        "note": "spiral home anchored",
+        "fact": "gal_w",
+        "figure": "100,000 light-years"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "text": "Black holes don't hunt you down. They wait—wrapped in stolen light.",
+      "footage": "Black hole accretion disk"
+    },
+    {
+      "role": "setup",
+      "text": "Cross {q:spagh|128,000 kilometers}, and tidal gravity stretches your body before a heartbeat.",
+      "footage": "Tidal disruption black hole"
+    },
+    {
+      "role": "mechanism",
+      "text": "Compare blazing stars right beside it: Sirius spans {q:sirius|2.4 million kilometers}, burning blue across your sky.",
+      "footage": "Blue star Sirius"
+    },
+    {
+      "role": "mechanism",
+      "text": "Yet pass {q:sgr_h|12.5 million kilometers}, and an entire horizon swallows light and traps orbiting rays.",
+      "footage": "Event horizon shadow"
+    },
+    {
+      "role": "twist",
+      "text": "Wait—beauty turns violent: across {q:outer|156 million kilometers}, torn gas whips near light speed.",
+      "footage": "Relativistic plasma vortex"
+    },
+    {
+      "role": "mechanism",
+      "text": "So break rulers at {q:ly_km|9.46 trillion kilometers}, where distant monsters stall light for days.",
+      "footage": "M87 supermassive black hole"
+    },
+    {
+      "role": "payoff",
+      "text": "Across our sky, Sagittarius waits quiet, {q:sgr_dist|and it lies 26,000 light-years away}.",
+      "footage": "Galactic center dark sky"
+    },
+    {
+      "role": "payoff",
+      "text": "{q:gal_w|It’s a spiral galaxy with a disk of stars spanning more than 100,000 light-years}, anchored in our dark.",
+      "footage": "Spiral Milky Way galaxy"
+    },
+    {
+      "role": "loop",
+      "text": "Because silent giants never hunt, they only wait.",
+      "footage": "Black hole glow"
+    }
+  ]
+}

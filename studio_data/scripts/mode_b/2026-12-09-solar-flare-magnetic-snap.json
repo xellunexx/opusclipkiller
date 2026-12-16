@@ -1,0 +1,58 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "topic_key": "solar-flare-magnetic-snap",
+ "title": "Solar Flares Hide a Giant Snap",
+ "hook_text": "{q:power|power the whole world for 20,000 years}?",
+ "beats": [
+  {
+   "text": "{q:power|In just minutes, a flare on the Sun can release enough energy to power the whole world for 20,000 years}. Why does it snap?",
+   "footage": "solar flare"
+  },
+  {
+   "text": "The easy guess is fire. But this is not fire.",
+   "footage": "sun surface"
+  },
+  {
+   "text": "{q:twist|These magnetic fields get twisted up as the Sun rotates — with its equator rotating faster than its poles}.",
+   "footage": "sun magnetic field"
+  },
+  {
+   "text": "Then the snap. {q:twist|Solar storms typically begin when these twisted magnetic fields on the Sun get contorted and stretched so much that they snap and reconnect}.",
+   "footage": "solar eruption"
+  },
+  {
+   "text": "That snap is magnetic reconnection, {q:convert|which rapidly converts magnetic energy into heat and acceleration}.",
+   "footage": "magnetic reconnection"
+  },
+  {
+   "text": "A flare is stored magnetic energy escaping. The snap makes the blast. And that snap is what you are seeing.",
+   "footage": "solar flare"
+  }
+ ],
+ "facts": [
+  {
+   "id": "power",
+   "quote": "In just minutes, a flare on the Sun can release enough energy to power the whole world for 20,000 years. An explosive process called magnetic reconnection triggers these solar flares, and scientists have spent the last half-century trying to understand how the process happens.",
+   "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+  },
+  {
+   "id": "twist",
+   "quote": "These magnetic fields get twisted up as the Sun rotates — with its equator rotating faster than its poles. Solar storms typically begin when these twisted magnetic fields on the Sun get contorted and stretched so much that they snap and reconnect (in a process called magnetic reconnection), releasing large amounts of energy.",
+   "source_url": "https://science.nasa.gov/sun/solar-storms-and-flares/"
+  },
+  {
+   "id": "convert",
+   "quote": "From flares on the Sun, to near-Earth space, to black holes, plasmas throughout the universe undergo magnetic reconnection, which rapidly converts magnetic energy into heat and acceleration.",
+   "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+  }
+ ],
+ "description": "Why can a solar flare power the world? The answer is a magnetic snap, releasing energy stored in the Sun's twisted fields.",
+ "tags": [
+  "solar flare",
+  "sun",
+  "space",
+  "science",
+  "magnetic reconnection"
+ ]
+}

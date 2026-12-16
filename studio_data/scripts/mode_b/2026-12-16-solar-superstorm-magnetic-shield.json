@@ -1,0 +1,131 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "blueprint_id": "mechanism_to_extreme",
+  "topic_key": "solar-superstorm-magnetic-shield",
+  "title": "Why Solar Flares Snap Toward Earth",
+  "hook_text": "Why does the Sun snap?",
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "solar flare",
+      "text": "Watch closely. Above you, {q:power|a flare on the Sun can release enough energy to power the whole world for 20,000 years}."
+    },
+    {
+      "role": "setup",
+      "footage": "sun surface",
+      "text": "Why does that flare erupt? You might blame fire, like a backyard campfire flaring up."
+    },
+    {
+      "role": "twist",
+      "footage": "sun magnetic field",
+      "text": "But this is not fire. Pure magnetism drives it, wound tight until it snaps."
+    },
+    {
+      "role": "mechanism",
+      "footage": "sun corona",
+      "text": "Because the Sun is gas, its middle outruns its poles: {q:day|25 Earth days at the equator and 36 Earth days at the poles}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "solar eruption",
+      "text": "So magnetic loops twist like stretched rubber bands, until they break {q:twist|in a process called magnetic reconnection}."
+    },
+    {
+      "role": "mechanism",
+      "footage": "magnetic reconnection",
+      "text": "What follows that reconnection snap? Plasma clouds blast outward, and {q:speed|these ejections range in speed between 200 km/s to up to 3000 km/s}."
+    },
+    {
+      "role": "escalation",
+      "footage": "coronal mass ejection",
+      "text": "Across {q:au|150 million kilometers}, that plasma races out. {q:shield|When the solar wind reaches Earth, it can interact with Earth’s magnetic shield}."
+    },
+    {
+      "role": "climax",
+      "footage": "aurora from space",
+      "text": "Wait. When a severe blast bends that shield, currents surge into grids below, {q:dark|plunging 6 million people into darkness for 9 hours} in Canada."
+    },
+    {
+      "role": "payoff",
+      "footage": "aurora borealis",
+      "text": "Yet most nights your shield stops that darkness, and {q:shield|much of it rains down on our atmosphere, causing auroras} across your night sky."
+    },
+    {
+      "role": "loop",
+      "footage": "sun surface",
+      "text": "And above your sky, solar loops keep twisting. Because..."
+    }
+  ],
+  "facts": [
+    {
+      "id": "power",
+      "quote": "In just minutes, a flare on the Sun can release enough energy to power the whole world for 20,000 years.",
+      "source_url": "https://www.nasa.gov/missions/mms/scientists-with-nasas-mms-mission-crack-60-year-mystery-of-fast-magnetic-explosions/"
+    },
+    {
+      "id": "day",
+      "quote": "Length of day: 25 Earth days at the equator and 36 Earth days at the poles.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "twist",
+      "quote": "Solar storms typically begin when these twisted magnetic fields on the Sun get contorted and stretched so much that they snap and reconnect (in a process called magnetic reconnection), releasing large amounts of energy.",
+      "source_url": "https://science.nasa.gov/sun/solar-storms-and-flares/"
+    },
+    {
+      "id": "speed",
+      "quote": "These ejections range in speed between 200 km/s to up to 3000 km/s.",
+      "source_url": "https://science.nasa.gov/svs/carrington-class-coronal-mass-ejection-enlil-simulation-of-a-series-of-cmes/"
+    },
+    {
+      "id": "au",
+      "quote": "It’s about 93 million miles (150 million kilometers) from Earth and it’s our solar system’s only star.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "dark",
+      "quote": "Another solar flare on March 13, 1989, caused geomagnetic storms that disrupted electric power transmission from the Hydro Québec generating station in Canada, plunging 6 million people into darkness for 9 hours.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "shield",
+      "quote": "When the solar wind reaches Earth, it can interact with Earth’s magnetic shield, often depositing and accumulating energy there. When this energy is finally released, much of it rains down on our atmosphere, causing auroras.",
+      "source_url": "https://science.nasa.gov/sun/auroras/"
+    }
+  ],
+  "description": "{q:power|In just minutes, a flare on the Sun can release enough energy to power the whole world for 20,000 years}, driven by snapping magnetic fields that hurl plasma across {q:au|150 million kilometers} toward Earth's magnetic shield.",
+  "tags": [
+    "space",
+    "nasa",
+    "astrophysics",
+    "sun",
+    "aurora"
+  ],
+  "idea": {
+    "lens": "wrong_belief",
+    "levers": [
+      "prediction_error",
+      "open_task"
+    ],
+    "viewer": "Anyone who assumes solar flares are bigger flames and wants to follow a magnetic snap from the Sun to Earth's grid and night sky.",
+    "promise": "Follow the chain from uneven solar rotation to magnetic reconnection, supersonic plasma clouds, and Earth's magnetic shield.",
+    "payoff": "See why a magnetic snap powers flares, blacked out six million people in Canada, and paints auroras across your sky.",
+    "openings": [
+      {
+        "lens": "wrong_belief",
+        "text": "Watch closely."
+      },
+      {
+        "lens": "your_body",
+        "text": "Your lights stay on tonight only because invisible magnetic armor blocks solar plasma above your roof."
+      },
+      {
+        "lens": "other_sense",
+        "text": "How did a silent magnetic snap on the Sun switch off power across an entire province?"
+      }
+    ],
+    "chosen": 0
+  }
+}

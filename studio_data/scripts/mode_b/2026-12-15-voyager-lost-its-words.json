@@ -1,0 +1,94 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "topic_key": "voyager-lost-its-words",
+ "title": "Voyager Lost Its Words: Why It Only Hums Now",
+ "hook_text": "Why is Voyager silent?",
+ "idea": {
+  "lens": "detective",
+  "levers": [
+   "curiosity_gap",
+   "open_task",
+   "human_scale"
+  ],
+  "viewer": "anyone who has waited for a message that did not come",
+  "promise": "you find out what happened to the machine that went quiet",
+  "payoff": "the hum is the clue that told engineers where it is",
+  "openings": [
+   {
+    "lens": "detective",
+    "text": "Voyager lost its words."
+   },
+   {
+    "lens": "message",
+    "text": "Ask it a question tonight and you wait two days."
+   },
+   {
+    "lens": "your_body",
+    "text": "Your grandparents were young when this trip began."
+   },
+   {
+    "lens": "other_sense",
+    "text": "What does a lost spacecraft sound like?"
+   },
+   {
+    "lens": "object_diary",
+    "text": "This radio wave left yesterday and is still alone."
+   },
+   {
+    "lens": "wrong_belief",
+    "text": "Silence does not mean it is dead."
+   }
+  ],
+  "chosen": 0
+ },
+ "beats": [
+  {
+   "role": "hook",
+   "text": "Voyager lost its words. But it still hums.",
+   "footage": "voyager spacecraft"
+  },
+  {
+   "role": "setup",
+   "text": "You'd think a silent spacecraft is dead. Yet a thin radio tone still reaches your planet.",
+   "footage": "earth from space"
+  },
+  {
+   "role": "twist",
+   "text": "But that tone comes home {q:trip|after more than 49 years of constant travel}. The message inside it is missing.",
+   "footage": "voyager spacecraft"
+  },
+  {
+   "role": "mechanism",
+   "text": "So engineers must ask what broke, then wait. How long? {q:day|A light-day is the distance light travels in 24 hours}, which means your question takes that long to arrive, and the answer takes that long again.",
+   "footage": "deep space stars"
+  },
+  {
+   "role": "payoff",
+   "text": "That empty hum is still a clue, because it helped them find the machine, {q:day|equaling about 16.1 billion miles} from your front door.",
+   "footage": "milky way stars"
+  },
+  {
+   "role": "loop",
+   "text": "And tonight, out past every planet,",
+   "footage": "stars"
+  }
+ ],
+ "facts": [
+  {
+   "id": "trip",
+   "quote": "NASA’s Voyager 1 probe, humanity’s farthest-flying spacecraft, has reached one light-day from Earth, after more than 49 years of constant travel.",
+   "source_url": "https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/"
+  },
+  {
+   "id": "day",
+   "quote": "A light-day is the distance light travels in 24 hours, equaling about 16.1 billion miles (25.9 billion kilometers).",
+   "source_url": "https://www.nasa.gov/news-release/nasas-voyager-1-makes-history-reaching-one-light-day-from-earth/"
+  }
+ ],
+ "description": "Voyager is still sending a signal home, but the data inside it has stopped. Here is how a hum became a clue.",
+ "tags": [
+  "space",
+  "voyager"
+ ]
+}

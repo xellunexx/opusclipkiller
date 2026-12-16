@@ -1,0 +1,58 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "saturn-rings-ring-rain",
+  "title": "Saturn's Rings Are Raining Away",
+  "hook_text": "Saturn's rings: {q:gone|under 300 million years}",
+  "beats": [
+    {
+      "text": "Saturn is losing its rings. The thief is ring rain.",
+      "footage": "saturn rings"
+    },
+    {
+      "text": "The easy guess is collision. The real pull is quieter.",
+      "footage": "saturn planet"
+    },
+    {
+      "text": "{q:balance|Ring particles are caught in a balancing act between the pull of Saturn's gravity}. Their speed fights back.",
+      "footage": "saturn ring particles"
+    },
+    {
+      "text": "Then the balance breaks. {q:process|In this process, electrically charged icy dust in Saturn's rings is pulled into the planet along magnetic field lines by gravity}.",
+      "footage": "saturn magnetic field"
+    },
+    {
+      "text": "{q:gone|In this new study, the rate of water flow into the planet is estimated to be one Olympic sized swimming pool every half an hour, meaning Saturn's rings will be gone in under 300 million years}.",
+      "footage": "saturn rings disappearing"
+    },
+    {
+      "text": "The rings are falling as rain. That is why they vanish. Watch the edge again.",
+      "footage": "saturn rings"
+    }
+  ],
+  "facts": [
+    {
+      "id": "balance",
+      "quote": "Ring particles are caught in a balancing act between the pull of Saturn's gravity, which wants to draw them back into the planet, and their orbital velocity, which wants to fling them outward into space.",
+      "source_url": "https://science.nasa.gov/solar-system/nasa-research-reveals-saturn-is-losing-its-rings-at-worst-case-scenario-rate/"
+    },
+    {
+      "id": "process",
+      "quote": "In this process, electrically charged icy dust in Saturn's rings is pulled into the planet along magnetic field lines by gravity.",
+      "source_url": "https://svs.gsfc.nasa.gov/12672"
+    },
+    {
+      "id": "gone",
+      "quote": "In this new study, the rate of water flow into the planet is estimated to be one Olympic sized swimming pool every half an hour, meaning Saturn's rings will be gone in under 300 million years.",
+      "source_url": "https://svs.gsfc.nasa.gov/12672"
+    }
+  ],
+  "description": "Saturn's rings are not permanent. NASA research shows icy ring dust raining into the planet along magnetic field lines.",
+  "tags": [
+    "saturn",
+    "rings",
+    "space",
+    "science",
+    "ring rain"
+  ]
+}

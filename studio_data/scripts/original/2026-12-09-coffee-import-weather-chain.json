@@ -1,0 +1,79 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "original",
+ "topic_key": "coffee-import-weather-chain",
+ "title": "Coffee {d:jump.pct_short}: The Weather Chain",
+ "hook_text": "Coffee {d:jump.range}. Why?",
+ "beats": [
+  {
+   "text": "Coffee {d:jump.move}. That looks like simple greed. The answer starts far away.",
+   "visual": {
+    "type": "counter",
+    "id": "jump",
+    "series": "APU0000717311",
+    "label": "Coffee, US average",
+    "from_date": "2019-10",
+    "to_date": "2026-10"
+   }
+  },
+  {
+   "text": "{q:imported|However, the United States produces a minimal amount of coffee}. {q:imported|The rest is imported from coffee-growing regions around the world}.",
+   "visual": {
+    "type": "card",
+    "text": "Grown far away"
+   }
+  },
+  {
+   "text": "Then the climb turns steep.",
+   "visual": {
+    "type": "line",
+    "id": "climb",
+    "series": "APU0000717311",
+    "label": "Coffee, price per pound",
+    "from_date": "2024-06",
+    "to_date": "2026-10"
+   }
+  },
+  {
+   "text": "Drought and less fertilizer hurt coffee harvests, {q:pressure|placing upward pressure on prices}.",
+   "visual": {
+    "type": "card",
+    "text": "Harvest squeeze"
+   }
+  },
+  {
+   "text": "So the bag rides on harvests far away.",
+   "visual": {
+    "type": "card",
+    "text": "The bag travels"
+   }
+  },
+  {
+   "text": "Coffee is not just a store markup. It is a harvest shock carried to the shelf. And that is why coffee…",
+   "visual": {
+    "type": "card",
+    "text": "Not just markup"
+   }
+  }
+ ],
+ "facts": [
+  {
+   "id": "imported",
+   "quote": "However, the United States produces a minimal amount of coffee. The limited domestic production comes from Kona coffee grown in Hawaii and represents less than 1 percent of U.S. consumption. The rest is imported from coffee-growing regions around the world, including South and Central America and Southeast Asia.",
+   "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/90186"
+  },
+  {
+   "id": "pressure",
+   "quote": "In 2023, lower fertilizer use in Colombia and a drought in Brazil adversely affected coffee production in those countries, placing upward pressure on prices.",
+   "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/110079"
+  }
+ ],
+ "description": "Coffee {d:jump.move}. Here is how drought, fertilizer, and imports reach the shelf price.",
+ "tags": [
+  "coffee",
+  "prices",
+  "grocery",
+  "imports",
+  "weather"
+ ]
+}

@@ -1,0 +1,64 @@
+schema_version: studio.blueprints.v1
+rotation:
+  blueprint_window: 2   # a 70s story blueprint rests for 2 uploads after use
+
+blueprints:
+  mechanism_to_extreme:
+    label: "Mechanism to Cosmic Extreme (The Solar-Flare Upgrade)"
+    allowed_lenses: [wrong_belief, hidden_motion, other_sense, your_body]
+    preferred_opening_kinds: [scene, statement, question, you]
+    default_levers: [prediction_error, open_task]
+    roles_template: [hook, setup, twist, mechanism, mechanism, mechanism, escalation, climax, payoff, loop]
+    ras_primary: [threat_force, kinetic_verbs, silence_to_mechanism, climax_magnitude_spike]
+    act_guidance:
+      act1: "0-14s: Drop a concrete energy/force shock in Beat 1, then name the everyday intuition that gets the cause wrong in Beat 2."
+      act2: "14-44s: Wave 1 (twist) breaks the everyday guess; 2-3 mechanism beats unpack the physical machinery step-by-step using Given->New image chaining."
+      act3: "44-72s: Escalate to what happens when this phenomenon hits Earth's shield or scales up to a magnetar/superflare extreme (climax), then ground in human sky perspective and loop."
+
+  unit_breaker_scale:
+    label: "Unit-Breaker Scale Journey (The Zoom-Out Upgrade)"
+    allowed_lenses: [zoom_out, your_body, ranking]
+    preferred_opening_kinds: [you, command, scene, statement]
+    default_levers: [awe, human_scale]
+    roles_template: [hook, setup, twist, mechanism, mechanism, escalation, escalation, climax, payoff, loop]
+    ras_primary: [personal_identifier, looming_optical_flow, unit_collapse, awe]
+    act_guidance:
+      act1: "0-14s: Anchor on the viewer's body, hand, or room, then step out across the first familiar cosmic rung."
+      act2: "14-44s: Wave 1 (twist) collapses planetary scale and explains the physical reason distances/densities jump."
+      act3: "44-72s: Wave 2 (climax) hits the threshold where the unit of measurement itself breaks (kilometers/days fail, forcing light-years/millennia), then snaps back to the dot you stand on."
+
+  detective_false_lead:
+    label: "Physical Misconception Buster (Easy Guess vs Hidden Physics)"
+    allowed_lenses: [detective, wrong_belief, other_sense]
+    preferred_opening_kinds: [question, statement, scene, you]
+    default_levers: [curiosity_gap, open_task]
+    roles_template: [hook, setup, twist, mechanism, mechanism, mechanism, escalation, climax, payoff, loop]
+    ras_primary: [bounded_knowledge_gap, double_prediction_error, pinna_clue_transient]
+    act_guidance:
+      act1: "0-15s: Present a baffling real NASA physical measurement with concrete magnitude, then name the easy everyday guess anyone would make first (NEVER use cheesy detective cosplay words like suspect, alibi, culprit, or red-handed)."
+      act2: "15-46s: Wave 1 (twist) breaks that easy guess cleanly ('But this is not X.' or 'Wait — look at the numbers.') using a hard NASA measurement, then follows the physical mechanism step-by-step."
+      act3: "46-72s: Wave 2 (climax) lands a second spoken RAS stop ('Wait.') into the biggest physical magnitude and shows what it reaches or shields around you tonight."
+
+  thought_experiment_swap:
+    label: "What-If Consequence Chain (Thought-Experiment Swap)"
+    allowed_lenses: [swap, forecast, clock]
+    preferred_opening_kinds: [command, you, scene, question]
+    default_levers: [prediction_error, awe]
+    roles_template: [hook, setup, twist, mechanism, mechanism, escalation, climax, payoff, loop]
+    ras_primary: [urgency_immediacy, loss_aversion_peril, coral_climax_isolation]
+    act_guidance:
+      act1: "0-14s: Issue an urgent direct command placing a real NASA object at a familiar distance tonight, and show the first instant change in the sky."
+      act2: "14-44s: Wave 1 (twist) reveals the hidden gravitational, tidal, or radiation physics that kicks in next."
+      act3: "44-72s: Wave 2 (climax) crosses the extreme planetary threshold, followed by a relief payoff showing why our real sky stays safe."
+
+  time_capsule_journey:
+    label: "Time-Capsule Carrier Journey (Follow One Traveler)"
+    allowed_lenses: [object_diary, message, clock]
+    preferred_opening_kinds: [scene, command, you, statement]
+    default_levers: [open_task, self_relevance]
+    roles_template: [hook, setup, twist, mechanism, mechanism, escalation, climax, payoff, loop]
+    ras_primary: [ovsiankina_open_task, moving_time_contrast, intimate_to_vast_prosody]
+    act_guidance:
+      act1: "0-14s: Lock onto one concrete carrier (a photon in the solar core, a spacecraft radio wave, a shockwave) and its first obstacle."
+      act2: "14-44s: Wave 1 (twist) reveals a counter-intuitive speed, density, or time trap and the physics governing its escape."
+      act3: "44-72s: Wave 2 (climax) lands the staggering distance or age when that carrier finally reaches an antenna or human eye today, looping to the next carrier leaving right now."
