@@ -11,7 +11,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import assemble, craft, diversity, flight, hf, hook_audit, ideas, ladder, look, media, publish, qc, scale, sheet, voice
+from . import assemble, craft, diversity, gate, flight, hf, hook_audit, ideas, ladder, look, media, publish, qc, scale, sheet, voice
 from .config import DATA, MUSIC_FILE, channel, load_channels
 from .footage import nearest_first, pick_shot
 from .ledger import Ledger, utc_now
@@ -339,6 +339,7 @@ def cmd_check(a: argparse.Namespace) -> int:
     if script is None:
         return _out({"ok": False, "stage": "schema", "problems": problems})
     xs, ex, series, problems = _prepare(script, ch, ledger)
+    problems, advice = gate.split(problems)  # taste is advice, never a refusal
     if xs is not None and not problems:
         problems += _preflight(xs, ex, ch, series)
         if ch.kind == "mode_b":
@@ -349,6 +350,8 @@ def cmd_check(a: argparse.Namespace) -> int:
             problems += flight.problems(script, ex)
     if ch.idea_gate and not getattr(a, "no_idea_gate", False):
         problems += ideas.problems(script, ledger, a.channel)
+    problems, adv = gate.split(problems)
+    advice += adv
     preview = ex.surfaces if ex is not None else {}
     pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
                        deep_70s=(script.duration_mode == "deep_70s") if script is not None else False)
@@ -358,8 +361,9 @@ def cmd_check(a: argparse.Namespace) -> int:
         if not problems and ch.enforce_bible_rules:
             problems += craft.bible_problems(score["script"], raw_beats=[b.text for b in script.beats],
                                              duration_mode=script.duration_mode)
-        if not problems:
-            problems += craft.floor_problems(score, ch.craft_min_score)
+        advice += craft.floor_problems(score, ch.craft_min_score)
+        problems, adv = gate.split(problems)
+        advice += adv
     title_lint = publish.lint_title(ex.surfaces["title"]) if ex is not None else None
     measured = None
     if getattr(a, "voice", False) and xs is not None and not problems:
@@ -371,7 +375,7 @@ def cmd_check(a: argparse.Namespace) -> int:
         measured = {"seconds": round(vs["audio_len"], 2), "cached": vs["cached"], "key": vs["key"],
                     "voice": vs["active_voice"], "engine": ch.tts_engine, "speed": ch.speed,
                     **({k: vs["audit"][k] for k in ("wpm", "silence_pct", "passed")} if vs["audit"] else {})}
-    return _out({"ok": not problems, "problems": problems, "expanded": preview,
+    return _out({"ok": not problems, "problems": problems, "advice": advice, "expanded": preview,
                  "narration_seconds_estimate": round(total_estimated_seconds(xs, pace), 1) if xs else None,
                  "voice_measured": measured,
                  "title_lint": title_lint,
@@ -509,11 +513,14 @@ def cmd_render(a: argparse.Namespace) -> int:
         problems.append(f"TOPIC_ALREADY_USED:{script.topic_key}")
     if ch.idea_gate and not getattr(a, "no_idea_gate", False):
         problems += ideas.problems(script, ledger, a.channel)
+    problems, advice = gate.split(problems)  # taste is advice, never a refusal
     accessed = f"{datetime.now(timezone.utc):%Y-%m-%d}"
     xs = ex = None
     series: dict = {}
     if not problems:  # every number is expanded and checked before anything is rendered
         xs, ex, series, problems = _prepare(script, ch, ledger, accessed=accessed)
+        problems, adv = gate.split(problems)
+        advice += adv
     rungs: list = []
     route: list = []
     if not problems and xs is not None:
@@ -524,6 +531,8 @@ def cmd_render(a: argparse.Namespace) -> int:
             problems += craft.bible_problems(pre_craft["script"], raw_beats=[b.text for b in script.beats],
                                              duration_mode=script.duration_mode)
         problems += craft.floor_problems(pre_craft, ch.craft_min_score)
+        problems, adv = gate.split(problems)
+        advice += adv
     if not problems:
         problems += _preflight(xs, ex, ch, series)
         if ch.kind == "mode_b":
@@ -536,8 +545,12 @@ def cmd_render(a: argparse.Namespace) -> int:
             problems += flight_problems
             if rungs and ch.ladder_renderer == "hyperframes":
                 problems += hf.problems()      # known before the voice is made, not after
+    problems, adv = gate.split(problems)
+    advice += adv
     if problems:
-        return _out({"ok": False, "stage": "script", "problems": problems})
+        return _out({"ok": False, "stage": "script", "problems": problems, "advice": advice})
+    for note in advice:
+        _log(f"  advice (not a refusal): {note[:160]}")
 
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -908,8 +921,7 @@ def cmd_render(a: argparse.Namespace) -> int:
         uncluttered=bool(is_deep70s and ch.kind == "mode_b"),
         min_gap_sec=0.50 if is_deep70s else None)))
     low = craft.floor_problems(score, ch.craft_min_score)
-    result = {**result, "passed": result["passed"] and not low, "problems": [*result.get("problems", []), *low],
-              "craft": score}
+    result = {**result, "advice": low, "craft": score}  # the craft floor is taste: advice, never a QC failure
     _log(f"  viral craft score {score['score']:.0f}/100 ({score['verdict']})")
     wr_receipt = None
     wr_cand = Path(a.script).with_suffix(".writer_receipt.json")
@@ -1032,6 +1044,7 @@ def cmd_recheck(a: argparse.Namespace) -> int:
         speed_override=hist_speed,
         new_short=False,  # an existing render keeps the format rules it was made under
     )
+    problems, _advice = gate.split(problems)
     if not problems and ex.to_json(sha) != stored_bytes:
         problems.append("EXPANSION_CHANGED")
     if problems:

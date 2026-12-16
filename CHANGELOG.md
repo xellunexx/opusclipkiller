@@ -62,18 +62,29 @@ render (`mode_b-ill-planet-felt-not-seen-20261216T164138Z`).
   planned shot because `max_hold` was the shot's own length. Now a shot may hold its longest sentence +
   `HOLD_SLACK_SEC` (1.5 s); a longer group is cut at its sentence ends (never under `SPLIT_FLOOR_SEC`, 0.8 s), and QC
   checks each shot against that same limit (`shot_hold_limits`). Tests in `test_studio_sentence_cuts.py`.
-- **Repeat-subject rule ignores body words (`studio/diversity.py`; operator approved):**
-  - **Illness (found by the Carrington review session):** `archive_subject_match` counted any two shared stems as the
-    same subject, so "solar" (sun) + "coronal" (corona) made a CME-hits-Earth Short "already covered" by the
-    corona-heating Short `f5maPLp4XdI`.
-  - **Fix:** `GENERIC_BODY_STEMS` (sun, star, earth, planet, moon, space, sky) are taken out of both sides before
-    the overlap is measured. They say where a Short happens, not what happens there.
-  - **Consequence sweep (real archive, 10 entries, every mode_b script):** 3 verdicts changed:
-    - aurora green oxygen vs solar flare snap (they shared magnet + sun);
-    - coronal rain vs corona heating (corona + sun);
-    - the Carrington CME (corona + sun).
-    The contest winner `carrington-script-A-v2` now passes the rule. A second corona-heating Short is still caught
-    (test). Tests are in `test_studio_diversity.py`.
+- **The gate checks truth and fit, never taste (`studio/gate.py`; operator, 2026-12-16):**
+  - **The operator's words:** "the creative end of the pipe must have no such rules; the script is approved by the
+    panel and me, then goes to visualization".
+  - **Illness:** rules of taste were coded as hard refusals. The repeat-subject rule guessed "same subject" from free
+    words ("solar" + "coronal" made a CME Short "the corona-heating Short"). The idea block, style tells, craft
+    scores and beat-structure limits blocked scripts the panel had already approved.
+  - **Fix:** `gate.split` sorts every finding by its code.
+    - These become `advice`, shown by `studio check`, logged by `studio render` and never a refusal:
+      - repeats: ARCHIVE_*, TOPIC_ALREADY_USED, CLONE_*;
+      - the idea block and style: IDEA_*, BIBLE_*;
+      - scores: CRAFT_*;
+      - structure: BEAT1_TOO_LONG, DEEP70S_BEATS, DEEP70S_WAVE_ORDER, LOOP_SEAM_TOO_LONG, LOOP_SEAM_SIGNOFF.
+    - These still refuse:
+      - evidence and sources; policy (ADVICE_OR_POLITICS, ENDORSEMENT_LEXICON);
+      - schema, length, screen fit and flashes;
+      - the operator's two format rules, LOOP_FRAGMENT and DURATION_MODE.
+  - **Where it applies:** the split runs right after each step that produces findings, so advice never stops a later
+    step that runs only "if no problems". It covers check, render, recheck and the writer's gate. The writer no longer
+    spends repair passes on taste. QC no longer fails a render on the craft floor; it reports it as `advice`.
+  - The earlier word-list patch to the subject match (`GENERIC_BODY_STEMS`, in 6e93fae) is removed: the rule no
+    longer blocks, so a better guess is not needed.
+  - **Measured with the real `studio check`:** the pulsar script now passes, with IDEA_SUBJECT_REPEAT as advice.
+  - Tests: `tests/test_studio_taste_advice.py`. Full suite 550 OK.
 - **Docs:** `docs/script-contest-procedure.md` (from the Carrington review session) covers the operator's script
   contest: expert pairs, blind cross-scoring, the orchestrator's score beside the peer mean, then the operator pass
   and the gate loop.

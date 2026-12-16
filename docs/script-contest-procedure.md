@@ -12,6 +12,11 @@ by every other pair, and never by its own. The orchestrator scores all five on t
 The operator gets the winner, and their own correction is the last pass before the gate. Every stage removes one known
 bias: the writer's blind spots, self-praise, one judge's taste, and the panel's shared blind spot.
 
+**The gate checks truth and fit, never taste** (operator, 2026-12-16). `studio check` refuses only on evidence, sources,
+policy, schema, length, screen fit and flashes, plus the operator's two format rules (end on a whole sentence, 70 s).
+Repeat subjects, the idea block, style tells and craft scores come back as `advice` for the panel and the operator
+(`studio/gate.py`).
+
 ## Roles
 
 | Role | Count | Job |

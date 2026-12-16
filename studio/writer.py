@@ -794,7 +794,10 @@ def _validate_candidate_doc(
             )
         )
     tmp_problems.extend(craft.floor_problems(score, ch.craft_min_score))
-    return script_obj, tmp_problems, est_sec, score
+    from . import gate
+
+    blocking, _advice = gate.split(tmp_problems)  # taste is for the panel and the operator, not a repair loop
+    return script_obj, blocking, est_sec, score
 
 
 def run_writers_room(

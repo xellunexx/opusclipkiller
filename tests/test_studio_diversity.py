@@ -192,38 +192,6 @@ class DiversityTests(unittest.TestCase):
         self.assertEqual(diversity.check_diversity(unrelated, self.ledger, "mode_b"), [])
 
 
-class ArchiveSubjectGenericWordsTests(unittest.TestCase):
-    """2026-12-16: 'solar' (-> sun) + 'coronal' (-> corona) made a CME-hits-Earth Short 'the same subject' as the
-    corona-heating Short f5maPLp4XdI. A shared sun/star/planet word says where, not what happens."""
-
-    CORONA = {"topic_key": "sun-corona-hotter-than-surface", "title": "Why Is the Sun's Corona Hotter Than Its Surface?",
-              "lead": "The surface of the Sun is about ten thousand degrees. Its corona, the thin outer layer, "
-                      "burns at millions of degrees. Nobody fully knows what heats it."}
-
-    def corpus(self):
-        head = f"{self.CORONA['topic_key'].replace('-', ' ')} {self.CORONA['title']}"
-        return [{"video_id": "f5maPLp4XdI", "topic_key": self.CORONA["topic_key"], "title": self.CORONA["title"],
-                 "headline_stems": diversity.subject_stems(head),
-                 "subject_stems": diversity.subject_stems(f"{head} {self.CORONA['lead']}")}]
-
-    def match(self, topic_key, title, lead):
-        head = f"{topic_key.replace('-', ' ')} {title}"
-        return diversity.archive_subject_match(f"{head} {lead}", self.corpus(), headline_only=head)
-
-    def test_a_cme_short_is_not_the_corona_heating_short(self):
-        self.assertIsNone(self.match(
-            "carrington-class-coronal-mass-ejection", "Who Outran the Solar Wind?",
-            "Which silent solar storm crosses space to shake the wires under your city? The obvious suspect is the "
-            "solar wind, the steady breeze the sun blows past our planet every day. Yet the wind cannot be pushing, "
-            "because these CMEs can travel faster than the background solar wind."))
-
-    def test_a_second_corona_heating_short_is_still_caught(self):
-        got = self.match("solar-corona-heat-mystery", "Why the Sun's Corona Is Hotter Than Its Surface",
-                         "The corona above the Sun burns hotter than the surface below it. Millions of degrees.")
-        self.assertIsNotNone(got)
-        self.assertEqual(got["video_id"], "f5maPLp4XdI")
-
-
 class TtsNumberExpansionTests(unittest.TestCase):
     def test_expand_numbers_for_tts(self):
         self.assertEqual(

@@ -486,27 +486,22 @@ def excluded_quote_norms(ledger: Ledger, channel: str) -> set[str]:
     return used
 
 
-# 2026-12-16: "solar" (sun) + "coronal" (corona) made a CME Short "the same subject" as the corona-heating Short
-GENERIC_BODY_STEMS = frozenset({"sun", "star", "earth", "planet", "moon", "space", "sky"})
-
-
 def archive_subject_match(
     title_and_lead: str,
     corpus: list[dict[str, Any]],
     *,
     headline_only: str = "",
 ) -> dict[str, Any] | None:
-    """Return the matching archive entry if `title_and_lead` covers an astronomical phenomenon already on the channel.
-    Shared body words (GENERIC_BODY_STEMS) never count: they say where a Short happens, not what happens there."""
-    cand_stems = subject_stems(title_and_lead) - GENERIC_BODY_STEMS
-    cand_head = (subject_stems(headline_only) - GENERIC_BODY_STEMS) if headline_only else cand_stems
+    """Return the matching archive entry if `title_and_lead` covers an astronomical phenomenon already on the channel."""
+    cand_stems = subject_stems(title_and_lead)
+    cand_head = subject_stems(headline_only) if headline_only else cand_stems
     if len(cand_stems) < 2 and len(cand_head) < 2:
         return None
     best_match: dict[str, Any] | None = None
     best_score = 0.0
     for entry in corpus:
-        arch_head: set[str] = set(entry.get("headline_stems") or ()) - GENERIC_BODY_STEMS
-        arch_stems: set[str] = set(entry.get("subject_stems") or ()) - GENERIC_BODY_STEMS
+        arch_head: set[str] = entry.get("headline_stems") or set()
+        arch_stems: set[str] = entry.get("subject_stems") or set()
         # Check both tight headline-to-headline overlap and broader lead-to-lead overlap
         pairs = []
         if len(cand_head) >= 2 and len(arch_head) >= 2:
