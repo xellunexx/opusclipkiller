@@ -1,0 +1,115 @@
+"""Loop-ending experiment (spec docs/superpowers/specs/2026-12-17-loop-ending-experiment-design.md)."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+
+from studio import ending
+from studio.config import EndingExperimentConfig, load_channels
+
+ZOOM = ["This is everything you have ever known. Now zoom out.", "The Earth shrinks to a dot.",
+        "And somewhere inside it, a single dot. Because…"]
+
+
+def _ch(enabled=True, since=date(2026, 12, 17)):
+    return SimpleNamespace(ending_experiment=EndingExperimentConfig(enabled=enabled, since=since))
+
+
+class Chooser(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _put(self, name, arm, mtime=None):
+        p = self.dir / name
+        p.write_text(json.dumps({"ending_arm": arm} if arm else {}), encoding="utf-8")
+        if mtime:
+            os.utime(p, (mtime, mtime))
+
+    def test_choose_arm_is_none_when_the_experiment_is_off(self):
+        self.assertIsNone(ending.choose_arm(SimpleNamespace(ending_experiment=None), self.dir))
+        self.assertIsNone(ending.choose_arm(_ch(enabled=False), self.dir))
+        self.assertIsNone(ending.choose_arm(SimpleNamespace(), self.dir))
+
+    def test_choose_arm_takes_the_arm_with_fewer_scripts_since_the_start(self):
+        self._put("2026-12-18-a.json", "loop")
+        self._put("2026-12-19-b.json", "loop")
+        self._put("2026-12-20-c.json", "closed")
+        self._put("2026-12-10-old.json", "closed")
+        self._put("2026-12-10-old2.json", "closed")
+        self.assertEqual(ending.choose_arm(_ch(), self.dir), "closed")
+
+    def test_choose_arm_on_a_tie_takes_the_opposite_of_the_latest(self):
+        self._put("2026-12-18-a.json", "loop")
+        self._put("2026-12-19-b.json", "closed")
+        self.assertEqual(ending.choose_arm(_ch(), self.dir), "loop")
+
+    def test_choose_arm_starts_with_loop(self):
+        self.assertEqual(ending.choose_arm(_ch(), self.dir), "loop")
+        self._put("2026-12-18-x.json", None)
+        self.assertEqual(ending.choose_arm(_ch(), self.dir), "loop")
+        self.assertEqual(ending.choose_arm(_ch(), self.dir / "missing"), "loop")
+
+    def test_override_wins(self):
+        self.assertEqual(ending.choose_arm(_ch(), self.dir, override="closed"), "closed")
+        self.assertEqual(ending.choose_arm(_ch(), self.dir, override="bogus"), "loop")
+
+    def test_counts(self):
+        self._put("2026-12-18-a.json", "loop")
+        self._put("2026-12-10-old.json", "closed")
+        self.assertEqual(ending.counts(_ch(), self.dir), {"loop": 1, "closed": 0})
+
+
+class Seam(unittest.TestCase):
+    def test_seam_joins_the_last_clause_and_line_one(self):
+        self.assertEqual(ending.seam(ZOOM), "Because this is everything you have ever known.")
+
+    def test_seam_takes_three_dots_too(self):
+        self.assertEqual(ending.seam(["Stars die. Then more.", "x.", "It happened, because..."]),
+                         "It happened, because stars die.")
+
+    def test_seam_strips_quote_markup_and_keeps_I(self):
+        beats = ["{q:f_hook|I saw a star vanish} last night. Then light.", "End of it. Until…"]
+        self.assertEqual(ending.seam(beats), "Until I saw a star vanish last night.")
+
+    def test_seam_keeps_a_name_capitalized(self):
+        beats = ["Voyager is a light-day away. It still talks.", "We built Voyager to last. Which is why…"]
+        self.assertEqual(ending.seam(beats), "Which is why Voyager is a light-day away.")
+
+    def test_seam_is_none_for_a_closed_ending(self):
+        self.assertIsNone(ending.seam(["A star.", "It ends here."]))
+        self.assertIsNone(ending.seam([]))
+
+
+class FitSlot(unittest.TestCase):
+    def test_fit_slot_turns_question_and_command_into_statement_for_loop(self):
+        for kind in ("question", "command"):
+            out = ending.fit_slot({"opening_kind": kind, "lens": "x"}, "loop")
+            self.assertEqual(out, {"opening_kind": "statement", "lens": "x"})
+
+    def test_fit_slot_leaves_other_cases_alone(self):
+        for kind in ("you", "scene", "statement"):
+            s = {"opening_kind": kind}
+            self.assertIs(ending.fit_slot(s, "loop"), s)
+        for arm in ("closed", None):
+            s = {"opening_kind": "question"}
+            self.assertIs(ending.fit_slot(s, arm), s)
+
+
+class Config(unittest.TestCase):
+    def test_channels_yaml_turns_the_experiment_on_for_mode_b(self):
+        ee = load_channels()["mode_b"].ending_experiment
+        self.assertTrue(ee.enabled)
+        self.assertEqual(ee.since, date(2026, 12, 17))
+
+
+if __name__ == "__main__":
+    unittest.main()

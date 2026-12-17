@@ -342,6 +342,7 @@ class Script(BaseModel):
     schema_version: Literal["studio.script.v2"]
     channel: str
     duration_mode: Literal["standard", "deep_70s"] = "standard"
+    ending_arm: Literal["loop", "closed"] | None = None  # loop-ending experiment (studio/ending.py)
     blueprint_id: BlueprintId | None = None
     topic_key: str
     title: str = Field(min_length=10, max_length=300)

@@ -2,6 +2,19 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: Loop-ending experiment (spec `docs/superpowers/specs/2026-12-17-loop-ending-experiment-design.md`)
+
+Operator: "направи опита ... как започва и как свършва трябва да е перфектно логично изречение, провокиращо от край до
+край"; approach "Да, редуване". Consecutive mode_b Shorts alternate a LOOP ending (the last clause + line 1 read as one
+sentence) and a CLOSED ending (today's rule).
+
+- **Arm and seam (Task 1).** `channels.yaml` mode_b: `ending_experiment: {enabled: true, since: 2026-12-17}`.
+  `Script.ending_arm` is `loop`, `closed` or unset. `ending.choose_arm` counts the arms of scripts written since the
+  start: fewer wins, a tie goes opposite to the latest, the first is loop, an override wins. `ending.seam` joins the
+  last clause and line 1 ("Because…" + "This is everything you have ever known." = "Because this is everything you
+  have ever known."). `ending.fit_slot` turns a question or command opening into a statement for a loop Short.
+  Experiment off: every function returns None or leaves the slot alone. Tests: `tests/test_studio_ending.py` (14).
+
 ## 2026-12-17: A "Копирай" button on every board card
 
 - Operator: "добави copy бутон на всяка карта". Every card, chosen, reserve, rejected or used, has "Копирай".

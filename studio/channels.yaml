@@ -30,6 +30,9 @@ channels:
       min_sec: 58.0
       max_sec: 78.0
       target_sec: [65.0, 74.0]
+    ending_experiment:      # operator 2026-12-17: alternate loop and whole-sentence endings (studio/ending.py)
+      enabled: true
+      since: 2026-12-17
     ladder_renderer: hyperframes   # zoom-out ladders drawn by studio/hf (2026-12-15); remove the line for the painter
     daily_cap: 1
     soak_hours: 24

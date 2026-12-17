@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -33,6 +34,14 @@ class SeriesRow(BaseModel):
     nouns: list[str] = Field(min_length=1)
     unit_phrase: str
     kind: Literal["currency", "index"]
+
+
+class EndingExperimentConfig(BaseModel):
+    """Loop-ending experiment (operator 2026-12-17): alternate LOOP and CLOSED endings from `since`."""
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    since: date
 
 
 class Deep70sConfig(BaseModel):
@@ -101,6 +110,7 @@ class Channel(BaseModel):
     idea_gate: bool = False
     voice_pool: list[str] = Field(default_factory=list)
     deep_70s: Deep70sConfig | None = None
+    ending_experiment: EndingExperimentConfig | None = None
     related_video_id: str | None = None
     category_id: str
     sources: list[str]
