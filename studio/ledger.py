@@ -490,6 +490,20 @@ class Ledger:
                 ),
             )
 
+    def merge_experiment_meta(self, video_id: str, patch: dict[str, Any]) -> None:
+        """Add keys to one experiment row's meta_json, keeping the others (no row: nothing happens)."""
+        with self.connect(immediate=True) as con:
+            row = con.execute("SELECT meta_json FROM experiments WHERE video_id=?", (video_id,)).fetchone()
+            if row is None:
+                return
+            try:
+                meta = json.loads(row["meta_json"] or "{}")
+            except ValueError:
+                meta = {}
+            meta = {**(meta if isinstance(meta, dict) else {}), **patch}
+            con.execute("UPDATE experiments SET meta_json=?, updated_at=? WHERE video_id=?",
+                        (json.dumps(meta), utc_now(), video_id))
+
     def list_experiments(self, channel: str) -> list[sqlite3.Row]:
         with self.connect() as con:
             return list(con.execute(

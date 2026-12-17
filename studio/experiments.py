@@ -279,6 +279,42 @@ def plan_compilation(
     }
 
 
+ENDING_METRICS = ("avp_all", "avp_mobile", "stayed_pct", "subs_per_1k", "feed_day1", "feed_day2", "feed_day3")
+
+
+def ending_report(ledger: Ledger, channel: str) -> dict[str, Any]:
+    """Loop-ending experiment: first-week numbers per arm, only for videos whose week has settled."""
+    import statistics
+
+    out: dict[str, Any] = {arm: {"n": 0, "values": {m: [] for m in ENDING_METRICS}} for arm in ("loop", "closed")}
+    waiting = 0
+    for row in reversed(ledger.list_experiments(channel)):  # oldest first
+        try:
+            meta = json.loads(row["meta_json"] or "{}")
+        except ValueError:
+            continue
+        arm = meta.get("ending_arm") if isinstance(meta, dict) else None
+        if arm not in out:
+            continue
+        fw = meta.get("first_week") or {}
+        if not fw.get("complete"):
+            waiting += 1
+            continue
+        days = list(fw.get("feed_views_by_day") or []) + [None] * 3
+        vals = {**fw, "feed_day1": days[0], "feed_day2": days[1], "feed_day3": days[2]}
+        out[arm]["n"] += 1
+        for m in ENDING_METRICS:
+            if vals.get(m) is not None:
+                out[arm]["values"][m].append(vals[m])
+    for arm in ("loop", "closed"):
+        v = out[arm]["values"]
+        out[arm]["median"] = {m: (statistics.median(v[m]) if v[m] else None) for m in ENDING_METRICS}
+    out["waiting"] = waiting
+    out["note"] = ("first 7 days per video; 3 per arm shows only a large difference, "
+                   "avp_mobile leaves out TVs that loop by themselves")
+    return out
+
+
 def channel_report(ledger: Ledger, channel: str) -> dict[str, Any]:
     """Closed-loop performance report: scored videos + next arm recommendation + weekly compilation plan."""
     snaps = [dict(r) for r in ledger.latest_telemetry_snapshots(channel)]
@@ -301,4 +337,5 @@ def channel_report(ledger: Ledger, channel: str) -> dict[str, Any]:
         "videos": ranked,
         "next_arm": recommend_next_arm(ledger, channel),
         "compilation": plan_compilation(ledger, channel),
+        "ending_experiment": ending_report(ledger, channel),
     }

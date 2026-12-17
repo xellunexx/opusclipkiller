@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from studio import ending
 from studio.config import EndingExperimentConfig, load_channels
+from studio.ledger import Ledger
 
 ZOOM = ["This is everything you have ever known. Now zoom out.", "The Earth shrinks to a dot.",
         "And somewhere inside it, a single dot. Because…"]
@@ -252,3 +253,124 @@ class DeadTail(unittest.TestCase):
         for arm in ("closed", None):
             self.assertEqual(qc.dead_tail_problems(70.0, 70.4, arm=arm), [])
         self.assertEqual(qc.dead_tail_problems(None, 70.4, arm="loop"), [])
+
+
+class _Q:
+    def __init__(self, out):
+        self.out = out
+
+    def execute(self):
+        if isinstance(self.out, Exception):
+            raise self.out
+        return self.out
+
+
+class _FakeYta:
+    """Analytics fake: answers by `dimensions`; deviceType can refuse."""
+
+    def __init__(self, *, device_refuses=False):
+        self.calls, self.device_refuses = [], device_refuses
+
+    def reports(self):
+        return self
+
+    def query(self, **kw):
+        self.calls.append(kw)
+        dims = kw.get("dimensions")
+        if dims is None:
+            return _Q({"columnHeaders": [{"name": n} for n in
+                                          ("views", "engagedViews", "averageViewPercentage", "subscribersGained")],
+                       "rows": [[1000, 560, 140.5, 3]]})
+        if dims == "day,insightTrafficSourceType":
+            return _Q({"columnHeaders": [{"name": "day"}, {"name": "insightTrafficSourceType"}, {"name": "views"}],
+                       "rows": [["2026-12-18", "SHORTS", 900], ["2026-12-18", "YT_SEARCH", 20],
+                                ["2026-12-19", "SHORTS", 150], ["2026-12-21", "SHORTS", 4]]})
+        if dims == "deviceType":
+            if self.device_refuses:
+                return _Q(RuntimeError("400 deviceType not allowed"))
+            return _Q({"columnHeaders": [{"name": "deviceType"}, {"name": "averageViewPercentage"}],
+                       "rows": [["MOBILE", 118.0], ["TV", 210.0]]})
+        raise AssertionError(dims)
+
+
+class FirstWeek(unittest.TestCase):
+    """Task 7: first-week numbers per video, stored on its experiment row, compared per ending arm."""
+
+    def test_first_week_reads_the_seven_days_of_one_video(self):
+        from datetime import date
+        from studio import telemetry
+        yta = _FakeYta()
+        fw = telemetry.first_week(yta, "vid1", date(2026, 12, 18), today=date(2026, 12, 30))
+        self.assertEqual(fw["avp_all"], 140.5)
+        self.assertEqual(fw["avp_mobile"], 118.0)
+        self.assertEqual(fw["stayed_pct"], 56.0)
+        self.assertEqual(fw["feed_views_by_day"], [900, 150, 0])
+        self.assertEqual(fw["subs_per_1k"], 3.0)
+        self.assertTrue(fw["complete"])
+        for kw in yta.calls:
+            self.assertEqual((kw["startDate"], kw["endDate"], kw["filters"]), ("2026-12-18", "2026-12-24", "video==vid1"))
+
+    def test_a_refused_device_split_and_a_young_video(self):
+        from datetime import date
+        from studio import telemetry
+        fw = telemetry.first_week(_FakeYta(device_refuses=True), "vid1", date(2026, 12, 18), today=date(2026, 12, 22))
+        self.assertIsNone(fw["avp_mobile"])
+        self.assertIn("deviceType", fw["mobile_note"])
+        self.assertFalse(fw["complete"])
+
+    def test_merge_keeps_existing_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            led = Ledger(Path(d) / "l.sqlite3")
+            led.record_experiment({"channel": "mode_b", "video_id": "v", "meta_json": {"ending_arm": "loop", "wpm": 160}})
+            led.merge_experiment_meta("v", {"first_week": {"complete": True}})
+            led.merge_experiment_meta("nope", {"x": 1})  # no row: nothing happens
+            meta = json.loads(led.list_experiments("mode_b")[0]["meta_json"])
+            self.assertEqual(meta, {"ending_arm": "loop", "wpm": 160, "first_week": {"complete": True}})
+
+    def test_ending_report_compares_complete_rows_per_arm(self):
+        from studio import experiments
+        with tempfile.TemporaryDirectory() as d:
+            led = Ledger(Path(d) / "l.sqlite3")
+            rows = [("loop", 150.0), ("loop", 120.0), ("loop", 130.0), ("closed", 95.0), ("closed", 99.0),
+                    ("closed", 105.0)]
+            for i, (arm, avp) in enumerate(rows):
+                fw = {"avp_all": avp, "avp_mobile": avp - 10, "stayed_pct": 55.0, "feed_views_by_day": [500, 50, 0],
+                      "subs_per_1k": 2.0, "complete": True}
+                led.record_experiment({"channel": "mode_b", "video_id": f"v{i}",
+                                       "meta_json": {"ending_arm": arm, "first_week": fw}})
+            led.record_experiment({"channel": "mode_b", "video_id": "young",
+                                   "meta_json": {"ending_arm": "loop", "first_week": {"avp_all": 999, "complete": False}}})
+            led.record_experiment({"channel": "mode_b", "video_id": "old", "meta_json": {"wpm": 150}})
+            rep = experiments.ending_report(led, "mode_b")
+            self.assertEqual((rep["loop"]["n"], rep["closed"]["n"]), (3, 3))
+            self.assertEqual(rep["loop"]["median"]["avp_all"], 130.0)
+            self.assertEqual(rep["closed"]["median"]["avp_all"], 99.0)
+            self.assertEqual(rep["loop"]["values"]["avp_all"], [150.0, 120.0, 130.0])
+            self.assertEqual(rep["loop"]["median"]["feed_day1"], 500)
+            self.assertEqual(rep["waiting"], 1)
+            self.assertIn("3 per arm shows only a large difference", rep["note"])
+            self.assertIn("ending_experiment", experiments.channel_report(led, "mode_b"))
+
+    def test_publish_records_the_arm(self):
+        src = (Path(__file__).parents[1] / "studio" / "publish.py").read_text(encoding="utf-8")
+        self.assertIn('"ending_arm": raw_sdoc.get("ending_arm")', src)
+
+
+class FillFirstWeeks(unittest.TestCase):
+    def test_only_settled_unfinished_loop_experiment_rows_are_pulled(self):
+        from studio import telemetry
+        with tempfile.TemporaryDirectory() as d:
+            led = Ledger(Path(d) / "l.sqlite3")
+            for vid, meta in (("settled", {"ending_arm": "loop"}), ("young", {"ending_arm": "closed"}),
+                              ("done", {"ending_arm": "loop", "first_week": {"complete": True, "avp_all": 1}}),
+                              ("old", {"wpm": 150})):
+                led.record_experiment({"channel": "mode_b", "video_id": vid, "meta_json": meta})
+            pub = {"settled": "2026-12-01T10:00:00Z", "young": "2026-12-15T10:00:00Z",
+                   "done": "2026-12-01T10:00:00Z", "old": "2026-12-01T10:00:00Z"}
+            yta = _FakeYta()
+            notes = telemetry._fill_first_weeks("mode_b", led, yta, pub, date(2026, 12, 17))
+            self.assertEqual(notes, ["first week settled: stored"])
+            self.assertEqual({c["filters"] for c in yta.calls}, {"video==settled"})
+            meta = {r["video_id"]: json.loads(r["meta_json"]) for r in led.list_experiments("mode_b")}
+            self.assertTrue(meta["settled"]["first_week"]["complete"])
+            self.assertEqual(meta["done"]["first_week"], {"complete": True, "avp_all": 1})

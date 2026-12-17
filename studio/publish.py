@@ -492,6 +492,7 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
                 "lens": idea_doc.get("lens"),
                 "levers": idea_doc.get("levers"),
                 "picture_format": pic_fmt,
+                "ending_arm": raw_sdoc.get("ending_arm"),
             },
         })
     except Exception as exc:

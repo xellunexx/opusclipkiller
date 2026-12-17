@@ -9,7 +9,7 @@ import json
 import math
 import re
 import statistics
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
@@ -407,6 +407,69 @@ def _http_error_text(exc: Exception) -> str:
     return redact_secrets(raw)[:300]
 
 
+FIRST_WEEK_DAYS = 7
+ANALYTICS_LAG_DAYS = 2  # YouTube Analytics fills the last days late; a week is read once it has settled
+
+
+def _an_rows(resp: dict[str, Any]) -> list[dict[str, Any]]:
+    heads = [h["name"] for h in (resp.get("columnHeaders") or [])]
+    return [dict(zip(heads, r)) for r in (resp.get("rows") or [])]
+
+
+def first_week(yta, video_id: str, published: date, *, today: date | None = None) -> dict[str, Any]:
+    """The loop-ending experiment's numbers for one video's first 7 days (studio/ending.py)."""
+    start, end = published, published + timedelta(days=FIRST_WEEK_DAYS - 1)
+    base = {"ids": "channel==MINE", "startDate": start.isoformat(), "endDate": end.isoformat(),
+            "filters": f"video=={video_id}"}
+
+    def q(**kw):
+        return _an_rows(yta.reports().query(**base, **kw).execute())
+
+    tot = (q(metrics="views,engagedViews,averageViewPercentage,subscribersGained") or [{}])[0]
+    views = float(tot.get("views") or 0)
+    feed = {r.get("day"): float(r.get("views") or 0)
+            for r in q(metrics="views", dimensions="day,insightTrafficSourceType")
+            if r.get("insightTrafficSourceType") == "SHORTS"}
+    out: dict[str, Any] = {
+        "avp_all": tot.get("averageViewPercentage"),
+        "stayed_pct": round(float(tot["engagedViews"]) / views * 100, 2) if views and tot.get("engagedViews") is not None else None,
+        "feed_views_by_day": [int(feed.get((start + timedelta(days=i)).isoformat(), 0)) for i in range(3)],
+        "subs_per_1k": round(float(tot.get("subscribersGained") or 0) / views * 1000, 2) if views else None,
+        "avp_mobile": None,
+        "complete": (today or date.today()) >= end + timedelta(days=1 + ANALYTICS_LAG_DAYS),
+    }
+    try:
+        mob = [r for r in q(metrics="averageViewPercentage", dimensions="deviceType") if r.get("deviceType") == "MOBILE"]
+        out["avp_mobile"] = mob[0].get("averageViewPercentage") if mob else None
+    except Exception as exc:
+        out["mobile_note"] = f"deviceType split refused: {_http_status(exc) or type(exc).__name__}"
+    return out
+
+
+def _fill_first_weeks(name: str, ledger: Ledger, yta, published: dict[str, str], today: date) -> list[str]:
+    """Pull first_week once for each loop-ending experiment row whose week has settled (quota: once per video)."""
+    notes: list[str] = []
+    for row in ledger.list_experiments(name):
+        try:
+            meta = json.loads(row["meta_json"] or "{}")
+        except ValueError:
+            continue
+        vid, pub = row["video_id"], published.get(row["video_id"] or "")
+        if not (isinstance(meta, dict) and meta.get("ending_arm") and vid and pub):
+            continue
+        if (meta.get("first_week") or {}).get("complete"):
+            continue
+        pub_d = date.fromisoformat(pub[:10])
+        if today < pub_d + timedelta(days=FIRST_WEEK_DAYS + ANALYTICS_LAG_DAYS):
+            continue
+        try:
+            ledger.merge_experiment_meta(vid, {"first_week": first_week(yta, vid, pub_d, today=today)})
+            notes.append(f"first week {vid}: stored")
+        except Exception as exc:
+            notes.append(f"first week {vid}: {_http_status(exc) or type(exc).__name__}")
+    return notes
+
+
 def pull_channel_telemetry(
     name: str,
     ch: Channel,
@@ -704,6 +767,10 @@ def pull_channel_telemetry(
             "behavior_diagnosis": diag,
         })
 
+    if analytics_status == "OK":
+        notes += _fill_first_weeks(name, ledger, yta, {
+            vid: (by_id[vid].get("snippet") or {}).get("publishedAt") or "" for vid in ordered_ids},
+            (now or datetime.now(timezone.utc)).date())
     return {
         "channel": name,
         "pinned_channel_id": pinned,
