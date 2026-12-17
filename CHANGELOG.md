@@ -23,6 +23,16 @@ sentence) and a CLOSED ending (today's rule).
   `LOOP_SEAM_UNSUPPORTED` (the link is not supported by the facts or physics). Provocative (0-10) and "strong line 1"
   are advice only. Any error, or an answer without the four verdicts, blocks nothing and records the error.
   `ending.doc_with_seam` adds the seam as one more line for the existing fact check. Tests: 6 more.
+- **Writing and checking (Task 4).** The callers choose the arm (`cli._ending_arm` for `studio contest`, `studio auto`
+  and `studio write`); the library default stays the closed ending, so other callers and old contests behave as
+  before. A contest stores `ending_arm` and `ending_override` on its row. For a loop arm: the writer prompt swaps the
+  final-beat rule for the loop rule with the Zoom Out example (`writer.LOOP_ENDING_RULE`); a question or command
+  opening becomes a statement; the attack, ballot and lead prompts read the seam aloud as one sentence; every draft
+  carries `ending_arm`, so the gate checks `LOOP_TAIL`; the fact check reads the seam as one more line and the seam
+  judge runs next to it. Pairs are refused by its problems; on the operator's own edit and send-back they are
+  warnings, like `CLAIM_FALSE`. The accepted script keeps `ending_arm`. The craft score gives a loop that leads into
+  line 1 the 3 points a closed echo gets (before, the 70-point craft gate would have leaned against every loop
+  script). Tests: `LoopContestTests` (5), `LoopWritersRoom` (1), craft (1); impacted modules 131 OK.
 
 ## 2026-12-17: A "Копирай" button on every board card
 

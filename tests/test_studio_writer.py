@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -469,3 +470,41 @@ class WriterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopWritersRoom(unittest.TestCase):
+    """Loop-ending experiment (2026-12-17): `studio write` writes, checks and saves the arm it is given."""
+
+    def test_a_loop_writers_room_asks_for_the_loop_judges_the_seam_and_saves_the_arm(self):
+        class LoopRunner(ScriptedRunner):
+            def complete_json(self, prompt, *, system="", timeout_sec=180.0):
+                if "STAGE:LOOP_SEAM" in prompt:
+                    self.calls.append(prompt)
+                    return {"standalone": True, "grammatical": True, "logical": True, "link_real": True,
+                            "provocative": 7, "strong": True, "why": "w", "fix": ""}
+                res = super().complete_json(prompt, system=system, timeout_sec=timeout_sec)
+                for doc in (res, res.get("final") if isinstance(res, dict) else None):
+                    if isinstance(doc, dict) and isinstance(doc.get("beats"), list) and doc["beats"]:
+                        doc["beats"][-1]["text"] = "And it all snaps back to the start. Because…"
+                return res
+
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            ledger = Ledger(base / "l.sqlite3")
+            quotes = ["A large solar flare can release enough energy to power the whole world for 20,000 years.",
+                      "Solar flares happen when tangled magnetic fields on the Sun suddenly snap and realign.",
+                      "The fastest coronal mass ejections race outward at more than 3,000 kilometers per second."]
+            body = f"<html><body><main><p>{' '.join(quotes)}</p></main></body></html>".encode("utf-8")
+            url = "https://science.nasa.gov/sun/facts/"
+            page = sources.page_by_sha(ledger, url, sources.store_page_snapshot(ledger, url, url, "text/html", body))
+            runner = LoopRunner()
+            res = writer.run_writers_room(ch_name="mode_b", topic="solar flare magnetic reconnection",
+                                          out_path=base / "s.json", ledger=ledger, runner=runner,
+                                          pages_override=[page], footage_count_fn=lambda q: 20, ending_arm="loop")
+            self.assertTrue(res["ok"], res)
+            saved = json.loads((base / "s.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["ending_arm"], "loop")
+            writes = [c for c in runner.calls if "STAGE:BLUEPRINT_WRITER" in c]
+            self.assertTrue(writes and all("Because…" in c for c in writes))
+            self.assertFalse(any(re.search(r"OPENING_KIND:(question|command)\b", c) for c in writes))
+            self.assertTrue(any("STAGE:LOOP_SEAM" in c for c in runner.calls))

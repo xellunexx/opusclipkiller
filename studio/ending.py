@@ -156,6 +156,12 @@ def judge_seam(runner: Any, beats: list[str], facts: list[tuple[str, str]], *, h
     return out
 
 
+def judge_doc(checker: Any, doc: dict, facts: list[tuple[str, str]], *, head: str = "") -> dict:
+    """judge_seam for a script doc: a loop script is judged, any other returns ran False without a call."""
+    beats = [str(b.get("text", "")) for b in doc.get("beats") or [] if isinstance(b, dict)]
+    return judge_seam(checker, beats if doc.get("ending_arm") == "loop" else [], facts, head=head)
+
+
 def doc_with_seam(doc: dict) -> dict:
     """A copy of `doc` with the seam as one more beat, so the fact check reads it like any spoken line."""
     beats = [str(b.get("text", "")) for b in doc.get("beats") or [] if isinstance(b, dict)]

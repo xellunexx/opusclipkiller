@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-from . import blueprints, craft, diversity, factcheck, flight, ideas, ladder, nasa, scale, sources, telemetry
+from . import blueprints, craft, ending, diversity, factcheck, flight, ideas, ladder, nasa, scale, sources, telemetry
 from .config import DATA, Channel, channel
 from .ledger import Ledger, utc_now
 from .script import BLUEPRINT_IDS, Script, duration_bounds, estimate_seconds, load_script
@@ -568,8 +568,21 @@ def hook_chars_for(ch: Channel) -> int:
     return assemble.hook_capacity(kind)[0]
 
 
+CLOSED_ENDING_RULE = ("Final beat (`loop`) MUST be ONE complete sentence of <= 8 words that repeats a key word of Beat 1 "
+                      "(an echo, never a fragment, never a trailing '...') and ZERO sign-offs.")
+# loop-ending experiment (operator 2026-12-17, studio/ending.py): the end and line 1 are heard as one sentence
+LOOP_ENDING_RULE = (
+    "Final beat (`loop`) ends on an OPEN CLAUSE of <= 8 words that stops on '…' and leads straight back into Beat 1: "
+    "the Short loops, so the last clause and the first sentence of Beat 1 are heard as ONE sentence. Write Beat 1 FIRST "
+    "so it hits alone (most viewers never hear the end); then write the last clause that leads into it. The joined "
+    "sentence must be grammatical, logical (cause, condition or contrast) and TRUE by the facts or established physics; "
+    "make it provocative end to end. Example: last beat '...And somewhere inside it, a single dot. Because…' + Beat 1 "
+    "'This is everything you have ever known.' = 'Because this is everything you have ever known.' Never a dangling "
+    "fragment that leads nowhere, ZERO sign-offs.")
+
+
 def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directives: list[str], *,
-                   budget: tuple[int, int], hook_chars: int) -> str:
+                   budget: tuple[int, int], hook_chars: int, ending_arm: str | None = None) -> str:
     facts_block = _facts_chips_block(pack.facts)
     roles_str = ", ".join(slot["roles_template"])
     dir_block = "\n".join(f"- {d}" for d in directives[:4]) if directives else "- Maintain crisp 0-5s magnitude stake and strong Act-3 escalation."
@@ -605,8 +618,7 @@ def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directiv
         f"{budget[0]}. When a length refusal names a word target measured on your script, that target wins. "
         "Include AT LEAST 2 distinct physical magnitude measurements (`{q:...}` containing a number + physical unit like years, kilometers, degrees, tons, or hours — not merely a calendar year!), one in Beat 1/2 and a bigger one in Act 3. "
         "Beat 1 (`hook`) <= 24 words when Beat 1 embeds `{q:...}` (or <= 15 words if Beat 1 is pure prose without `{q:...}`), opening strictly as `OPENING_KIND` (`question` ends with `?`; `command` starts with an imperative verb like Watch/Send/Picture/Step/Look; `you` addresses you/your in sentence 1; `scene` starts with Right now/Tonight/Here; `statement` makes a direct factual claim). "
-        "Final beat (`loop`) MUST be ONE complete sentence of <= 8 words that repeats a key word of Beat 1 (an echo, "
-        "never a fragment, never a trailing '...') and ZERO sign-offs.\n"
+        f"{LOOP_ENDING_RULE if ending_arm == 'loop' else CLOSED_ENDING_RULE}\n"
         "5. FULL GRAMMATICAL THOUGHTS & CONVERSATIONAL RAS HOOKS: Every single sentence — especially sentences embedding `{q:...}` — MUST be 100% grammatically complete with natural lowercase/uppercase casing (NEVER splice mid-sentence uppercase like `you learn They begin`, NEVER leave unintroduced acronyms like `CMEs`, and NEVER write sentence fragments lacking a main finite verb!). "
         "Plain, muscular, direct English delivers authority ('The easy guess is fire. But this is not fire.'). Conversational RAS brake-pedal words right after a silence drop ('Wait, past that...', 'But wait.') ARE encouraged at `twist` or `climax` re-hooks! "
         "NEVER use cheesy fake-detective cosplay ('suspect', 'alibi', 'culprit', 'red-handed', 'detective'). "
@@ -870,6 +882,7 @@ def run_writers_room(
     min_footage_assets: int = 14,
     footage_count_fn: Callable[[str], int] | None = None,
     allow_repeat_cast: bool = False,
+    ending_arm: str | None = None,
 ) -> dict[str, Any]:
     """Execute the full automated 70-second Writers' Room tournament and write verified `script.json` + receipt."""
     from . import council as council_mod
@@ -980,7 +993,7 @@ def run_writers_room(
     facts_chips = _facts_chips_block(pack.facts)
 
     # Stage 2 & Stage 3: 3-Model Writers' Room + Pairwise Council (or single-provider Critic fallback)
-    triad = blueprints.select_tournament_triad(led, ch_name, format_hint=pack.visual_mode)
+    triad = [ending.fit_slot(s, ending_arm) for s in blueprints.select_tournament_triad(led, ch_name, format_hint=pack.visual_mode)]
     if len(triad) < 3:
         return {"ok": False, "stage": "triad", "problems": ["TRIAD_UNDERFLOW:fewer than 3 blueprints available"]}
 
@@ -993,7 +1006,7 @@ def run_writers_room(
     if active_provider == "council" and active_council is not None:
         prompts_and_slots = [(_writer_prompt(pack, s_cfg, s_idx, directives,
                                              budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack),
-                                             hook_chars=hook_chars_for(ch)), s_cfg)
+                                             hook_chars=hook_chars_for(ch), ending_arm=ending_arm), s_cfg)
                              for s_idx, s_cfg in enumerate(triad)]
         drafts = [snap_draft_quotes(d, facts_by_id) for d in active_council.write_drafts(prompts_and_slots)]
         critic_res = active_council.judge_council(drafts, facts_chips)
@@ -1032,7 +1045,7 @@ def run_writers_room(
         def _run_slot(args_pair: tuple[int, dict[str, Any]]) -> dict[str, Any]:
             s_idx, s_cfg = args_pair
             w_prompt = _writer_prompt(pack, s_cfg, s_idx, directives, budget=word_budget_for(ch, ch_name, s_cfg["roles_template"], pack),
-                                      hook_chars=hook_chars_for(ch))
+                                      hook_chars=hook_chars_for(ch), ending_arm=ending_arm)
             d = llm.complete_json(w_prompt, system="Return strictly valid JSON only. Zero prose outside JSON.")
             if not isinstance(d, dict):
                 raise WriterError(f"WRITER_MALFORMED_DRAFT:slot {s_idx} returned non-object JSON")
@@ -1116,13 +1129,16 @@ def run_writers_room(
     drafts[winner_idx] = winning_draft
     winning_slot = triad[winner_idx]
     doc = _assemble_script_doc(winning_draft, drafts, winner_idx, pack, ch_name, slot_levers=winning_slot.get("levers"))
+    if ending_arm in ending.ARMS:
+        doc["ending_arm"] = ending_arm
     _, problems, est_sec, craft_score = _validate_candidate_doc(
         doc, ch_name=ch_name, ch=ch, ledger=led, pages=pack.pages, allow_repeat_cast=allow_repeat_cast
     )
     # a false claim the gate cannot see (one-way light time sold as a reply) is repaired like a gate problem
     fact_checker = factcheck.checker_for(llm)
-    fact_check = factcheck.check(fact_checker, doc, factcheck.pack_facts(pack))
-    problems = problems + fact_check["problems"]
+    fact_check = factcheck.check(fact_checker, ending.doc_with_seam(doc), factcheck.pack_facts(pack))
+    seam_check = ending.judge_doc(fact_checker, doc, factcheck.pack_facts(pack))
+    problems = problems + fact_check["problems"] + seam_check["problems"]
 
     repair_passes = 0
     while problems and repair_passes < 3:
@@ -1152,11 +1168,14 @@ def run_writers_room(
         winning_draft = snap_draft_quotes(repaired, facts_by_id)
         drafts[winner_idx] = winning_draft
         doc = _assemble_script_doc(winning_draft, drafts, winner_idx, pack, ch_name, slot_levers=winning_slot.get("levers"))
+        if ending_arm in ending.ARMS:
+            doc["ending_arm"] = ending_arm
         _, problems, est_sec, craft_score = _validate_candidate_doc(
             doc, ch_name=ch_name, ch=ch, ledger=led, pages=pack.pages, allow_repeat_cast=allow_repeat_cast
         )
-        fact_check = factcheck.check(fact_checker, doc, factcheck.pack_facts(pack))
-        problems = problems + fact_check["problems"]
+        fact_check = factcheck.check(fact_checker, ending.doc_with_seam(doc), factcheck.pack_facts(pack))
+        seam_check = ending.judge_doc(fact_checker, doc, factcheck.pack_facts(pack))
+        problems = problems + fact_check["problems"] + seam_check["problems"]
 
     if problems:
         return {
@@ -1187,6 +1206,7 @@ def run_writers_room(
         "narration_seconds_estimate": est_sec,
         "craft_score": craft_score["score"] if craft_score else None,
         "fact_check": {k: fact_check[k] for k in ("ran", "claims", "dropped", "cleared", "error")},
+        "seam": seam_check,
         "facts": [asdict(f) for f in pack.facts],
         "critic": {
             "winner_index": winner_idx,

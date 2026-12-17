@@ -333,3 +333,81 @@ class AutoTests(unittest.TestCase):
         self._step(topic="fresh")
         self.assertEqual(contest.load(self.ledger, cid)["status"], "failed")
         self.assertEqual(self.started, [(None, "fresh")])
+
+
+SEAM_OK = {"standalone": True, "grammatical": True, "logical": True, "link_real": True, "provocative": 7,
+           "strong": True, "why": "w", "fix": ""}
+
+
+class LoopRunner(ContestRunner):
+    """A contest runner whose finals end on an open clause and that answers STAGE:LOOP_SEAM (loop experiment)."""
+
+    def __init__(self, *, seam=None, **kw):
+        super().__init__(**kw)
+        self.seam = dict(seam or SEAM_OK)
+
+    def complete_json(self, prompt, *, system="", timeout_sec=0):
+        if "STAGE:LOOP_SEAM" in prompt:
+            self.prompts.append(prompt)
+            return self.seam
+        res = super().complete_json(prompt, system=system, timeout_sec=timeout_sec)
+        if "STAGE:CONTEST_ATTACK" in prompt or "STAGE:CONTEST_REPAIR" in prompt:
+            res["final"]["beats"][-1]["text"] = "And it all snaps back to the start. Because…"
+        return res
+
+
+class LoopContestTests(unittest.TestCase):
+    """Loop-ending experiment, task 4: the contest writes, checks and keeps the ending arm it was started with."""
+
+    setUp, tearDown = ContestTests.setUp, ContestTests.tearDown
+    _awaiting, _act = OperatorActionTests._awaiting, OperatorActionTests._act
+
+    def _loop(self, runner=None):
+        card = hound_store.add_card(self.ledger, {"topic": "solar flare", "angle": "magnetic snap", "score": 8})
+        runner = runner or LoopRunner()
+        cid = contest.start(self.ledger, card_id=card, topic=None, ending_arm="loop")
+        contest.run_contest(self.ledger, runner, card_id=card, pack=self.pack, out_root=self.base / "contests", contest_id=cid)
+        return cid, runner
+
+    def test_contest_start_records_the_arm(self):
+        cid = contest.start(self.ledger, card_id=None, topic="x", ending_arm="closed", ending_override=True)
+        c = contest.load(self.ledger, cid)
+        self.assertEqual((c["ending_arm"], c["ending_override"]), ("closed", True))
+        self.assertIsNone(contest.load(self.ledger, contest.start(self.ledger, card_id=None, topic="y"))["ending_arm"])
+
+    def test_a_loop_contest_asks_for_the_loop_and_never_opens_with_a_question(self):
+        cid, runner = self._loop()
+        c = contest.load(self.ledger, cid)
+        self.assertEqual(c["status"], "awaiting_operator", c["note"])
+        drafts = [p for p in runner.prompts if "STAGE:CONTEST_DRAFT" in p]
+        self.assertEqual(len(drafts), 5)
+        for p in drafts:
+            self.assertIn("Because…", p)
+            self.assertNotIn("MUST be ONE complete sentence", p)
+            self.assertNotRegex(p, r"OPENING_KIND:(question|command)\b")
+        attacks = [p for p in runner.prompts if "STAGE:CONTEST_ATTACK" in p]
+        self.assertTrue(all("as one sentence" in p for p in attacks))
+        self.assertTrue(any("STAGE:LOOP_SEAM" in p for p in runner.prompts))
+        self.assertTrue(any("as one sentence" in p for p in runner.prompts if "STAGE:CONTEST_BALLOT" in p))
+        self.assertGreaterEqual(sum(1 for v in c["pairs"].values() if v["state"] == "valid"), 2)
+
+    def test_a_closed_contest_has_no_loop_rule_and_no_seam_call(self):
+        cid, _, runner = self._awaiting()
+        self.assertIsNone(contest.load(self.ledger, cid).get("ending_arm"))
+        self.assertFalse(any("STAGE:LOOP_SEAM" in p for p in runner.prompts))
+        self.assertTrue(all("MUST be ONE complete sentence" in p for p in runner.prompts if "STAGE:CONTEST_DRAFT" in p))
+
+    def test_a_failed_seam_refuses_the_pair(self):
+        cid, _ = self._loop(LoopRunner(seam={**SEAM_OK, "logical": False, "fix": "use so"}))
+        c = contest.load(self.ledger, cid)
+        self.assertTrue(all(v["state"] == "out" for v in c["pairs"].values()), c["pairs"])
+        self.assertTrue(all("LOOP_SEAM_LOGIC" in v.get("reason", "") for v in c["pairs"].values()))
+
+    def test_operator_edit_seam_only_warns_and_accept_keeps_the_arm(self):
+        cid, _ = self._loop()
+        bad = LoopRunner(seam={**SEAM_OK, "logical": False})
+        out = self._act(cid, "edit", bad, letter="A", beat=2, text="Your instinct blames nuclear fire from the core.")
+        self.assertEqual(out["blocking"], [])
+        self.assertTrue(any(w.startswith("LOOP_SEAM_LOGIC") for w in out["warnings"]), out)
+        acc = self._act(cid, "accept", LoopRunner(), letter="A")
+        self.assertEqual(json.loads(Path(acc["script_path"]).read_text(encoding="utf-8"))["ending_arm"], "loop")

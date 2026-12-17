@@ -545,8 +545,12 @@ def script_score(script, *, pace: float = 1.0) -> dict[str, Any]:
     )
     # whole-sentence Shorts (operator 2026-12-16): the loop is an echo of line 1 in a closed sentence, never a fragment
     closes = script_mod.ends_closed(beats[-1])
+    # loop-ending experiment (2026-12-17): a loop Short's open clause that leads into line 1 is its echo
+    from .ending import seam as _seam
+
+    loops_in = getattr(script, "ending_arm", None) == "loop" and _seam(beats) is not None
     pts = (4 if ew <= LOOP_MAX_WORDS else 2 if ew <= 10 else 0) + (0 if signoff else 2) + (
-        3 if (closes and thematic_payoff) else 0)
+        3 if ((closes and thematic_payoff) or loops_in) else 0)
     lines.append(_line("ending loops", pts, 9, f"last sentence {ew} words"
                        f"{'; closes and echoes line 1' if closes and thematic_payoff else ''}"
                        f"{'; ends mid-sentence' if not closes else ''}"

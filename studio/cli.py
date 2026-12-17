@@ -1187,6 +1187,13 @@ def cmd_telemetry(a: argparse.Namespace) -> int:
     return _out(out)
 
 
+def _ending_arm(ch_name: str, override: str | None = None) -> str | None:
+    """The loop-ending experiment's arm for the next script of `ch_name` (None while the experiment is off)."""
+    from . import ending
+
+    return ending.choose_arm(channel(ch_name), DATA / "scripts" / ch_name, override=override)
+
+
 def cmd_report(a: argparse.Namespace) -> int:
     from . import experiments
 
@@ -1347,7 +1354,8 @@ def cmd_contest(a: argparse.Namespace) -> int:
     if not (topic or card_id):
         return _out({"ok": False, "problems": ["no topic: give --card or --topic, or choose a card on the board"]})
     cid = contest.run_contest(led, hound.default_runner(), ch_name=a.channel, card_id=card_id, topic=topic,
-                              operator_ideas=a.idea or "", status=lambda m: _log(f"contest: {m}"))
+                              operator_ideas=a.idea or "", status=lambda m: _log(f"contest: {m}"),
+                              ending_arm=_ending_arm(a.channel))
     c = contest.load(led, cid)
     return _out({"ok": c["status"] == "awaiting_operator", "contest": cid, "status": c["status"], "note": c["note"],
                  "folder": c.get("folder"), "pairs": {p: v.get("state") for p, v in c["pairs"].items()},
@@ -1413,6 +1421,7 @@ def cmd_write(a: argparse.Namespace) -> int:
         res = writer.run_writers_room(
             ch_name=a.channel,
             topic=topic,
+            ending_arm=_ending_arm(a.channel),
             use_radar=bool(getattr(a, "use_radar", False)),
             ledger=led,
             out_path=Path(a.out) if a.out else None,
@@ -1487,7 +1496,7 @@ def cmd_auto(a: argparse.Namespace) -> int:
 
         def start_contest(led, *, card_id, topic):
             return contest.run_contest(led, hound.default_runner(), ch_name=ch_name, card_id=card_id, topic=topic,
-                                       status=lambda m: _log(f"contest: {m}"))
+                                       status=lambda m: _log(f"contest: {m}"), ending_arm=_ending_arm(ch_name))
 
         r_doc, step = _auto_contest(
             ledger, ch_name, a.topic, run=start_contest,
@@ -1501,6 +1510,7 @@ def cmd_auto(a: argparse.Namespace) -> int:
         wr_res = writer.run_writers_room(
             ch_name=ch_name,
             topic=topic,
+            ending_arm=_ending_arm(ch_name),
             use_radar=bool(getattr(a, "use_radar", False)),
             ledger=ledger,
             provider=a.provider,

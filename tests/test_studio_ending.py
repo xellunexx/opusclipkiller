@@ -219,3 +219,19 @@ class Judge(unittest.TestCase):
         self.assertEqual(len(doc["beats"]), 3)
         closed = {"beats": [{"text": "A star."}, {"text": "It ends."}]}
         self.assertIs(ending.doc_with_seam(closed), closed)
+
+
+class CraftAndPrompt(unittest.TestCase):
+    """Task 4: the craft score and the writer prompt treat each arm on its own terms."""
+
+    def _ending(self, s):
+        from studio import craft
+        return next(x for x in craft.script_score(s)["lines"] if x["check"] == "ending loops")
+
+    def test_a_loop_that_leads_into_line_one_scores_like_a_closed_echo(self):
+        from tests.test_studio_whole_sentences import mk
+        closed = self._ending(mk("So the clock keeps ticking."))
+        loop = self._ending(mk("And it keeps ticking. Because…", ending_arm="loop"))
+        self.assertEqual(loop["points"], closed["points"])
+        no_arm = self._ending(mk("And it keeps ticking. Because…"))
+        self.assertLess(no_arm["points"], closed["points"])

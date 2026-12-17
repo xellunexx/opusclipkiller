@@ -15,7 +15,7 @@ from pathlib import Path
 from statistics import mean
 from typing import Any, Callable
 
-from . import blueprints, diversity, factcheck, hound_store, sources, writer
+from . import ending, blueprints, diversity, factcheck, hound_store, sources, writer
 from .config import DATA, TOOLS, channel
 from .ledger import Ledger, utc_now
 
@@ -168,8 +168,12 @@ def _draft_from(res: Any) -> dict:
     return final
 
 
+LOOP_READ = ("THIS IS A LOOP SHORT: read the last line and the first sentence of Beat 1 aloud as one sentence; attack "
+             "it if it is not grammatical, not logical, not true or not provocative.\n\n")
+
+
 def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger, runner=None, *, head: str = "",
-           claims_block: bool = True) -> dict:
+           claims_block: bool = True, ending_arm: str | None = None) -> dict:
     """The gate, then the fact check. A false claim refuses a pair's script (claims_block); on the operator's own
     versions it is a warning only (operator, 2026-12-16)."""
     draft = writer.snap_draft_quotes(draft, {f.id: f.quote for f in pack.facts})
@@ -177,15 +181,32 @@ def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger, runn
     draft.setdefault("lens", slot["lens"])
     try:
         doc = writer._assemble_script_doc(draft, [draft], 0, pack, ch_name, slot_levers=slot["levers"])
+        if ending_arm in ending.ARMS:
+            doc["ending_arm"] = ending_arm
         _s, blocking, advice, est, score = writer.check_candidate(doc, ch_name=ch_name, ch=ch, ledger=ledger,
                                                                   pages=pack.pages, allow_repeat_cast=True)
     except Exception as exc:  # a malformed draft is a refusal for this pair, not a crash of the contest
         return {"doc": None, "blocking": [f"DRAFT_MALFORMED:{str(exc)[:300]}"], "advice": [], "est_sec": None}
-    fc = _fact_check(runner, doc, pack, head)
-    return {"doc": doc, "blocking": blocking + (fc["problems"] if claims_block else []), "advice": advice,
-            "warnings": [] if claims_block else fc["problems"], "est_sec": est,
-            "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")},
+    fc = _fact_check(runner, ending.doc_with_seam(doc), pack, head)
+    sj = _seam_check(runner, doc, pack, head)
+    judged = fc["problems"] + sj["problems"]
+    return {"doc": doc, "blocking": blocking + (judged if claims_block else []), "advice": advice,
+            "warnings": [] if claims_block else judged, "est_sec": est,
+            "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")}, "seam": sj,
             "craft": (score or {}).get("total") if isinstance(score, dict) else None}
+
+
+def _seam_check(runner, doc: dict, pack, head: str = "") -> dict:
+    """The loop seam judge (studio/ending.py) for a loop script; nothing for any other."""
+    beats = [str(b.get("text", "")) for b in doc.get("beats") or [] if isinstance(b, dict)]
+    if doc.get("ending_arm") != "loop":
+        return {"ran": False, "seam": None, "problems": [], "provocative": None, "strong": None, "why": "", "fix": "",
+                "error": ""}
+    checker = factcheck.checker_for(runner)
+    if checker is None:
+        return {"ran": False, "seam": ending.seam(beats), "problems": [], "provocative": None, "strong": None,
+                "why": "", "fix": "", "error": "no model to judge the seam with"}
+    return ending.judge_seam(checker, beats, factcheck.pack_facts(pack), head=head)
 
 
 def _fact_check(runner, doc: dict, pack, head: str = "") -> dict:
@@ -196,10 +217,10 @@ def _fact_check(runner, doc: dict, pack, head: str = "") -> dict:
     return factcheck.check(checker, doc, factcheck.pack_facts(pack), head=head)
 
 
-def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_name) -> dict | None:
+def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_name, arm=None) -> dict | None:
     sup, hostile = PERSONAS[pair]
     base = _strip_stage(writer._writer_prompt(pack, slot, idx, [], budget=writer.word_budget_for(ch, ch_name, slot["roles_template"], pack),
-                                                     hook_chars=writer.hook_chars_for(ch)))
+                                                     hook_chars=writer.hook_chars_for(ch), ending_arm=arm))
     head = f"PAIR:{pair}\n"
     try:
         _pair_state(ledger, cid, pair, state="drafting")
@@ -211,7 +232,7 @@ def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_
         _pair_state(ledger, cid, pair, state="attacking")
         res = runner.complete_json(
             f"STAGE:CONTEST_ATTACK\n{head}MEMBER:{pair}-H\nYou are {hostile}. Attack this draft line by line, then "
-            "write the final: the draft with every fix you can make, same JSON shape.\n\n"
+            "write the final: the draft with every fix you can make, same JSON shape.\n\n" + (LOOP_READ if arm == "loop" else "") +
             f"THE DRAFT:\n{json.dumps(draft, ensure_ascii=False)}\n\n{brief}\n\nTHE RULES THE FINAL MUST KEEP:\n{base}\n\n"
             'Return JSON {"attacks": ["..."], "final": {...the script JSON...}}',
             system="You attack a script and return JSON.", timeout_sec=300)
@@ -223,7 +244,7 @@ def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_
         return None
     _write(folder, f"{pair}-final.json", final)
     _ev(ledger, cid, "attack", pair=pair, attacks=attacks[:8])
-    chk = _check(final, slot, pack, ch, ch_name, ledger, runner, head=head)
+    chk = _check(final, slot, pack, ch, ch_name, ledger, runner, head=head, ending_arm=arm)
     repaired = False
     if chk["blocking"]:
         _pair_state(ledger, cid, pair, state="repairing", attacks=attacks, problems=chk["blocking"])
@@ -236,7 +257,7 @@ def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_
                 'Return JSON {"final": {...the script JSON...}}', system="You repair a script and return JSON.", timeout_sec=300))
             repaired = True
             _write(folder, f"{pair}-final.json", final)
-            chk = _check(final, slot, pack, ch, ch_name, ledger, runner, head=head)
+            chk = _check(final, slot, pack, ch, ch_name, ledger, runner, head=head, ending_arm=arm)
         except Exception as exc:
             chk["blocking"] = chk["blocking"] + [f"REPAIR_FAILED:{str(exc)[:200]}"]
     _write(folder, f"{pair}-check.json", {**chk, "repaired": repaired, "attacks": attacks, "slot": slot})
@@ -265,11 +286,13 @@ RUBRIC = ("Score each script 1-10 on: hook (first 3 s), window (the 7-15 s windo
           "script, not its rules: every number in it is quoted from its source by law.")
 
 
-def _score_prompt(stage: str, voter: str | None, persona: str, entries: list[tuple[str, dict]]) -> str:
+def _score_prompt(stage: str, voter: str | None, persona: str, entries: list[tuple[str, dict]], arm: str | None = None) -> str:
     blocks = "\n\n".join(f"=== SCRIPT {L} ===\n{spoken(c['doc'])}\nADVICE: {'; '.join(c['advice']) or 'none'}" for L, c in entries)
     who = f"VOTER:{voter}\n" if voter else ""
     keys = ", ".join(f'"{k}": 7' for k in CRITERIA)
-    return (f"STAGE:{stage}\n{who}You are {persona}, judging Shorts scripts blind. {RUBRIC}\n\n{blocks}\n\n"
+    loop = ("These are LOOP Shorts: score 'ending' by reading the last line and line 1 aloud as one sentence.\n\n"
+            if arm == "loop" else "")
+    return (f"STAGE:{stage}\n{who}You are {persona}, judging Shorts scripts blind. {RUBRIC}\n\n{loop}{blocks}\n\n"
             f'Return JSON {{"scores": [{{"letter": "A", {keys}, "overall": 7, "strongest": "...", "flaw": "..."}}]}}')
 
 
@@ -315,8 +338,10 @@ def tally(ballots: list[dict], lead: dict[str, float] | None = None) -> dict:
 
 # ---------------------------------------------------------------- the run
 
-def start(ledger: Ledger, *, card_id: str | None, topic: str | None) -> str:
-    """Create the contest row (status running) so the board can show it at once."""
+def start(ledger: Ledger, *, card_id: str | None, topic: str | None, ending_arm: str | None = None,
+          ending_override: bool = False) -> str:
+    """Create the contest row (status running) so the board can show it at once. `ending_arm` (loop-ending
+    experiment): the caller chose it with ending.choose_arm; None writes today's closed ending."""
     ensure(ledger)
     card = hound_store.get_card(ledger, card_id) if card_id else None
     if card_id and not card:
@@ -327,16 +352,20 @@ def start(ledger: Ledger, *, card_id: str | None, topic: str | None) -> str:
     cid = f"ct-{utc_now()[:19].replace(':', '').replace('-', '')}-{uuid.uuid4().hex[:6]}"
     with ledger.connect() as con:
         con.execute("INSERT INTO contests(contest_id, ts, card_id, topic, status, payload_json) VALUES (?,?,?,?,?,?)",
-                    (cid, utc_now(), card_id or "", topic, "running", json.dumps({"pairs": {p: {"state": "waiting"} for p in PAIRS}})))
+                    (cid, utc_now(), card_id or "", topic, "running", json.dumps({"pairs": {p: {"state": "waiting"} for p in PAIRS},
+                                "ending_arm": ending_arm if ending_arm in ending.ARMS else None,
+                                "ending_override": bool(ending_override)})))
     _ev(ledger, cid, "start", topic=topic, card_id=card_id or "")
     return cid
 
 
 def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str | None = None, topic: str | None = None,
                 operator_ideas: str = "", status: Callable[[str], None] | None = None, pack: writer.FactPack | None = None,
-                out_root: Path | None = None, contest_id: str | None = None, workers: int = 5) -> str:
-    cid = contest_id or start(ledger, card_id=card_id, topic=topic)
+                out_root: Path | None = None, contest_id: str | None = None, workers: int = 5,
+                ending_arm: str | None = None) -> str:
+    cid = contest_id or start(ledger, card_id=card_id, topic=topic, ending_arm=ending_arm)
     c = load(ledger, cid)
+    arm = c.get("ending_arm")
     card = hound_store.get_card(ledger, c["card_id"]) if c["card_id"] else None
     folder = Path(out_root or DATA / "contests") / cid
     folder.mkdir(parents=True, exist_ok=True)
@@ -355,10 +384,10 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
                                                 "clauses": list(f.clauses)} for f in pack.facts]})
         _ev(ledger, cid, "brief", facts=len(pack.facts), topic_key=pack.topic_key)
         triad = blueprints.select_tournament_triad(ledger, ch_name, format_hint=pack.visual_mode, count=len(PAIRS))
-        slots = [triad[i % len(triad)] for i in range(len(PAIRS))]
+        slots = [ending.fit_slot(triad[i % len(triad)], arm) for i in range(len(PAIRS))]
         say("pairs")
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            results = list(ex.map(lambda i: _run_pair(ledger, runner, cid, folder, PAIRS[i], slots[i], i, pack, brief, ch, ch_name),
+            results = list(ex.map(lambda i: _run_pair(ledger, runner, cid, folder, PAIRS[i], slots[i], i, pack, brief, ch, ch_name, arm),
                                   range(len(PAIRS))))
         valid = {PAIRS[i]: r for i, r in enumerate(results) if r}
         if len(valid) < 2:
@@ -379,7 +408,7 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
                 return None
             persona = PERSONAS[pair][0 if voter.endswith("-S") else 1]
             try:
-                res = runner.complete_json(_score_prompt("CONTEST_BALLOT", voter, persona, shown),
+                res = runner.complete_json(_score_prompt("CONTEST_BALLOT", voter, persona, shown, arm),
                                            system="You score scripts and return JSON.", timeout_sec=300)
             except Exception as exc:
                 _ev(ledger, cid, "ballot_problem", voter=voter, problems=[f"MODEL_FAILED:{str(exc)[:200]}"])
@@ -399,7 +428,7 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
         lead: dict[str, float] = {}
         try:
             res = runner.complete_json(_score_prompt("CONTEST_LEAD", None, "the lead judge of a Shorts channel",
-                                                     sorted(entries.items())),
+                                                     sorted(entries.items()), arm),
                                        system="You score scripts and return JSON.", timeout_sec=300)
             good, bad = _parse_scores(res, set(entries))
             _write(folder, "lead.json", {"scores": good, "problems": bad})
@@ -484,12 +513,15 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                 doc["beats"][int(beat) - 1]["text"] = text.strip()
                 _s, blocking, advice, est, _score = writer.check_candidate(doc, ch_name=ch_name, ch=ch, ledger=ledger,
                                                                            pages=pack.pages, allow_repeat_cast=True)
-                fc = _fact_check(runner, doc, pack, f"PAIR:{pair}\n")
-                chk = {"doc": doc, "blocking": blocking, "advice": advice, "warnings": fc["problems"], "est_sec": est,
-                       "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")}}
+                fc = _fact_check(runner, ending.doc_with_seam(doc), pack, f"PAIR:{pair}\n")
+                sj = _seam_check(runner, doc, pack, f"PAIR:{pair}\n")
+                chk = {"doc": doc, "blocking": blocking, "advice": advice, "warnings": fc["problems"] + sj["problems"],
+                       "est_sec": est, "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")},
+                       "seam": sj}
             else:  # send_back: one repair call with the operator's note, re-checked, not re-scored
                 base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), [], budget=writer.word_budget_for(
-                    ch, ch_name, cur["slot"]["roles_template"], pack), hook_chars=writer.hook_chars_for(ch)))
+                    ch, ch_name, cur["slot"]["roles_template"], pack), hook_chars=writer.hook_chars_for(ch),
+                    ending_arm=(cur["doc"] or {}).get("ending_arm")))
                 try:
                     final = _draft_from(runner.complete_json(
                         f"STAGE:CONTEST_REPAIR\nPAIR:{pair}\nMEMBER:{pair}-H\nThe operator sends your script back with "
@@ -500,7 +532,7 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                 except Exception as exc:
                     raise ContestError(f"the repair call failed: {str(exc)[:200]}") from exc
                 chk = _check(final, cur["slot"], pack, ch, ch_name, ledger, runner, head=f"PAIR:{pair}\n",
-                             claims_block=False)
+                             claims_block=False, ending_arm=(cur["doc"] or {}).get("ending_arm"))
             new = _save_version(folder, pair, cur, chk)
             _pair_state(ledger, contest_id, pair, blocking=new["blocking"], advice=new["advice"], version=new["version"],
                         title=(new["doc"] or {}).get("title", ""))
