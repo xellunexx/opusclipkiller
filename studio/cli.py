@@ -1295,12 +1295,12 @@ def _render_contest(ledger: Ledger, ch_name: str, contest_id: str, *, allow_repe
     return doc
 
 
-def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, run, render) -> tuple[dict | None, dict]:
-    """The contest step of `studio auto`: (a render to publish, or None; the report). It never waits in-process:
-    while a contest waits for the operator it skips; an accepted contest is rendered; otherwise it starts a contest,
-    which ends waiting for the operator (operator, 2026-12-16: "Да чака мен")."""
+def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, render) -> tuple[dict | None, dict]:
+    """The contest step of `studio auto`: (a render to publish, or None; the report). It never waits in-process and
+    never starts a contest: only the operator does, from the board or `studio contest` (operator, 2026-12-17: "no
+    Конкурси can run unless i started it"). While a contest runs or waits it skips; an accepted one is rendered."""
     from datetime import datetime, timedelta, timezone
-    from . import contest, hound_store
+    from . import contest
 
     contest.ensure(ledger)
     rows = contest.contests(ledger, 500)
@@ -1319,19 +1319,8 @@ def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, run, rende
         if not doc.get("ok"):
             return None, {"ok": False, "stage": "render", "contest": cid, "render": doc}
         return doc, {"ok": True, "contest": cid}
-    card_id = None
-    if not (topic and topic.strip()):
-        failed = {c["card_id"] for c in rows if c["status"] == "failed" and c["card_id"]}
-        by = hound_store.cards(ledger)
-        card = next((c for c in by["chosen"] + by["reserve"] if c["card_id"] not in failed), None)
-        if card is None:
-            return None, {"ok": False, "stage": "contest", "problems": ["no topic: no usable hound card and no --topic"]}
-        card_id, topic = card["card_id"], None
-    cid = run(ledger, card_id=card_id, topic=topic)
-    c = contest.load(ledger, cid)
-    ok = c["status"] == "awaiting_operator"
-    return None, {"ok": ok, "skipped": "awaiting_operator" if ok else None, "stage": None if ok else "contest",
-                  "contest": cid, "status": c["status"], "winner": c["winner"], "note": c["note"]}
+    return None, {"ok": True, "skipped": "no_contest",
+                  "note": "no accepted contest to render: start one in the board (Конкурс) and accept a script"}
 
 
 def cmd_contest(a: argparse.Namespace) -> int:
@@ -1497,14 +1486,8 @@ def cmd_auto(a: argparse.Namespace) -> int:
         return _out({"ok": True, "skipped": "not_due", "channel": ch_name, "slot": slot, "sweep": sweep_res})
 
     if getattr(a, "writer", "contest") == "contest":
-        from . import contest, hound
-
-        def start_contest(led, *, card_id, topic):
-            return contest.run_contest(led, hound.default_runner(), ch_name=ch_name, card_id=card_id, topic=topic,
-                                       status=lambda m: _log(f"contest: {m}"), ending_arm=_ending_arm(ch_name))
-
         r_doc, step = _auto_contest(
-            ledger, ch_name, a.topic, run=start_contest,
+            ledger, ch_name, a.topic,
             render=lambda led, chn, cid: _render_contest(led, chn, cid, allow_repeat_cast=bool(getattr(a, "allow_repeat_cast", False))))
         if r_doc is None:
             return _out({**step, "channel": ch_name, "sweep": sweep_res})

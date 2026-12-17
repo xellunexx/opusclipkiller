@@ -289,17 +289,11 @@ class AutoTests(unittest.TestCase):
     def _step(self, topic=None):
         from studio import cli
 
-        def run(ledger, *, card_id, topic):
-            self.started.append((card_id, topic))
-            cid = contest.start(ledger, card_id=card_id, topic=topic)
-            contest._save(ledger, cid, status="awaiting_operator")
-            return cid
-
         def render(ledger, ch_name, cid):
             self.rendered.append(cid)
             return {"ok": True, "render_id": "r-1"}
 
-        return cli._auto_contest(self.ledger, "mode_b", topic, run=run, render=render)
+        return cli._auto_contest(self.ledger, "mode_b", topic, render=render)
 
     def test_it_skips_while_a_contest_waits_for_the_operator(self):
         cid = contest.start(self.ledger, card_id=None, topic="x")
@@ -316,23 +310,23 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(r_doc["render_id"], "r-1")
         self.assertEqual(self.rendered, [cid])
 
-    def test_it_starts_a_contest_on_the_best_card_skipping_cards_whose_contest_failed(self):
-        bad = hound_store.add_card(self.ledger, {"topic": "bad", "score": 9})
-        good = hound_store.add_card(self.ledger, {"topic": "good", "score": 5})
-        failed = contest.start(self.ledger, card_id=bad, topic="bad")
-        contest._save(self.ledger, failed, status="failed")
+    def test_it_never_starts_a_contest_itself(self):
+        """Operator, 2026-12-17: "no Конкурси can run unless i started it"."""
+        hound_store.add_card(self.ledger, {"topic": "good", "score": 9})
         r_doc, rep = self._step()
         self.assertIsNone(r_doc)
-        self.assertEqual(self.started, [(good, None)])
-        self.assertEqual(rep["skipped"], "awaiting_operator")
+        self.assertEqual(contest.contests(self.ledger, 5), [])
+        self.assertEqual(rep["skipped"], "no_contest")
+        self.assertIn("board", rep["note"])
 
     def test_a_contest_left_running_by_a_dead_process_does_not_block_forever(self):
         cid = contest.start(self.ledger, card_id=None, topic="x")
         with self.ledger.connect() as con:
             con.execute("UPDATE contests SET ts='2026-01-01T00:00:00+00:00' WHERE contest_id=?", (cid,))
-        self._step(topic="fresh")
+        _, rep = self._step(topic="fresh")
         self.assertEqual(contest.load(self.ledger, cid)["status"], "failed")
-        self.assertEqual(self.started, [(None, "fresh")])
+        self.assertEqual(rep["skipped"], "no_contest")
+        self.assertEqual(len(contest.contests(self.ledger, 5)), 1)
 
 
 SEAM_OK = {"standalone": True, "grammatical": True, "logical": True, "link_real": True, "provocative": 7,

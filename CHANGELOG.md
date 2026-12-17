@@ -2,6 +2,13 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: Only the operator starts a contest
+
+- Operator: "no Конкурси can run unless i started it." `studio auto` used to start a contest on the best hound card
+  whenever none was running or waiting. It now never starts one: it renders a contest the operator accepted, skips
+  while one runs or waits, and otherwise reports `skipped: no_contest` with "start one in the board". Contests start
+  only from the board's button or `studio contest`. Tests: the auto-step tests rewritten (4 OK).
+
 ## 2026-12-17: Board sections stay as you left them
 
 - Operator (screen recording): "бриф" closed again a second after he opened it. Every 2-second refresh rebuilt the
