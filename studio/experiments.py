@@ -279,7 +279,7 @@ def plan_compilation(
     }
 
 
-ENDING_METRICS = ("avp_all", "avp_mobile", "stayed_pct", "subs_per_1k", "feed_day1", "feed_day2", "feed_day3")
+ENDING_METRICS = ("avp_all", "avp_mobile", "stayed_pct", "subs_per_1k", "shares_per_1k", "feed_day1", "feed_day2", "feed_day3")
 
 
 def ending_report(ledger: Ledger, channel: str) -> dict[str, Any]:

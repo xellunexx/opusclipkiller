@@ -49,7 +49,8 @@ sentence) and a CLOSED ending (today's rule).
   pulls each loop-experiment video's first 7 days once, after the week has settled (7 days plus 2 for YouTube's late
   numbers), and stores it as `meta_json.first_week` (`Ledger.merge_experiment_meta` keeps the other keys):
   average view % (all devices and phone only, so TVs that loop by themselves are left out), stayed-to-watch %,
-  Shorts-feed views on days 1-3, and subscribers per 1,000 views (`telemetry.first_week`). If YouTube refuses the
+  Shorts-feed views on days 1-3, subscribers and shares per 1,000 views (`telemetry.first_week`;
+  shares added because a loop can lift average view % through replays without viewers liking it more). If YouTube refuses the
   device split, the phone number is empty with a note. `studio report` now has `ending_experiment`: per arm the
   count, every value and the median, plus how many videos are still waiting for their week, and the note that 3 per
   arm shows only a large difference (`experiments.ending_report`). Not run against the live channel yet: no video

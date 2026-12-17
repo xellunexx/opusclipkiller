@@ -425,7 +425,7 @@ def first_week(yta, video_id: str, published: date, *, today: date | None = None
     def q(**kw):
         return _an_rows(yta.reports().query(**base, **kw).execute())
 
-    tot = (q(metrics="views,engagedViews,averageViewPercentage,subscribersGained") or [{}])[0]
+    tot = (q(metrics="views,engagedViews,averageViewPercentage,subscribersGained,shares") or [{}])[0]
     views = float(tot.get("views") or 0)
     feed = {r.get("day"): float(r.get("views") or 0)
             for r in q(metrics="views", dimensions="day,insightTrafficSourceType")
@@ -435,6 +435,7 @@ def first_week(yta, video_id: str, published: date, *, today: date | None = None
         "stayed_pct": round(float(tot["engagedViews"]) / views * 100, 2) if views and tot.get("engagedViews") is not None else None,
         "feed_views_by_day": [int(feed.get((start + timedelta(days=i)).isoformat(), 0)) for i in range(3)],
         "subs_per_1k": round(float(tot.get("subscribersGained") or 0) / views * 1000, 2) if views else None,
+        "shares_per_1k": round(float(tot.get("shares") or 0) / views * 1000, 2) if views else None,
         "avp_mobile": None,
         "complete": (today or date.today()) >= end + timedelta(days=1 + ANALYTICS_LAG_DAYS),
     }

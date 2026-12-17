@@ -279,8 +279,8 @@ class _FakeYta:
         dims = kw.get("dimensions")
         if dims is None:
             return _Q({"columnHeaders": [{"name": n} for n in
-                                          ("views", "engagedViews", "averageViewPercentage", "subscribersGained")],
-                       "rows": [[1000, 560, 140.5, 3]]})
+                                          ("views", "engagedViews", "averageViewPercentage", "subscribersGained", "shares")],
+                       "rows": [[1000, 560, 140.5, 3, 4]]})
         if dims == "day,insightTrafficSourceType":
             return _Q({"columnHeaders": [{"name": "day"}, {"name": "insightTrafficSourceType"}, {"name": "views"}],
                        "rows": [["2026-12-18", "SHORTS", 900], ["2026-12-18", "YT_SEARCH", 20],
@@ -306,6 +306,7 @@ class FirstWeek(unittest.TestCase):
         self.assertEqual(fw["stayed_pct"], 56.0)
         self.assertEqual(fw["feed_views_by_day"], [900, 150, 0])
         self.assertEqual(fw["subs_per_1k"], 3.0)
+        self.assertEqual(fw["shares_per_1k"], 4.0)
         self.assertTrue(fw["complete"])
         for kw in yta.calls:
             self.assertEqual((kw["startDate"], kw["endDate"], kw["filters"]), ("2026-12-18", "2026-12-24", "video==vid1"))
@@ -347,6 +348,7 @@ class FirstWeek(unittest.TestCase):
             self.assertEqual(rep["closed"]["median"]["avp_all"], 99.0)
             self.assertEqual(rep["loop"]["values"]["avp_all"], [150.0, 120.0, 130.0])
             self.assertEqual(rep["loop"]["median"]["feed_day1"], 500)
+            self.assertIn("shares_per_1k", rep["loop"]["median"])
             self.assertEqual(rep["waiting"], 1)
             self.assertIn("3 per arm shows only a large difference", rep["note"])
             self.assertIn("ending_experiment", experiments.channel_report(led, "mode_b"))
