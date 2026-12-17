@@ -155,3 +155,67 @@ class LoopTail(unittest.TestCase):
         got = self._codes(sm.validate(self._mk("Each flash keeps that clock honest.", "loop"), expected_channel="mode_b",
                                       kind="mode_b", enforce_beat1_punch=True, ch=on))
         self.assertIn("LOOP_TAIL", got)
+
+
+class _Runner:
+    def __init__(self, answer=None, fail=False):
+        self.answer, self.fail, self.prompts = answer, fail, []
+
+    def complete_json(self, prompt, *, system="", timeout_sec=0):
+        self.prompts.append(prompt)
+        if self.fail:
+            raise RuntimeError("model down")
+        return self.answer
+
+
+GOOD = {"standalone": True, "grammatical": True, "logical": True, "link_real": True, "provocative": 8,
+        "strong": True, "why": "the end hands the viewer the reason", "fix": ""}
+FACTS = [("f1", "Earth is one planet among billions in the Milky Way.")]
+
+
+class Judge(unittest.TestCase):
+    """Task 3: Claude judges the seam; truth and fit block, taste is advice, a failure blocks nothing."""
+
+    def test_judge_passes_a_good_seam(self):
+        r = _Runner(GOOD)
+        res = ending.judge_seam(r, ZOOM, FACTS)
+        self.assertTrue(res["ran"])
+        self.assertEqual(res["problems"], [])
+        self.assertEqual(res["provocative"], 8)
+        self.assertEqual(res["seam"], "Because this is everything you have ever known.")
+        self.assertIn("Because this is everything you have ever known.", r.prompts[0])
+        self.assertIn("STAGE:LOOP_SEAM", r.prompts[0])
+
+    def test_each_failed_check_names_its_code(self):
+        for key, code in (("standalone", "LOOP_SEAM_STANDALONE"), ("grammatical", "LOOP_SEAM_GRAMMAR"),
+                          ("logical", "LOOP_SEAM_LOGIC"), ("link_real", "LOOP_SEAM_UNSUPPORTED")):
+            res = ending.judge_seam(_Runner({**GOOD, key: False, "fix": "say why instead"}), ZOOM, FACTS)
+            self.assertEqual([p.split(":")[0] for p in res["problems"]], [code], key)
+            self.assertIn("say why instead", res["problems"][0])
+
+    def test_weak_line_one_or_low_provocation_never_blocks(self):
+        res = ending.judge_seam(_Runner({**GOOD, "strong": False, "provocative": 1}), ZOOM, FACTS)
+        self.assertEqual(res["problems"], [])
+        self.assertIs(res["strong"], False)
+
+    def test_the_judge_fails_open(self):
+        for r in (_Runner(fail=True), _Runner({"x": 1}), _Runner("not json")):
+            res = ending.judge_seam(r, ZOOM, FACTS)
+            self.assertFalse(res["ran"])
+            self.assertEqual(res["problems"], [])
+            self.assertTrue(res["error"])
+
+    def test_no_seam_no_call(self):
+        r = _Runner(GOOD)
+        res = ending.judge_seam(r, ["A star.", "It ends here."], FACTS)
+        self.assertFalse(res["ran"])
+        self.assertEqual(r.prompts, [])
+
+    def test_doc_with_seam_adds_one_beat(self):
+        doc = {"beats": [{"text": t} for t in ZOOM], "title": "x"}
+        out = ending.doc_with_seam(doc)
+        self.assertEqual(len(out["beats"]), 4)
+        self.assertEqual(out["beats"][-1]["text"], "Because this is everything you have ever known.")
+        self.assertEqual(len(doc["beats"]), 3)
+        closed = {"beats": [{"text": "A star."}, {"text": "It ends."}]}
+        self.assertIs(ending.doc_with_seam(closed), closed)

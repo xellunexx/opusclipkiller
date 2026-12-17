@@ -99,3 +99,67 @@ def fit_slot(slot: dict, arm: str | None) -> dict:
     if arm == "loop" and slot.get("opening_kind") in LOOP_OPENINGS_BARRED:
         return {**slot, "opening_kind": "statement"}
     return slot
+
+
+SEAM_CODES = (("standalone", "LOOP_SEAM_STANDALONE", "line 1 is not complete, or makes no sense to someone who never heard the end"),
+              ("grammatical", "LOOP_SEAM_GRAMMAR", "the last clause + line 1 is not one grammatical sentence"),
+              ("logical", "LOOP_SEAM_LOGIC", "the last clause does not really lead into line 1"),
+              ("link_real", "LOOP_SEAM_UNSUPPORTED", "the link between the last clause and line 1 is not supported"))
+
+
+def _judge_prompt(beats: list[str], facts: list[tuple[str, str]], seam_text: str, head: str) -> str:
+    fl = "\n".join(f"- [{fid}] {quote}" for fid, quote in facts)
+    line1 = re.split(r"(?<=[.!?])\s+", _spoken(beats[0]))[0]
+    return (f"STAGE:LOOP_SEAM\n{head}A YouTube Short loops: when it ends, it starts again at once. Its last line stops "
+            "on an open clause, so the last clause and line 1 are heard as ONE sentence (the seam). Most viewers "
+            "never reach the end, so line 1 must also work alone.\n\n"
+            f"VERIFIED FACTS:\n{fl}\n\nLINE 1: {line1}\nLAST LINE: {_spoken(beats[-1])}\nSEAM: {seam_text}\n\n"
+            "Judge, strictly:\n"
+            "- standalone: is line 1 complete and understandable to someone who never heard the end?\n"
+            "- grammatical: is the seam one grammatical English sentence?\n"
+            "- logical: does the clause really lead into line 1 (cause, condition, contrast), not just sit next to it?\n"
+            "- link_real: is that link supported by the facts above or by established physics, not invented?\n"
+            "- provocative: 0-10, does the seam make a viewer want to hear it again from the start?\n"
+            "- strong: would line 1 stop a scrolling viewer?\n"
+            'Return JSON {"standalone": true|false, "grammatical": true|false, "logical": true|false, '
+            '"link_real": true|false, "provocative": <0-10>, "strong": true|false, "why": "<one sentence>", '
+            '"fix": "<a better last clause or line 1, if any check failed>"}.')
+
+
+def judge_seam(runner: Any, beats: list[str], facts: list[tuple[str, str]], *, head: str = "") -> dict:
+    """Checks 2-6 of the spec in one call of `runner` (the checker the caller chose, as factcheck.check takes it).
+    Fit and truth block (problems); provocative and strong are advice. Fails open: an error blocks nothing."""
+    s = seam(beats)
+    out: dict[str, Any] = {"ran": False, "seam": s, "problems": [], "provocative": None, "strong": None,
+                           "why": "", "fix": "", "error": ""}
+    if s is None:
+        return out
+    try:
+        res = runner.complete_json(_judge_prompt(beats, facts, s, head), system="You judge a loop seam and return JSON.",
+                                   timeout_sec=300)
+        if not isinstance(res, dict) or any(not isinstance(res.get(k), bool) for k, _c, _w in SEAM_CODES):
+            raise ValueError(f"no verdicts in {str(res)[:120]}")
+    except Exception as exc:  # fail open: the board shows "шевът не е проверен"
+        out["error"] = str(exc)[:300]
+        return out
+    out["ran"] = True
+    out["why"], out["fix"] = str(res.get("why") or "")[:300], str(res.get("fix") or "")[:300]
+    try:
+        out["provocative"] = max(0, min(10, int(res.get("provocative"))))
+    except (TypeError, ValueError):
+        pass
+    out["strong"] = res.get("strong") if isinstance(res.get("strong"), bool) else None
+    for key, code, what in SEAM_CODES:
+        if res[key] is False:
+            out["problems"].append(f"{code}:{what} (seam: '{s[:160]}') | fix: {out['fix'] or 'rewrite the last clause'}"
+                                   f" (why: {out['why']})")
+    return out
+
+
+def doc_with_seam(doc: dict) -> dict:
+    """A copy of `doc` with the seam as one more beat, so the fact check reads it like any spoken line."""
+    beats = [str(b.get("text", "")) for b in doc.get("beats") or [] if isinstance(b, dict)]
+    s = seam(beats)
+    if s is None:
+        return doc
+    return {**doc, "beats": [*doc["beats"], {"text": s}]}

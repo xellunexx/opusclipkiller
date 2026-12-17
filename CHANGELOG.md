@@ -17,6 +17,12 @@ sentence) and a CLOSED ending (today's rule).
 - **The gate (Task 2).** A loop script (`ending_arm="loop"`) is checked by `script.loop_tail_problems`: it must end on
   an open clause ("..." or "…") of at most 8 words (`LOOP_TAIL`). Every other script, closed or with no arm, is still
   refused by `LOOP_FRAGMENT` when it ends mid-sentence. Tests: 4 more in `test_studio_ending.py`.
+- **The seam judge (Task 3).** `ending.judge_seam` asks the checker (Claude, chosen by the caller with
+  `factcheck.checker_for`) one question about the seam and returns problems that block: `LOOP_SEAM_STANDALONE` (line 1
+  does not work alone), `LOOP_SEAM_GRAMMAR`, `LOOP_SEAM_LOGIC` (the clause does not lead into line 1) and
+  `LOOP_SEAM_UNSUPPORTED` (the link is not supported by the facts or physics). Provocative (0-10) and "strong line 1"
+  are advice only. Any error, or an answer without the four verdicts, blocks nothing and records the error.
+  `ending.doc_with_seam` adds the seam as one more line for the existing fact check. Tests: 6 more.
 
 ## 2026-12-17: A "Копирай" button on every board card
 
