@@ -578,7 +578,7 @@ LOOP_ENDING_RULE = (
     "sentence must be grammatical, logical (cause, condition or contrast) and TRUE by the facts or established physics; "
     "make it provocative end to end. Example: last beat '...And somewhere inside it, a single dot. Because…' + Beat 1 "
     "'This is everything you have ever known.' = 'Because this is everything you have ever known.' Never a dangling "
-    "fragment that leads nowhere, ZERO sign-offs.")
+    "fragment that leads nowhere, ZERO sign-offs. " + ending.LOOP_NOTE)
 
 
 def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directives: list[str], *,
@@ -641,7 +641,7 @@ def _strip_q_markup(text: str) -> str:
     return re.sub(r"\{q:[a-zA-Z0-9_]+\|([^{}]+)\}", r"\1", str(text or ""))
 
 
-def _critic_prompt(drafts: list[dict[str, Any]]) -> str:
+def _critic_prompt(drafts: list[dict[str, Any]], ending_arm: str | None = None) -> str:
     rendered = []
     for idx, d in enumerate(drafts):
         raw_beats = [b for b in (d.get("beats") or []) if isinstance(b, dict)]
@@ -670,7 +670,9 @@ def _critic_prompt(drafts: list[dict[str, Any]]) -> str:
         "3. `human_ear` (0-25): Read aloud, does it chain images seamlessly (Given->New A->B, B->C) with natural sentence-length variety and zero robotic filler?\n"
         "4. `ras` (0-15): Clean personal/human-scale touchstones, ongoing present immediacy, and clean silence-to-impact turns.\n"
         "Deduct from `human_ear` for every question that is not answered by the very next sentence, every 'But'/'So' "
-        "that does not truly contrast/follow, and a last line that is not a complete sentence.\n\n"
+        "that does not truly contrast/follow, and "
+        + (f"a last line that does not lead into Beat 1. {ending.LOOP_NOTE}\n\n" if ending_arm == "loop"
+           else "a last line that is not a complete sentence.\n\n") +
         f"{joined}\n\n"
         "Return ONLY valid JSON:\n"
         '{"winner_index": 0, "scores": [{"index": 0, "substance": 30, "peaks": 22, "human_ear": 22, "ras": 13, "total": 87, "notes": "..."}]}'
@@ -1009,7 +1011,7 @@ def run_writers_room(
                                              hook_chars=hook_chars_for(ch), ending_arm=ending_arm), s_cfg)
                              for s_idx, s_cfg in enumerate(triad)]
         drafts = [snap_draft_quotes(d, facts_by_id) for d in active_council.write_drafts(prompts_and_slots)]
-        critic_res = active_council.judge_council(drafts, facts_chips)
+        critic_res = active_council.judge_council(drafts, facts_chips, ending_arm=ending_arm)
         winner_idx = _safe_int(critic_res.get("winner_index"), 0)
         winner_score = _safe_int(critic_res.get("winner_score"), 0)
         scores = critic_res.get("scores") or []
@@ -1025,7 +1027,8 @@ def run_writers_room(
                 f"{critic_res['combined_fix_notes']}\n\n"
                 "Apply those improvements while strictly obeying:\n"
                 "- 9 to 10 beats, 178-192 total words, ZERO digits or number words outside `VALID CHIP:` `{q:<fact_id>|<clause>}` tags.\n"
-                "- 100% complete grammatical thoughts (no mid-sentence uppercase splices, no unintroduced acronyms, no cheesy detective cosplay) + smooth Given->New continuity.\n\n"
+                "- 100% complete grammatical thoughts (no mid-sentence uppercase splices, no unintroduced acronyms, no cheesy detective cosplay) + smooth Given->New continuity.\n"
+                f"{ending.loop_note(ending_arm)}\n\n"
                 f"VERIFIED FACT BANK & VALID CHIPS:\n{facts_chips}\n\n"
                 f"CURRENT_DRAFT_JSON:\n{json.dumps(drafts[winner_idx], ensure_ascii=False, indent=1)}\n\n"
                 "Return ONLY the polished draft JSON object."
@@ -1058,7 +1061,7 @@ def run_writers_room(
 
         drafts = [_run_slot((slot_idx, slot)) for slot_idx, slot in enumerate(triad)]
         critic_res = llm.complete_json(
-            _critic_prompt(drafts),
+            _critic_prompt(drafts, ending_arm),
             system="Return strictly valid JSON only. Judge harshly like a demanding adult viewer.",
         )
         raw_scores = [s for s in (critic_res.get("scores") or []) if isinstance(s, dict)]
@@ -1082,7 +1085,8 @@ def run_writers_room(
                 "Rewrite and elevate the weak beats to fix EVERY flaw cited in CRITIC_NOTES while strictly obeying:\n"
                 "- 9 to 10 beats, 178-192 total words, ZERO digits or number words outside `VALID CHIP:` `{q:<fact_id>|<verbatim clause>}` tags.\n"
                 "- Natural Given->New continuity WITHOUT repetitive 'That <noun>' beat openings or verb-less sentence fragments.\n"
-                "- Wave-2 `climax` must escalate to a genuinely larger physical/planetary stake than Wave-1 `twist`.\n\n"
+                "- Wave-2 `climax` must escalate to a genuinely larger physical/planetary stake than Wave-1 `twist`.\n"
+                f"{ending.loop_note(ending_arm)}\n\n"
                 f"VERIFIED FACT BANK & VALID CHIPS:\n{facts_chips}\n\n"
                 f"CURRENT_DRAFT_JSON:\n{json.dumps(drafts[winner_idx], ensure_ascii=False, indent=1)}\n\n"
                 "Return ONLY the polished draft JSON object."
@@ -1097,7 +1101,7 @@ def run_writers_room(
                     polished["levers"] = winning_slot["levers"]
                 polished = snap_draft_quotes(polished, facts_by_id)
                 re_critic = llm.complete_json(
-                    _critic_prompt([polished]),
+                    _critic_prompt([polished], ending_arm),
                     system="Return strictly valid JSON only. Judge honestly like a demanding adult viewer.",
                 )
                 re_scores = [s for s in (re_critic.get("scores") or []) if isinstance(s, dict)]

@@ -508,3 +508,41 @@ class LoopWritersRoom(unittest.TestCase):
             self.assertTrue(writes and all("Because…" in c for c in writes))
             self.assertFalse(any(re.search(r"OPENING_KIND:(question|command)\b", c) for c in writes))
             self.assertTrue(any("STAGE:LOOP_SEAM" in c for c in runner.calls))
+
+
+class LoopEarRules(unittest.TestCase):
+    """Review fix: the critic, polish and council prompts allowed only complete last lines, which punished loops."""
+
+    def test_the_critic_allows_the_open_clause_only_for_a_loop(self):
+        from studio import ending
+        drafts = [{"title": "t", "hook_text": "h", "beats": [{"role": "hook", "text": "a."}, {"role": "loop", "text": "b. Because…"}]}]
+        closed = writer._critic_prompt(drafts)
+        self.assertIn("a last line that is not a complete sentence", closed)
+        self.assertNotIn(ending.LOOP_NOTE, closed)
+        loop = writer._critic_prompt(drafts, ending_arm="loop")
+        self.assertNotIn("a last line that is not a complete sentence", loop)
+        self.assertIn(ending.LOOP_NOTE, loop)
+
+    def test_loop_note_reaches_the_writer_prompt_rule_and_council_judge(self):
+        from studio import ending, council
+        self.assertIn(ending.LOOP_NOTE, writer.LOOP_ENDING_RULE)
+        self.assertEqual(ending.loop_note(None), "")
+        self.assertEqual(ending.loop_note("closed"), "")
+        prompts = []
+
+        class Rec:
+            def __call__(self, prompt, **kw):
+                prompts.append(prompt)
+                return {"ranking": [0, 1, 2], "veto_indices": [], "fix_note": "x"}
+
+        orch = council.CouncilOrchestrator(usage_info={"signed_in": True, "primary_remaining": 1.0,
+                                                       "secondary_remaining": 1.0}, call_fn=Rec(),
+                                           profile=council.DEFAULT_PROFILE)
+        drafts = [{"title": "t", "hook_text": "h", "beats": [{"role": "hook", "text": "a."}]}] * 3
+        try:
+            orch.judge_council(drafts, "facts", ending_arm="loop")
+        except Exception:
+            pass
+        judge = [p for p in prompts if "SEAT:human_ear" in p]
+        self.assertTrue(judge)
+        self.assertTrue(all(ending.LOOP_NOTE in p for p in judge))

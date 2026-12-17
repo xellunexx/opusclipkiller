@@ -162,6 +162,15 @@ def judge_doc(checker: Any, doc: dict, facts: list[tuple[str, str]], *, head: st
     return judge_seam(checker, beats if doc.get("ending_arm") == "loop" else [], facts, head=head)
 
 
+LOOP_NOTE = ("LOOP SHORT: the last beat is an open clause ending in '…' that leads straight into Beat 1; it is the ONE "
+             "allowed fragment. Judge it by reading the last line and Beat 1 aloud as one sentence.")
+
+
+def loop_note(arm: str | None) -> str:
+    """LOOP_NOTE for a loop script, '' for any other: every rule that demands complete sentences carries it."""
+    return LOOP_NOTE if arm == "loop" else ""
+
+
 def doc_with_seam(doc: dict) -> dict:
     """A copy of `doc` with the seam as one more beat, so the fact check reads it like any spoken line."""
     beats = [str(b.get("text", "")) for b in doc.get("beats") or [] if isinstance(b, dict)]

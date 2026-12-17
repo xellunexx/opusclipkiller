@@ -411,3 +411,16 @@ class LoopContestTests(unittest.TestCase):
         self.assertTrue(any(w.startswith("LOOP_SEAM_LOGIC") for w in out["warnings"]), out)
         acc = self._act(cid, "accept", LoopRunner(), letter="A")
         self.assertEqual(json.loads(Path(acc["script_path"]).read_text(encoding="utf-8"))["ending_arm"], "loop")
+
+    def test_send_back_keeps_the_contest_arm_even_after_a_malformed_version(self):
+        """Review fix: send_back read the arm from the current doc; a version with doc None lost it."""
+        cid, _ = self._loop()
+        folder = Path(contest.load(self.ledger, cid)["folder"])
+        pair = contest.load(self.ledger, cid)["letters"]["A"]
+        cur = json.loads((folder / f"{pair}-current.json").read_text(encoding="utf-8"))
+        (folder / f"{pair}-current.json").write_text(json.dumps({**cur, "doc": None}), encoding="utf-8")
+        runner = LoopRunner()
+        self._act(cid, "send_back", runner, letter="A", note="shorter")
+        repair = next(c for c in runner.prompts if "STAGE:CONTEST_REPAIR" in c)
+        self.assertIn("Because…", repair)
+        self.assertNotIn("MUST be ONE complete sentence", repair)

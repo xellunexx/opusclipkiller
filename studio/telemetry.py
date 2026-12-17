@@ -425,8 +425,13 @@ def first_week(yta, video_id: str, published: date, *, today: date | None = None
     def q(**kw):
         return _an_rows(yta.reports().query(**base, **kw).execute())
 
-    tot = (q(metrics="views,engagedViews,averageViewPercentage,subscribersGained,shares") or [{}])[0]
+    tot = (q(metrics="views,averageViewPercentage,subscribersGained,shares") or [{}])[0]
     views = float(tot.get("views") or 0)
+    stayed_note = ""
+    try:  # optional, as in pull_channel_telemetry: the API may refuse it for one video
+        tot["engagedViews"] = (q(metrics="views,engagedViews") or [{}])[0].get("engagedViews")
+    except Exception as exc:
+        stayed_note = f"engagedViews refused: {_http_status(exc) or type(exc).__name__}"
     feed = {r.get("day"): float(r.get("views") or 0)
             for r in q(metrics="views", dimensions="day,insightTrafficSourceType")
             if r.get("insightTrafficSourceType") == "SHORTS"}
@@ -437,6 +442,7 @@ def first_week(yta, video_id: str, published: date, *, today: date | None = None
         "subs_per_1k": round(float(tot.get("subscribersGained") or 0) / views * 1000, 2) if views else None,
         "shares_per_1k": round(float(tot.get("shares") or 0) / views * 1000, 2) if views else None,
         "avp_mobile": None,
+        **({"stayed_note": stayed_note} if stayed_note else {}),
         "complete": (today or date.today()) >= end + timedelta(days=1 + ANALYTICS_LAG_DAYS),
     }
     try:

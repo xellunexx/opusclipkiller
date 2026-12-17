@@ -521,7 +521,7 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
             else:  # send_back: one repair call with the operator's note, re-checked, not re-scored
                 base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), [], budget=writer.word_budget_for(
                     ch, ch_name, cur["slot"]["roles_template"], pack), hook_chars=writer.hook_chars_for(ch),
-                    ending_arm=(cur["doc"] or {}).get("ending_arm")))
+                    ending_arm=c.get("ending_arm")))
                 try:
                     final = _draft_from(runner.complete_json(
                         f"STAGE:CONTEST_REPAIR\nPAIR:{pair}\nMEMBER:{pair}-H\nThe operator sends your script back with "
@@ -532,7 +532,7 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                 except Exception as exc:
                     raise ContestError(f"the repair call failed: {str(exc)[:200]}") from exc
                 chk = _check(final, cur["slot"], pack, ch, ch_name, ledger, runner, head=f"PAIR:{pair}\n",
-                             claims_block=False, ending_arm=(cur["doc"] or {}).get("ending_arm"))
+                             claims_block=False, ending_arm=c.get("ending_arm"))
             new = _save_version(folder, pair, cur, chk)
             _pair_state(ledger, contest_id, pair, blocking=new["blocking"], advice=new["advice"], version=new["version"],
                         title=(new["doc"] or {}).get("title", ""))

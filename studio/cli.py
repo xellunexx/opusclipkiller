@@ -426,6 +426,8 @@ def _voice_step(ch, xs, work: Path) -> dict:
         _log(f"  voice reused from cache {key[:12]} (same text, voice and settings as an earlier check or render)")
     if vo_info is not None:
         _log(f"  dead air: {len(vo_info['cuts'])} pause(s) shortened, {vo_info['removed_sec']:.2f}s removed")
+    if getattr(xs, "ending_arm", None) == "loop":  # loop-ending experiment: no dead air at the seam
+        voice.trim_trailing_silence(wav, voice.LOOP_SEAM_TAIL_SEC)
     audio_len = media.duration(wav)
     min_s, max_s = duration_bounds(xs, ch)
     problems = measured_length_problems(audio_len, min_sec=min_s, max_sec=max_s)  # the real length
@@ -904,7 +906,7 @@ def cmd_render(a: argparse.Namespace) -> int:
         vo = work / "vo.wav"
         mb = qc.mode_b_checks(work, picks, final, max_shot=eff_max_shot, loudness=loudness,
                               ending_arm=getattr(xs, "ending_arm", None),
-                              voice_end_sec=media.duration(vo) if vo.is_file() else None)
+                              seam_silence_sec=sum(voice.edge_silence(vo)) if vo.is_file() else None)
         result = {**result, "passed": result["passed"] and not mb["problems"],
                   "problems": [*result.get("problems", []), *mb["problems"]],
                   "mode_b": {k: v for k, v in mb.items() if k != "problems"}}

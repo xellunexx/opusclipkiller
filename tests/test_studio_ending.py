@@ -239,20 +239,42 @@ class CraftAndPrompt(unittest.TestCase):
 
 
 class DeadTail(unittest.TestCase):
-    """Task 5: a loop Short may not end in silence: the voice ends at most 0.25 s before the video."""
+    """Task 5 + review fix: the seam's silence is the voice's lead-in plus its tail; a loop Short keeps it <= 0.25 s."""
 
-    def test_a_loop_with_a_silent_tail_is_refused(self):
+    def _wav(self, d, lead, tone, tail, rate=24000):
+        import numpy as np
+        import soundfile as sf
+        t = np.arange(int(rate * tone)) / rate
+        data = np.concatenate([np.zeros(int(rate * lead)), 0.5 * np.sin(2 * np.pi * 220 * t), np.zeros(int(rate * tail))])
+        path = Path(d) / "vo.wav"
+        sf.write(str(path), data, rate)
+        return path
+
+    def test_edge_silence_measures_both_ends_and_the_loop_tail_is_trimmed(self):
+        from studio import voice
+        with tempfile.TemporaryDirectory() as d:
+            wav = self._wav(d, 0.15, 1.0, 0.30)
+            lead, tail = voice.edge_silence(wav)
+            self.assertAlmostEqual(lead, 0.15, delta=0.01)
+            self.assertAlmostEqual(tail, 0.30, delta=0.01)
+            voice.trim_trailing_silence(wav, voice.LOOP_SEAM_TAIL_SEC)
+            lead2, tail2 = voice.edge_silence(wav)
+            self.assertAlmostEqual(lead2, 0.15, delta=0.01)
+            self.assertAlmostEqual(tail2, voice.LOOP_SEAM_TAIL_SEC, delta=0.01)
+            self.assertLessEqual(lead2 + tail2, 0.25)
+
+    def test_a_loop_with_a_silent_seam_is_refused(self):
         from studio import qc
-        probs = qc.dead_tail_problems(70.0, 70.4, arm="loop")
+        probs = qc.dead_tail_problems(0.29, arm="loop")
         self.assertEqual([p.split(":")[0] for p in probs], ["LOOP_DEAD_TAIL"])
-        self.assertIn("0.40", probs[0])
+        self.assertIn("0.29", probs[0])
 
-    def test_a_short_tail_or_a_closed_ending_passes(self):
+    def test_a_short_seam_or_a_closed_ending_passes(self):
         from studio import qc
-        self.assertEqual(qc.dead_tail_problems(70.0, 70.2, arm="loop"), [])
+        self.assertEqual(qc.dead_tail_problems(0.23, arm="loop"), [])
         for arm in ("closed", None):
-            self.assertEqual(qc.dead_tail_problems(70.0, 70.4, arm=arm), [])
-        self.assertEqual(qc.dead_tail_problems(None, 70.4, arm="loop"), [])
+            self.assertEqual(qc.dead_tail_problems(0.6, arm=arm), [])
+        self.assertEqual(qc.dead_tail_problems(None, arm="loop"), [])
 
 
 class _Q:
@@ -318,6 +340,28 @@ class FirstWeek(unittest.TestCase):
         self.assertIsNone(fw["avp_mobile"])
         self.assertIn("deviceType", fw["mobile_note"])
         self.assertFalse(fw["complete"])
+
+    def test_an_unsupported_engaged_views_metric_does_not_stop_the_week(self):
+        from datetime import date
+        from studio import telemetry
+
+        class NoEngaged(_FakeYta):
+            def query(self, **kw):
+                if "engagedViews" in (kw.get("metrics") or ""):
+                    self.calls.append(kw)
+                    return _Q(RuntimeError("400 engagedViews not supported with video filter"))
+                if kw.get("dimensions") is None:
+                    self.calls.append(kw)
+                    return _Q({"columnHeaders": [{"name": n} for n in
+                                                  ("views", "averageViewPercentage", "subscribersGained", "shares")],
+                               "rows": [[1000, 140.5, 3, 4]]})
+                return super().query(**kw)
+
+        fw = telemetry.first_week(NoEngaged(), "vid1", date(2026, 12, 18), today=date(2026, 12, 30))
+        self.assertIsNone(fw["stayed_pct"])
+        self.assertIn("engagedViews", fw["stayed_note"])
+        self.assertEqual((fw["avp_all"], fw["subs_per_1k"]), (140.5, 3.0))
+        self.assertTrue(fw["complete"])
 
     def test_merge_keeps_existing_keys(self):
         with tempfile.TemporaryDirectory() as d:

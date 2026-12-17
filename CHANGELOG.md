@@ -55,6 +55,28 @@ sentence) and a CLOSED ending (today's rule).
   count, every value and the median, plus how many videos are still waiting for their week, and the note that 3 per
   arm shows only a large difference (`experiments.ending_report`). Not run against the live channel yet: no video
   with an ending arm exists. Tests: 6 more; ending, telemetry, publish, experiments, audit fixes: 92 OK.
+- **Review fixes (fresh reviewer of the whole experiment).**
+  - The writers room (`studio write`, and `studio auto` when it falls back to it) still told its critic to deduct
+    for "a last line that is not a complete sentence", its polish step banned fragments, and the council's ear judge
+    vetoed broken grammar. A loop script lost points and could be refused below 80 for its "Because…", so the
+    experiment was not "all else equal" on that path. One note, `ending.LOOP_NOTE` ("the ONE allowed fragment"), now
+    goes into the writer rule, the critic, both polish steps and the council's ear seat for a loop script only.
+  - The dead-tail check could never fail: the video's length is the voice's own length, so "video minus voice" was
+    always 0. It now measures the silence at the seam itself: the voice's lead-in plus its tail
+    (`voice.edge_silence`). That was about 0.29 s (0.15 lead-in + 0.14 tail), over the 0.25 s limit, so a loop
+    Short's voice tail is now cut to 0.08 s (`voice.trim_trailing_silence`, `LOOP_SEAM_TAIL_SEC`): 0.23 s at the seam.
+  - The first-week pull asked for `engagedViews` in the same call as views, so one refusal would have left every
+    video "waiting" forever. It is now a separate, optional call; stayed-to-watch is then empty with a note.
+  - "Върни с бележка" read the ending from the current version; after a broken version it wrote a closed ending.
+    It now takes the contest's own ending.
+  - Tests: 7 more, each seen failing first; full suite 700 OK.
+- **Live check (2026-12-17, board, not accepted by me).**
+  - Loop contest on the "Pa 30 zombie star" card: 5 of 5 scripts valid, 5 seam checks ran, 0 failed, about 8 minutes.
+    Seam sentences, for example: "Each shows our Sun's future, because when our Sun dies, its core lives on as an ember
+    about Earth's size." The vote winner (C) had the weakest seam (provocative 4/10, "line 1 is weak").
+  - Loop contest on the "atom-sized black hole" card: 4 of 5 valid (one `LOOP_TAIL`: 9 words), about 8 minutes. The
+    operator rejected it: the scripts were about neutron stars, not the card's black hole (the card had no verified
+    fact; not investigated yet).
 
 ## 2026-12-17: A "Копирай" button on every board card
 

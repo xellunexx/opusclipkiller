@@ -547,7 +547,9 @@ class CouncilOrchestrator:
         with ThreadPoolExecutor(max_workers=3) as pool:
             return list(pool.map(_one, enumerate(prompts_and_slots)))
 
-    def judge_council(self, drafts: list[dict[str, Any]], facts_summary: str) -> dict[str, Any]:
+    def judge_council(self, drafts: list[dict[str, Any]], facts_summary: str,
+                      ending_arm: str | None = None) -> dict[str, Any]:
+        from .ending import loop_note
         from .writer import _strip_q_markup
 
         n = len(drafts)
@@ -588,7 +590,8 @@ class CouncilOrchestrator:
                 "Rank all 3 drafts from best to worst on: (a) 100% complete grammatical thoughts (veto mid-sentence uppercase splices, dangling year fragments, or unintroduced acronyms), "
                 "(b) plain, muscular spoken authority with real physical magnitudes + direct 'you/your' human stakes + clean conversational RAS re-hooks ('But this is not...', 'Wait, ...'), "
                 "and (c) zero cheesy detective cosplay ('suspect/alibi/culprit/red-handed') and zero AI clichés.\n"
-                "Add a draft index to `veto_indices` if the draft has broken grammar, cheesy detective cosplay, or zero spoken physical magnitude.\n\n"
+                "Add a draft index to `veto_indices` if the draft has broken grammar, cheesy detective cosplay, or zero spoken physical magnitude.\n"
+                + (loop_note(ending_arm) + "\n\n")
                 + "\n\n".join(full_blocks)
                 + '\n\nReturn ONLY valid JSON: {"ranking": [0, 1, 2], "veto_indices": [], "fix_note": "1 concise sentence to smooth the winner\'s spoken flow"}'
             ),

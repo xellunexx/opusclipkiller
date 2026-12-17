@@ -86,6 +86,44 @@ def trim_leading_silence(wav: Path) -> float:
     return cut / rate
 
 
+LOOP_SEAM_TAIL_SEC = 0.08  # loop Shorts: silence kept after the last word; with LEAD_IN_SEC the seam stays <= 0.25 s
+
+
+def edge_silence(wav: Path) -> tuple[float, float]:
+    """Seconds of silence before the first and after the last speech in `wav` (whole length twice when silent)."""
+    import numpy as np
+    import soundfile as sf
+
+    data, rate = sf.read(str(wav), always_2d=True)
+    loud = np.abs(data).max(axis=1) > SPEECH_THRESHOLD
+    if not loud.any():
+        return len(data) / rate, len(data) / rate
+    last = len(loud) - 1 - int(np.argmax(loud[::-1]))
+    return int(np.argmax(loud)) / rate, (len(loud) - 1 - last) / rate
+
+
+def trim_trailing_silence(wav: Path, keep_sec: float) -> float:
+    """Set the silence after the last speech in `wav` to `keep_sec`, in place (cut or pad, short fade-out kept).
+    Returns the seconds removed (negative when padded; 0.0 for a silent file)."""
+    import numpy as np
+    import soundfile as sf
+
+    info = sf.info(str(wav))
+    data, rate = sf.read(str(wav), always_2d=True)
+    loud = np.abs(data).max(axis=1) > SPEECH_THRESHOLD
+    if not loud.any():
+        return 0.0
+    end = len(loud) - int(np.argmax(loud[::-1])) + int(rate * keep_sec)
+    if end <= len(data):
+        out = data[:end].copy()
+        k = min(len(out), max(1, int(rate * EDGE_FADE_SEC)))
+        out[-k:] *= (0.5 + 0.5 * np.cos(np.pi * np.arange(k) / k))[:, None]
+    else:
+        out = np.concatenate([data, np.zeros((end - len(data), data.shape[1]))])
+    sf.write(str(wav), out if out.shape[1] > 1 else out[:, 0], rate, subtype=info.subtype)
+    return (len(data) - len(out)) / rate
+
+
 def level_opening(wav: Path, *, window: float = 0.6, ramp: float = 0.3, fade: float = 0.04,
                   min_body: float = 1.5) -> float:
     """Turn the first `window` seconds of speech down to the level of the rest, in place (measured 2026-12-16: the
