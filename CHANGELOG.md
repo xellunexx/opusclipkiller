@@ -2,6 +2,15 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: Board sections stay as you left them
+
+- Operator (screen recording): "бриф" closed again a second after he opened it. Every 2-second refresh rebuilt the
+  contest view, and every collapsible section came back in its default state ("какво става" always open while a
+  contest runs, the rest closed). The page now remembers each section's open or closed state from the operator's own
+  click and puts it back after every redraw, for every section on the page (`restoreOpen` in `board/index.html`).
+  Checked live on a running contest: "бриф" opened and "какво става" closed both stayed so across three refreshes.
+  No restart needed: the board reads the page from disk on every load. Tests: 1 more (`KeepSectionsOpen`).
+
 ## 2026-12-17: Loop-ending experiment (spec `docs/superpowers/specs/2026-12-17-loop-ending-experiment-design.md`)
 
 Operator: "направи опита ... как започва и как свършва трябва да е перфектно логично изречение, провокиращо от край до

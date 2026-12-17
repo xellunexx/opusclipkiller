@@ -273,3 +273,13 @@ class BoardEnding(unittest.TestCase):
         for text in ("край: автоматично", "превъртане", "цяло изречение", "шевът не е проверен", "опит с края:",
                      "готови", 'id="cend"', "ending:"):
             self.assertIn(text, page)
+
+
+class KeepSectionsOpen(unittest.TestCase):
+    """Operator, 2026-12-17 (screen recording): "бриф" closed again on every 2-second refresh."""
+
+    def test_the_page_remembers_each_sections_open_state_across_redraws(self):
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function restoreOpen()", page)
+        self.assertIn("addEventListener('toggle'", page)
+        self.assertIn("new MutationObserver(restoreOpen)", page)

@@ -125,6 +125,12 @@ function evLine(e){const p=e.payload||{};const txt=(e.source==='contest'?[PAIR[p
  const K={start:'старт',later:'по-късно',read:'чете',drop:'отсява',skip:'пропуска',card:'карта',combo:'комбо',error:'грешка',done:'готово',dig:'копае',dug:'изкопа',brief:'бриф',draft:'чернова',attack:'атака',check:'проверка',out:'отпадна',ballot:'бюлетина',ballot_problem:'бюлетина?',tally:'точки',awaiting:'чака теб',failed:'спря',accept:'приемаш',edit:'поправка',send_back:'върнат',reject:'отхвърлен'};
  return `<div><span class="mute small">${when(e.ts)}</span> <span class="k">${K[e.kind]||esc(e.kind)}</span> ${esc(txt)}${extra}</div>`}
 
+// every redraw rebuilds the sections; keep each one open or closed as the operator left it (2026-12-17)
+const OPEN={};
+function dkey(d){const box=d.closest('[id]');return (box?box.id:'')+'|'+((d.querySelector('summary')||{}).textContent||'').replace(/[\d\s()]+/g,' ').trim()}
+document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS')OPEN[dkey(e.target)]=e.target.open},true);
+function restoreOpen(){document.querySelectorAll('details').forEach(d=>{const k=dkey(d);if(k in OPEN&&d.open!==OPEN[k])d.open=OPEN[k]})}
+new MutationObserver(restoreOpen).observe(document.body,{childList:true,subtree:true});
 function draw(){if(!S)return;const h=S.hound||{};
  document.getElementById('ch').textContent=S.channel;
  const hp=document.getElementById('hpill');hp.textContent='хрътка: '+(h.running?'работи':'спи');hp.classList.toggle('on',!!h.running);
