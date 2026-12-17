@@ -37,6 +37,14 @@ sentence) and a CLOSED ending (today's rule).
   (`LOOP_DEAD_TAIL`, `qc.dead_tail_problems`): silence there breaks the seam into line 1. The voice length is
   `work/vo.wav`, already trimmed to a 0.14 s tail. Closed Shorts are not checked. The look of the last frame against
   the first (`qc.loop_seam_check`) stays advice. Tests: 2 more; the 13 modules that use QC: 240 OK.
+- **Board (Task 6).** Next to "Пусни конкурс" a select: "край: автоматично / превъртане / цяло изречение".
+  Automatic lets the experiment choose; a choice is stored as an override (`ending_override`). Any other value is
+  refused with 400. The header shows "опит с края: N превъртане / M цяло изречение готови" while the experiment is
+  on. A loop contest shows its arm, each script's seam sentence, the judge's provocative score and reason, "първата
+  реплика е слаба" as advice, and "шевът не е проверен" when the judge did not run. A loop contest that ended with no
+  valid scripts says to reject it and pick "цяло изречение" next time. Checked on the live board: the select has the
+  three options, the header reads "0 превъртане / 0 цяло изречение", an old contest without an arm still renders.
+  Tests: 3 more in `test_studio_board.py` (24 OK).
 
 ## 2026-12-17: A "Копирай" button on every board card
 
