@@ -214,9 +214,24 @@ def visual_holds(spans: list[list[float]], same_at_cut: list[bool]) -> list[floa
     return holds
 
 
+LOOP_DEAD_TAIL_MAX_SEC = 0.25  # loop-ending experiment: silence after the voice breaks the seam into line 1
+
+
+def dead_tail_problems(voice_end_sec: float | None, video_sec: float, *, arm: str | None) -> list[str]:
+    """A loop Short's voice runs to the last frame, so the open clause flows straight into line 1."""
+    if arm != "loop" or voice_end_sec is None:
+        return []
+    gap = float(video_sec) - float(voice_end_sec)
+    if gap <= LOOP_DEAD_TAIL_MAX_SEC:
+        return []
+    return [f"LOOP_DEAD_TAIL:{gap:.2f}s of silence after the voice, max {LOOP_DEAD_TAIL_MAX_SEC:.2f}s | fix: end the "
+            "video with the voice so the last clause runs into line 1"]
+
+
 def mode_b_checks(work: Path, picks: list[dict[str, Any]], final: Path, *, max_shot: float,
                   allow_no_match: bool = False,
-                  loudness: dict[str, Any] | tuple[float | None, float | None] | None = None) -> dict[str, Any]:
+                  loudness: dict[str, Any] | tuple[float | None, float | None] | None = None,
+                  ending_arm: str | None = None, voice_end_sec: float | None = None) -> dict[str, Any]:
     """Measured gates for a mode_b render, on top of check():
     SHOT_TOO_LONG  a rendered segment is longer than max_shot (ffprobe of the segment files);
     VISUAL_HOLD    one picture runs on longer than max_shot across cuts (media.same_look of the sharp band just
@@ -283,6 +298,8 @@ def mode_b_checks(work: Path, picks: list[dict[str, Any]], final: Path, *, max_s
     lufs, peak = _resolve_loudness(loudness, final)
     if peak is None or peak > MAX_TRUE_PEAK_DB:
         problems.append(f"TRUE_PEAK:{peak} dBTP > {MAX_TRUE_PEAK_DB}")
+    if final.is_file():
+        problems += dead_tail_problems(voice_end_sec, media.duration(final), arm=ending_arm)
     seam = loop_seam_check(final) if final.is_file() else None
     hero = hero_frame_score(final) if final.is_file() else None
     return {"problems": problems, "shot_lengths": [round(x, 3) for x in lens], "longest_shot": round(longest_shot, 3),

@@ -33,6 +33,10 @@ sentence) and a CLOSED ending (today's rule).
   warnings, like `CLAIM_FALSE`. The accepted script keeps `ending_arm`. The craft score gives a loop that leads into
   line 1 the 3 points a closed echo gets (before, the 70-point craft gate would have leaned against every loop
   script). Tests: `LoopContestTests` (5), `LoopWritersRoom` (1), craft (1); impacted modules 131 OK.
+- **No dead tail (Task 5).** Render QC refuses a loop Short whose video runs more than 0.25 s past the voice
+  (`LOOP_DEAD_TAIL`, `qc.dead_tail_problems`): silence there breaks the seam into line 1. The voice length is
+  `work/vo.wav`, already trimmed to a 0.14 s tail. Closed Shorts are not checked. The look of the last frame against
+  the first (`qc.loop_seam_check`) stays advice. Tests: 2 more; the 13 modules that use QC: 240 OK.
 
 ## 2026-12-17: A "Копирай" button on every board card
 

@@ -235,3 +235,20 @@ class CraftAndPrompt(unittest.TestCase):
         self.assertEqual(loop["points"], closed["points"])
         no_arm = self._ending(mk("And it keeps ticking. Because…"))
         self.assertLess(no_arm["points"], closed["points"])
+
+
+class DeadTail(unittest.TestCase):
+    """Task 5: a loop Short may not end in silence: the voice ends at most 0.25 s before the video."""
+
+    def test_a_loop_with_a_silent_tail_is_refused(self):
+        from studio import qc
+        probs = qc.dead_tail_problems(70.0, 70.4, arm="loop")
+        self.assertEqual([p.split(":")[0] for p in probs], ["LOOP_DEAD_TAIL"])
+        self.assertIn("0.40", probs[0])
+
+    def test_a_short_tail_or_a_closed_ending_passes(self):
+        from studio import qc
+        self.assertEqual(qc.dead_tail_problems(70.0, 70.2, arm="loop"), [])
+        for arm in ("closed", None):
+            self.assertEqual(qc.dead_tail_problems(70.0, 70.4, arm=arm), [])
+        self.assertEqual(qc.dead_tail_problems(None, 70.4, arm="loop"), [])

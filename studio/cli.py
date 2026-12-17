@@ -901,7 +901,10 @@ def cmd_render(a: argparse.Namespace) -> int:
         shot_flashes = [0.0, *timeline.hits]
     elif ch.kind == "mode_b":
         eff_max_shot = assemble.DEEP70S_CALM_MAX_SHOT_SEC if is_deep70s else assemble.MAX_SHOT_SEC
-        mb = qc.mode_b_checks(work, picks, final, max_shot=eff_max_shot, loudness=loudness)
+        vo = work / "vo.wav"
+        mb = qc.mode_b_checks(work, picks, final, max_shot=eff_max_shot, loudness=loudness,
+                              ending_arm=getattr(xs, "ending_arm", None),
+                              voice_end_sec=media.duration(vo) if vo.is_file() else None)
         result = {**result, "passed": result["passed"] and not mb["problems"],
                   "problems": [*result.get("problems", []), *mb["problems"]],
                   "mode_b": {k: v for k, v in mb.items() if k != "problems"}}
