@@ -589,6 +589,26 @@ def fragment_problems(script: Script) -> list[str]:
             "echoes a key word of beat 1"]
 
 
+LOOP_TAIL_MAX_WORDS = 8  # loop-ending experiment (2026-12-17): the open clause that leads back into line 1
+
+
+def loop_tail_problems(script: Script) -> list[str]:
+    """A LOOP Short (ending_arm="loop") ends on a short open clause, "..." or "…", that leads back into line 1."""
+    from .ending import seam
+
+    last = script.beats[-1].text.strip() if getattr(script, "beats", None) else ""
+    if seam([b.text for b in script.beats] if last else []) is None:
+        return [f"LOOP_TAIL:this loop Short ends closed ({last[-40:]!r}) | fix: end on an open clause of <= "
+                f"{LOOP_TAIL_MAX_WORDS} words with '…' that reads, with line 1, as one sentence "
+                "(\"...a single dot. Because…\" + \"This is everything you have ever known.\")"]
+    clause = re.split(r"(?<=[.!?])\s+", re.sub(r"(?:\.\.\.|…)\s*$", "", last).strip())[-1]
+    wc = word_count(clause)
+    if wc > LOOP_TAIL_MAX_WORDS:
+        return [f"LOOP_TAIL:the open clause is {wc} words, max {LOOP_TAIL_MAX_WORDS} | fix: cut it to a short "
+                "lead-in like 'Because…' or 'Until…' that flows into line 1"]
+    return []
+
+
 def loop_seam_problems(script: Script) -> list[str]:
     """Flag sign-off phrases or long closing sentences (> 10 words) on the final beat to preserve seamless loops."""
     if not getattr(script, "beats", None):
@@ -731,7 +751,8 @@ def validate(script, *, expected_channel: str, kind: str = "mode_b",
         problems += beat1_punch_problems(script, pace, raw_beat1=raw_b1)
         problems += loop_seam_problems(script)
         if new_short:
-            problems += fragment_problems(script)
+            loop = getattr(script, "ending_arm", None) == "loop"
+            problems += loop_tail_problems(script) if loop else fragment_problems(script)
     insert_texts: list[str] = []
     for b in script.beats:
         ins = getattr(b, "insert", None)

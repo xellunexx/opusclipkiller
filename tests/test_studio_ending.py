@@ -113,3 +113,45 @@ class Config(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopTail(unittest.TestCase):
+    """Task 2: a LOOP script ends on a short open clause; every other script still ends on a whole sentence."""
+
+    @staticmethod
+    def _mk(last, arm):
+        from tests.test_studio_whole_sentences import mk
+        return mk(last, ending_arm=arm)
+
+    def _codes(self, probs):
+        return [p.split(":")[0] for p in probs]
+
+    def test_loop_script_ending_in_ellipsis_passes_the_tail_check(self):
+        from studio import script as sm
+        self.assertEqual(sm.loop_tail_problems(self._mk("Each flash keeps time. Because…", "loop")), [])
+
+    def test_loop_script_with_a_closed_ending_is_refused(self):
+        from studio import script as sm
+        probs = sm.loop_tail_problems(self._mk("Each flash keeps that clock honest.", "loop"))
+        self.assertEqual(self._codes(probs), ["LOOP_TAIL"])
+
+    def test_loop_tail_longer_than_8_words_is_refused(self):
+        from studio import script as sm
+        probs = sm.loop_tail_problems(self._mk("It ticks. Because nobody in the whole wide world ever really knew…", "loop"))
+        self.assertEqual(self._codes(probs), ["LOOP_TAIL"])
+        self.assertIn("10 words", probs[0])
+
+    def test_closed_or_no_arm_still_refuses_a_fragment_and_loop_checks_the_tail(self):
+        from studio import script as sm
+        on = type("Ch", (), {"deep_70s": None})()
+        for arm in ("closed", None):
+            got = self._codes(sm.validate(self._mk("Because right now…", arm), expected_channel="mode_b", kind="mode_b",
+                                          enforce_beat1_punch=True, ch=on))
+            self.assertIn("LOOP_FRAGMENT", got, arm)
+        got = self._codes(sm.validate(self._mk("Because right now…", "loop"), expected_channel="mode_b", kind="mode_b",
+                                      enforce_beat1_punch=True, ch=on))
+        self.assertNotIn("LOOP_FRAGMENT", got)
+        self.assertNotIn("LOOP_TAIL", got)
+        got = self._codes(sm.validate(self._mk("Each flash keeps that clock honest.", "loop"), expected_channel="mode_b",
+                                      kind="mode_b", enforce_beat1_punch=True, ch=on))
+        self.assertIn("LOOP_TAIL", got)

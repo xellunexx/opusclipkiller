@@ -14,6 +14,9 @@ sentence) and a CLOSED ending (today's rule).
   last clause and line 1 ("Because…" + "This is everything you have ever known." = "Because this is everything you
   have ever known."). `ending.fit_slot` turns a question or command opening into a statement for a loop Short.
   Experiment off: every function returns None or leaves the slot alone. Tests: `tests/test_studio_ending.py` (14).
+- **The gate (Task 2).** A loop script (`ending_arm="loop"`) is checked by `script.loop_tail_problems`: it must end on
+  an open clause ("..." or "…") of at most 8 words (`LOOP_TAIL`). Every other script, closed or with no arm, is still
+  refused by `LOOP_FRAGMENT` when it ends mid-sentence. Tests: 4 more in `test_studio_ending.py`.
 
 ## 2026-12-17: A "Копирай" button on every board card
 
