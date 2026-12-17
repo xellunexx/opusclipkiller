@@ -2,6 +2,16 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: A "Копирай" button on every board card
+
+- Operator: "добави copy бутон на всяка карта". Every card, chosen, reserve, rejected or used, has "Копирай".
+- It copies the card as plain text: chips on one line, then title, topic and format, first line, scale, proof quote,
+  risks and links. Buttons and the score are left out. The button shows "Копирано ✓" for 1.5 s.
+- Measured in the browser: 92 buttons on the page; the copied text of the first card starts "хрътка prediction_error
+  curiosity_gap awe share_value", then the card's title on its own line.
+- Not measured: the real clipboard in the operator's Chrome (the check replaced `navigator.clipboard.writeText`).
+- Test: `CardCopy` in `test_studio_board.py`.
+
 ## 2026-12-17: "Пусни конкурс" opens the contest it started
 
 - **What the operator saw.** "пуснах конкурс през страницата и нищо не стана". The contest had run (`ct-...233238-79c3fb`,

@@ -233,3 +233,12 @@ class BoardToken(unittest.TestCase):
         page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="tokenwarn"', page)
         self.assertIn("r.status===403", page)
+
+
+class CardCopy(unittest.TestCase):
+    """Operator, 2026-12-17: "добави copy бутон на всяка карта"."""
+
+    def test_every_card_has_a_copy_button_whatever_its_status(self):
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function copyCard(b)", page)
+        self.assertIn("const btn=`<button class=\"btn\" onclick=\"copyCard(this)\">Копирай</button>`+(", page)

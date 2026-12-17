@@ -97,10 +97,12 @@ function sendIdea(){const t=document.getElementById('idea').value.trim();if(!t)r
 function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm('Да кача ли този рендер в YouTube като private с насрочено публикуване?'))return;
  if(action!=='approve_upload')note=prompt(action==='reject'?'Защо го отхвърляш?':'Бележка')??'';act('/api/render/'+id,{action,note})}
 
+function copyCard(b){const c=b.closest('.card').cloneNode(true);c.querySelectorAll('button,.score').forEach(x=>x.remove());c.querySelectorAll('.chip').forEach(x=>x.append(' '));c.querySelectorAll(':scope > :not(.chip)').forEach(x=>x.append('\n'));  // the card as text, without its buttons
+ navigator.clipboard.writeText(c.innerText.replace(/\n{3,}/g,'\n\n').trim()).then(()=>{b.textContent='Копирано ✓';setTimeout(()=>b.textContent='Копирай',1500)},()=>alert('Браузърът не позволи копиране'))}
 function cardHTML(c){const f=c.fact||{};const kind=c.kind||'hound';
- const btn=c.status==='rejected'?`<button class="btn" onclick="cardAct('${c.card_id}','restore')">Върни</button>`:
+ const btn=`<button class="btn" onclick="copyCard(this)">Копирай</button>`+(c.status==='rejected'?`<button class="btn" onclick="cardAct('${c.card_id}','restore')">Върни</button>`:
   c.status==='used'?'':`${c.status!=='chosen'?`<button class="btn go" onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
-  <button class="btn" onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn" onclick="startContest('${c.card_id}')">Конкурс</button><button class="btn no" onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`;
+  <button class="btn" onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn" onclick="startContest('${c.card_id}')">Конкурс</button><button class="btn no" onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`);
  const dig=(c.dig&&c.dig.angles||[]).map(a=>`<li>${esc(a.angle)} <span class="${a.fact.verified?'ok':'warn'} small">${a.fact.verified?'✓ факт':'без проверен факт'}</span><div class="small mute">${esc(a.first_line)}</div></li>`).join('');
  return `<div class="card"><span class="score" title="${esc(c.score_why)}">${Math.round(c.score||0)}</span>
  <span class="chip k-${kind}">${{hound:'хрътка',combo:'комбинация',operator:'твоя идея'}[kind]||kind}</span>${(c.pull||[]).map(p=>`<span class="chip">${esc(p)}</span>`).join('')}
