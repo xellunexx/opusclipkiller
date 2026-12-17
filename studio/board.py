@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
 
-from . import contest, hound_store
+from . import contest, ending, hound_store
+from .config import DATA, channel
 from .ledger import Ledger
 
 PAGE = Path(__file__).parent / "board" / "index.html"
@@ -87,7 +88,10 @@ class Board:
         threading.Thread(target=work, name=f"board-{name}", daemon=True).start()
         return {"started": True}
 
-    def start_contest(self, card_id: str, idea: str) -> dict:
+    def _ending_scripts(self) -> Path:
+        return Path(self.scripts_dir or DATA / "scripts") / self.ch_name
+
+    def start_contest(self, card_id: str, idea: str, ending_choice: str = "") -> dict:
         """The contest row is written before the reply, so the page opens this contest (operator, 2026-12-17: the
         row used to be written inside the job, and the page opened the previous contest on the same card)."""
         with self._lock:
@@ -99,7 +103,9 @@ class Board:
                 return {"started": False, "error": "no card chosen and none in the reserve"}
             card_id = card["card_id"]
         try:
-            cid = contest.start(self.ledger, card_id=card_id, topic=None)
+            arm = ending.choose_arm(channel(self.ch_name), self._ending_scripts(), override=ending_choice or None)
+            cid = contest.start(self.ledger, card_id=card_id, topic=None, ending_arm=arm,
+                                ending_override=bool(ending_choice))
         except contest.ContestError as exc:
             return {"started": False, "error": str(exc)}
         out = self.start("contest", card_id, idea, cid)
@@ -169,7 +175,12 @@ class Board:
         return {"hound": {k: v for k, v in self.status.items()}, "upload": dict(self.upload_status),
                 "events": hound_store.recent_events(self.ledger, 40), "cards": hound_store.cards(self.ledger),
                 "renders": self.renders(), "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name,
-                "contests": contest.contests(self.ledger, 15)}
+                "contests": contest.contests(self.ledger, 15), "ending_experiment": self.ending_experiment()}
+
+    def ending_experiment(self) -> dict:
+        ch = channel(self.ch_name)
+        return {"on": ending.choose_arm(ch, self._ending_scripts()) is not None,
+                **ending.counts(ch, self._ending_scripts())}
 
     def contest_detail(self, cid: str) -> dict | None:
         try:
@@ -183,6 +194,7 @@ class Board:
             scripts[letter] = {"pair": pair, "doc": cur.get("doc"), "blocking": cur.get("blocking", []),
                                "advice": cur.get("advice", []), "warnings": cur.get("warnings", []),
                                "facts_checked": (cur.get("fact_check") or {}).get("ran", False),
+                               "seam": cur.get("seam"),
                                "version": cur.get("version", 0)}
         ballots = [b for b in (_read_json(f) for f in sorted(folder.glob("ballot-*.json"))) if b] if folder.is_dir() else []
         brief = (folder / "brief.md").read_text(encoding="utf-8") if (folder / "brief.md").is_file() else ""
@@ -345,8 +357,10 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 text = str(body.get("text") or "").strip()[:2000]
                 return self._json(200, board.start("idea", text)) if text else self._json(400, {"error": "empty idea"})
             if parts == ["api", "contest", "start"]:
-                card_id = str(body.get("card_id") or "")
-                return self._json(200, board.start_contest(card_id, str(body.get("idea") or "")[:4000]))
+                card_id, choice = str(body.get("card_id") or ""), str(body.get("ending") or "")
+                if choice and choice not in ending.ARMS:
+                    return self._json(400, {"error": f"unknown ending {choice!r}: use loop, closed or nothing"})
+                return self._json(200, board.start_contest(card_id, str(body.get("idea") or "")[:4000], choice))
             if len(parts) == 3 and parts[:2] == ["api", "contest"]:
                 return self._json(*board.contest_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "card"]:

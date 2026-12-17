@@ -183,6 +183,27 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(contest.contests(self.ledger, 5), [])
         self.assertTrue(json.loads(self._req("/api/hound/run", body={})[1])["started"])
 
+    def test_contest_start_passes_the_chosen_ending(self):
+        """Loop-ending experiment: the board's select sets the arm; automatic lets the experiment choose."""
+        card = hound_store.add_card(self.ledger, {"topic": "aurora", "angle": "a", "score": 5})
+        self.b.jobs["contest"] = lambda status, card_id, idea, cid: None
+        for ending, arm, override in (("closed", "closed", True), ("loop", "loop", True), ("", "loop", False)):
+            reply = json.loads(self._req("/api/contest/start", body={"card_id": card, "idea": "", "ending": ending})[1])
+            self.assertTrue(reply["started"], reply)
+            c = contest.load(self.ledger, reply["contest_id"])
+            self.assertEqual((c["ending_arm"], c["ending_override"]), (arm, override), ending)
+            time.sleep(0.2)
+        code, raw, _ = self._req("/api/contest/start", body={"card_id": card, "idea": "", "ending": "bogus"})
+        self.assertEqual(code, 400)
+        self.assertIn("ending", json.loads(raw)["error"])
+
+    def test_state_carries_the_experiment_counts(self):
+        sd = Path(self.b.scripts_dir) / "mode_b"
+        sd.mkdir(parents=True, exist_ok=True)
+        (sd / "2026-12-18-a.json").write_text(json.dumps({"ending_arm": "loop"}), encoding="utf-8")
+        st = json.loads(self._req("/api/state")[1])
+        self.assertEqual(st["ending_experiment"], {"on": True, "loop": 1, "closed": 0})
+
     def test_contest_actions_refuse_unknown_and_unfinished_contests(self):
         self.assertEqual(self._req("/api/contest/ct-none", body={"action": "reject"})[0], 404)
         cid = contest.start(self.ledger, card_id=None, topic="solar flare")  # still running
@@ -242,3 +263,13 @@ class CardCopy(unittest.TestCase):
         page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
         self.assertIn("function copyCard(b)", page)
         self.assertIn("const btn=`<button class=\"btn\" onclick=\"copyCard(this)\">Копирай</button>`+(", page)
+
+
+class BoardEnding(unittest.TestCase):
+    """Loop-ending experiment: the page sets the arm and shows the seam."""
+
+    def test_page_has_the_arm_select_and_the_seam_copy(self):
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        for text in ("край: автоматично", "превъртане", "цяло изречение", "шевът не е проверен", "опит с края:",
+                     "готови", 'id="cend"', "ending:"):
+            self.assertIn(text, page)
