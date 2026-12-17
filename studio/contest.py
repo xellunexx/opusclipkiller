@@ -46,6 +46,39 @@ class ContestError(RuntimeError):
     pass
 
 
+class ContestStopped(BaseException):
+    """The operator pressed Stop. A BaseException so the `except Exception` that turns one failed model call into
+    one dropped pair or ballot lets it through: the whole contest ends (operator, 2026-12-17)."""
+
+
+def request_stop(ledger: Ledger, cid: str) -> bool:
+    """Ask a running contest to stop: the model call in flight finishes, no new one starts. False if not running."""
+    if load(ledger, cid)["status"] != "running":
+        return False
+    _save(ledger, cid, payload={"stop_requested": True})
+    _ev(ledger, cid, "stop_requested")
+    return True
+
+
+def _stop_requested(ledger: Ledger, cid: str) -> bool:
+    return bool(load(ledger, cid).get("stop_requested"))
+
+
+class _Stoppable:
+    """The contest's runner, checking for a stop request before every model call."""
+
+    def __init__(self, runner, ledger: Ledger, cid: str):
+        self._runner, self._ledger, self._cid = runner, ledger, cid
+
+    def complete_json(self, *a, **kw):
+        if _stop_requested(self._ledger, self._cid):
+            raise ContestStopped()
+        return self._runner.complete_json(*a, **kw)
+
+    def __getattr__(self, name):
+        return getattr(self._runner, name)
+
+
 def ensure(ledger: Ledger) -> None:
     hound_store.ensure(ledger)
     with ledger.connect() as con:
@@ -120,8 +153,12 @@ def _fact_pack(ledger: Ledger, runner, topic: str, card: dict | None, ch, ch_nam
     low = topic.lower()
     pillar = next((p for p in diversity.PILLARS if any(str(k).lower() in low for k in p.get("keywords", ()))), diversity.PILLARS[-1])
     pages = _card_pages(ledger, card, ch.source_domains) if card else []
+    if card and not pages:
+        # measured 2026-12-17: 3 of 3 contests that searched by the card's name wrote about another subject
+        raise ContestError("NO_CARD_SOURCE: the card has no verified source page; dig it or reject it "
+                           "(a search by its name finds other subjects)")
     errors = []
-    for override in ([pages] if pages else []) + [None]:
+    for override in [pages] if card else [None]:
         try:
             return writer.build_fact_pack(topic, pillar=pillar, ch=ch, ledger=ledger, runner=runner, ch_name=ch_name,
                                           pages_override=override, allow_repeat_cast=True)
@@ -372,6 +409,12 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
     _save(ledger, cid, payload={"folder": str(folder), "ideas": operator_ideas})
     say = status or (lambda s: None)
     ch = channel(ch_name)
+    runner = _Stoppable(runner, ledger, cid)
+
+    def stop_point() -> None:
+        if _stop_requested(ledger, cid):
+            raise ContestStopped()
+
     try:
         if pack is None:
             say("facts")
@@ -389,6 +432,7 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
         with ThreadPoolExecutor(max_workers=workers) as ex:
             results = list(ex.map(lambda i: _run_pair(ledger, runner, cid, folder, PAIRS[i], slots[i], i, pack, brief, ch, ch_name, arm),
                                   range(len(PAIRS))))
+        stop_point()
         valid = {PAIRS[i]: r for i, r in enumerate(results) if r}
         if len(valid) < 2:
             note = f"not enough valid scripts ({len(valid)} of {len(PAIRS)})"
@@ -424,6 +468,7 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
 
         with ThreadPoolExecutor(max_workers=workers) as ex:
             ballots = [b for b in ex.map(vote, MEMBERS) if b]
+        stop_point()
         say("lead")
         lead: dict[str, float] = {}
         try:
@@ -435,6 +480,7 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
             lead = {L: s["overall"] for L, s in good.items()}
         except Exception as exc:
             _write(folder, "lead.json", {"scores": {}, "problems": [f"MODEL_FAILED:{str(exc)[:200]}"]})
+        stop_point()
         result = tally(ballots, lead)
         _write(folder, "tally.json", result)
         _save(ledger, cid, status="awaiting_operator", winner=result["winner"],
@@ -442,6 +488,9 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
         _ev(ledger, cid, "tally", winner=result["winner"],
             peer={L: round(s["peer_mean"] or 0, 2) for L, s in result["scripts"].items()})
         _ev(ledger, cid, "awaiting", winner=result["winner"])
+    except ContestStopped:
+        _save(ledger, cid, status="stopped", payload={"note": "stopped by the operator"})
+        _ev(ledger, cid, "stopped")
     except Exception as exc:
         _save(ledger, cid, status="failed", payload={"note": str(exc)[:600]})
         _ev(ledger, cid, "failed", error=str(exc)[:600])

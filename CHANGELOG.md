@@ -2,6 +2,34 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-17: A card contest writes only from the card's own page; scripts first; hover text everywhere
+
+- Operator: the black hole card's contest wrote four scripts about Icarus (a lensed star), not the black hole.
+  Cause: a card with no verified source page fell back to an open search by its topic name, and the contest wrote
+  about whatever it found. Measured on all 10 past card contests: 7 of 7 that used the card's own verified page
+  stayed on the card; 0 of 3 open searches did (Pa 30 → a white dwarf, black hole → a neutron star, then Icarus).
+  A card contest now uses only the card's own verified pages; with none it stops at once, status `failed`, note
+  `NO_CARD_SOURCE` ("dig it or reject it"), before any model call. A contest with a plain topic and no card still
+  searches. Test: `test_a_card_without_a_verified_page_stops_at_the_brief_instead_of_searching_by_name`.
+- Operator: the four scripts and their "Приемам" buttons sat under the event log and the brief. The contest view
+  now shows scores and scripts right under the header; pairs, log and brief follow. Test: `ContestViewOrder`.
+- Operator: "make sure every single button/method function has a clear descriptor on hover." All 29 buttons,
+  selects, text boxes and clickable rows and marks in the board have a `title` saying what they do and what
+  follows (e.g. accept: "записва се и започва рендерът; качването остава твой бутон"; disabled accept says why).
+  Test: `HoverText` fails on any control without one.
+
+## 2026-12-17: Stop a running contest; the contest list says which card ran
+
+- Operator: "i should be able to STOP a конкурс not only deny it." A running contest now shows "Спри конкурса" in
+  the board. It sets a stop request (`contest.request_stop`); the contest checks it before every model call and
+  between stages, so the call in flight finishes and no new one starts. The contest ends with status `stopped`
+  ("спрян"), note "stopped by the operator". The stop travels as `ContestStopped(BaseException)`, so the
+  `except Exception` that drops one failed pair or ballot cannot swallow it. Only a running contest can be
+  stopped (else 409). Tests: `StopTests` ×2 (contest), the board stop route.
+- Operator: "the names of the candidates do not really tell what candidate is being ran." Each contest in the
+  board list is now titled by its card's one-line angle (topic key for a contest with no card), with the start
+  time and the topic key under it (`Board.contest_list`). Test: the list carries each card's line.
+
 ## 2026-12-17: Only the operator starts a contest
 
 - Operator: "no Конкурси can run unless i started it." `studio auto` used to start a contest on the best hound card

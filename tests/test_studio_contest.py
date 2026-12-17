@@ -124,6 +124,18 @@ class ContestTests(unittest.TestCase):
         pages = contest._card_pages(self.ledger, card, channel("mode_b").source_domains)
         self.assertEqual([pg.final_url for pg in pages], [URL])
 
+    def test_a_card_without_a_verified_page_stops_at_the_brief_instead_of_searching_by_name(self):
+        """Operator, 2026-12-17: the black hole card's contest wrote about Icarus. Measured on all 10 past card
+        contests: 7 of 7 with the card's own verified page stayed on the card, 0 of 3 open searches by name did."""
+        card = hound_store.add_card(self.ledger, {"topic": "primordial black hole star explosion", "score": 5,
+                                                  "fact": {"quote": "", "url": "", "verified": False}})
+        runner = ContestRunner()
+        cid = contest.run_contest(self.ledger, runner, card_id=card, out_root=self.base / "contests")
+        c = contest.load(self.ledger, cid)
+        self.assertEqual(c["status"], "failed")
+        self.assertTrue(c["note"].startswith("NO_CARD_SOURCE"), c["note"])
+        self.assertEqual(runner.prompts, [])
+
     def test_a_false_claim_gets_one_repair_and_a_pair_that_keeps_it_is_out(self):
         cid, c, runner = self._run(ContestRunner(false_claims={"audio": "always", "visual": "once"}))
         self.assertEqual(c["pairs"]["audio"]["state"], "out")
@@ -418,3 +430,36 @@ class LoopContestTests(unittest.TestCase):
         repair = next(c for c in runner.prompts if "STAGE:CONTEST_REPAIR" in c)
         self.assertIn("Because…", repair)
         self.assertNotIn("MUST be ONE complete sentence", repair)
+
+
+class StopTests(unittest.TestCase):
+    """Operator, 2026-12-17: "i should be able to STOP a конкурс not only deny it"."""
+
+    setUp, tearDown = ContestTests.setUp, ContestTests.tearDown
+
+    def test_a_stop_request_halts_the_contest_at_its_next_model_call(self):
+        cid = contest.start(self.ledger, card_id=None, topic="solar flare")
+        runner = ContestRunner()
+        real = runner.complete_json
+        calls = []
+
+        def stop_after_three(prompt, **kw):
+            calls.append(prompt)
+            if len(calls) == 3:
+                self.assertTrue(contest.request_stop(self.ledger, cid))
+            return real(prompt, **kw)
+
+        runner.complete_json = stop_after_three
+        contest.run_contest(self.ledger, runner, ch_name="mode_b", topic="solar flare", pack=self.pack,
+                            out_root=self.base / "contests", contest_id=cid, workers=1)
+        c = contest.load(self.ledger, cid)
+        self.assertEqual(c["status"], "stopped")
+        self.assertIn("stopped by the operator", c["note"])
+        self.assertLessEqual(len(calls), 4)  # the call in flight finishes; nothing new starts
+        self.assertFalse(any("CONTEST_BALLOT" in p for p in calls))
+
+    def test_only_a_running_contest_can_be_stopped(self):
+        cid = contest.start(self.ledger, card_id=None, topic="x")
+        contest._save(self.ledger, cid, status="awaiting_operator")
+        self.assertFalse(contest.request_stop(self.ledger, cid))
+        self.assertEqual(contest.load(self.ledger, cid)["status"], "awaiting_operator")

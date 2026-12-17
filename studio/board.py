@@ -175,7 +175,15 @@ class Board:
         return {"hound": {k: v for k, v in self.status.items()}, "upload": dict(self.upload_status),
                 "events": hound_store.recent_events(self.ledger, 40), "cards": hound_store.cards(self.ledger),
                 "renders": self.renders(), "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name,
-                "contests": contest.contests(self.ledger, 15), "ending_experiment": self.ending_experiment()}
+                "contests": self.contest_list(), "ending_experiment": self.ending_experiment()}
+
+    def contest_list(self) -> list[dict]:
+        """The last contests, each named by its card's one-line angle (the topic key alone did not say which ran)."""
+        out = []
+        for c in contest.contests(self.ledger, 15):
+            card = hound_store.get_card(self.ledger, c["card_id"]) if c.get("card_id") else None
+            out.append({**c, "title": ((card or {}).get("angle") or c.get("topic") or "").strip()})
+        return out
 
     def ending_experiment(self) -> dict:
         ch = channel(self.ch_name)
@@ -224,6 +232,10 @@ class Board:
             c = contest.load(self.ledger, cid)
         except contest.ContestError:
             return 404, {"error": "no such contest"}
+        if action == "stop":
+            if contest.request_stop(self.ledger, cid):
+                return 200, {"stopping": True}
+            return 409, {"error": f"contest is {c['status']}, not running"}
         if c["status"] != "awaiting_operator":
             return 409, {"error": f"contest is {c['status']}, not waiting for you"}
         if action == "send_back":  # a model call: runs in the model slot

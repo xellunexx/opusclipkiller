@@ -197,6 +197,30 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertIn("ending", json.loads(raw)["error"])
 
+    def test_stop_asks_a_running_contest_to_stop_and_refuses_one_that_is_not_running(self):
+        """Operator, 2026-12-17: "i should be able to STOP a конкурс not only deny it"."""
+        cid = contest.start(self.ledger, card_id=None, topic="x")
+        code, raw, _ = self._req(f"/api/contest/{cid}", body={"action": "stop"})
+        self.assertEqual(code, 200, raw)
+        self.assertTrue(contest.load(self.ledger, cid)["stop_requested"])
+        contest._save(self.ledger, cid, status="awaiting_operator")
+        self.assertEqual(self._req(f"/api/contest/{cid}", body={"action": "stop"})[0], 409)
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("cAct({action:'stop'})", page)
+
+    def test_each_contest_in_the_list_carries_its_cards_line(self):
+        """Operator, 2026-12-17: the list showed topic keys ("primordial black hole star explosion") that did not
+        say which candidate ran."""
+        card = hound_store.add_card(self.ledger, {"topic": "pbh", "angle": "An atom-sized black hole eats a star.",
+                                                  "score": 5})
+        contest.start(self.ledger, card_id=card, topic=None)
+        contest.start(self.ledger, card_id=None, topic="solar flare")
+        rows = {c["card_id"] or c["topic"]: c for c in json.loads(self._req("/api/state")[1])["contests"]}
+        self.assertEqual(rows[card]["title"], "An atom-sized black hole eats a star.")
+        self.assertEqual(rows["solar flare"]["title"], "solar flare")
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("esc(c.title||c.topic)", page)
+
     def test_state_carries_the_experiment_counts(self):
         sd = Path(self.b.scripts_dir) / "mode_b"
         sd.mkdir(parents=True, exist_ok=True)
@@ -262,7 +286,8 @@ class CardCopy(unittest.TestCase):
     def test_every_card_has_a_copy_button_whatever_its_status(self):
         page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
         self.assertIn("function copyCard(b)", page)
-        self.assertIn("const btn=`<button class=\"btn\" onclick=\"copyCard(this)\">Копирай</button>`+(", page)
+        self.assertIn("const btn=`<button class=\"btn\" title=", page)
+        self.assertIn("onclick=\"copyCard(this)\">Копирай</button>`+(", page)
 
 
 class BoardEnding(unittest.TestCase):
@@ -283,3 +308,25 @@ class KeepSectionsOpen(unittest.TestCase):
         self.assertIn("function restoreOpen()", page)
         self.assertIn("addEventListener('toggle'", page)
         self.assertIn("new MutationObserver(restoreOpen)", page)
+
+
+class HoverText(unittest.TestCase):
+    """Operator, 2026-12-17: "make sure every single button/method function has a clear descriptor on hover"."""
+
+    def test_every_button_control_and_clickable_has_a_title(self):
+        import re
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        tags = re.findall(r"<(?:button|select|textarea|input)\b[^>]*>", page)
+        tags += [t for t in re.findall(r"<(?:div|tr|span|td)\b[^<>]*>", page) if "onclick=" in t]
+        missing = [t[:90] for t in tags if "title=" not in t]
+        self.assertGreater(len(tags), 25)
+        self.assertEqual(missing, [])
+
+
+class ContestViewOrder(unittest.TestCase):
+    """Operator, 2026-12-17: the scripts and their accept buttons sat under the event log and the brief."""
+
+    def test_scores_and_scripts_come_before_the_pairs_log_and_brief(self):
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        body = page[page.index("function drawContest()"):page.index("function pick(")]
+        self.assertLess(body.index("${tally}${scripts}"), body.index("<h2>Двойки</h2>"))

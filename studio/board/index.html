@@ -45,7 +45,7 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 <body>
 <header><b>studio board</b><span class="pill" id="ch"></span><span class="pill" id="hpill">хрътка: спи</span><span class="pill" id="epill" hidden></span>
 <span class="now" id="now"></span><span class="pill" id="upill"></span>
-<button class="btn go" id="runbtn" onclick="act('/api/hound/run',{})">Пусни хрътката</button></header>
+<button class="btn go" id="runbtn" title="Хрътката чете новините от разрешените източници и прави нови карти с теми. Нищо не пише и не качва." onclick="act('/api/hound/run',{})">Пусни хрътката</button></header>
 <div id="tokenwarn" class="card bad" style="display:none;margin:8px 16px">Тази страница е отворена без ключа си, затова нищо не може да се запише. Отвори линка, който <b>studio board</b> пише при старт (с <b>?t=</b> накрая), и го запази като отметка: той не се сменя.</div>
 <nav id="nav"></nav>
 <main>
@@ -54,8 +54,8 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 
 <section class="tab" id="t-topics">
 <div class="card"><b>Моя идея</b> <span class="mute small">хрътката я чете в разрешените източници и я попълва като карта</span>
-<textarea id="idea" placeholder="напр. пулсарите като космически часовници"></textarea>
-<div class="row"><button class="btn go" onclick="sendIdea()">Добави</button></div></div>
+<textarea id="idea" title="Твоя идея за тема. Хрътката я проверява срещу източниците." placeholder="напр. пулсарите като космически часовници"></textarea>
+<div class="row"><button class="btn go" title="Дава твоята идея на хрътката: тя търси проверени факти за нея и прави карта." onclick="sendIdea()">Добави</button></div></div>
 <h2>Избрани от теб</h2><div class="grid" id="c-chosen"></div>
 <h2>Резерв (нищо не се губи)</h2><div class="grid" id="c-reserve"></div>
 <details><summary>Използвани</summary><div class="grid" id="c-used"></div></details>
@@ -63,9 +63,9 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 
 <section class="tab" id="t-contest">
 <div class="card"><b>Нов конкурс</b> <span class="mute small">пет двойки експерти пишат и атакуват, проверката отказва само невярно и неподходящо, гласуването е сляпо; накрая чака теб</span>
-<div class="row"><select id="ccard" class="btn" style="max-width:100%"></select></div>
-<textarea id="cidea" placeholder="какво искаш в сценария (по желание), напр. „сравни я с градски квартал“"></textarea>
-<div class="row"><select id="cend" class="btn" title="опит с края"><option value="">край: автоматично</option><option value="loop">край: превъртане</option><option value="closed">край: цяло изречение</option></select><button class="btn go" onclick="startContest()">Пусни конкурс</button></div></div>
+<div class="row"><select id="ccard" class="btn" title="Картата, за която е конкурсът. ★ = избрана карта." style="max-width:100%"></select></div>
+<textarea id="cidea" title="Какво искаш в сценария. Писачите го четат като задължително желание." placeholder="какво искаш в сценария (по желание), напр. „сравни я с градски квартал“"></textarea>
+<div class="row"><select id="cend" class="btn" title="Как свършва сценарият. Автоматично = опитът редува превъртане и цяло изречение. Превъртане = последната реплика води обратно в първата."><option value="">край: автоматично</option><option value="loop">край: превъртане</option><option value="closed">край: цяло изречение</option></select><button class="btn go" title="Пуска конкурс за избраната карта: 5 двойки пишат, проверяват и гласуват. Накрая чака теб. Само ти пускаш конкурси." onclick="startContest()">Пусни конкурс</button></div></div>
 <h2>Конкурси</h2><div class="rlist" id="clist"></div><div id="cdetail"></div></section>
 
 <section class="tab" id="t-renders"><div class="split"><div><div class="rlist" id="rlist"></div><div id="rdetail"></div></div><div class="player" data-player></div></div></section>
@@ -76,6 +76,7 @@ textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);bo
 const T=new URLSearchParams(location.search).get('t')||'';
 function tokenWarn(){document.getElementById('tokenwarn').style.display='block'}
 if(!T)addEventListener('DOMContentLoaded',tokenWarn);
+const TIP={hound:'Хрътката: новини, нови карти, твои идеи',topics:'Картите с теми: избрани, резерв, използвани, отхвърлени',contest:'Конкурсите за сценарии: пускаш, следиш, приемаш или спираш',renders:'Готовите видеа: преглед, проверки, качване',hooks:'Куките на всеки рендер по време',shots:'Кадрите на рендера'};
 const TABS=[['hound','Хрътка'],['topics','Теми'],['contest','Конкурс'],['renders','Рендери'],['hooks','Куки'],['shots','Картина']];
 const ROLE={hook:'#e8a23a',setup:'#8a8f98',twist:'#e0605a',mechanism:'#6aa3e0',escalation:'#b07ad8',climax:'#e0605a',payoff:'#5cbf7a',loop:'#d9b44a'};
 let S=null,R=null,sel=localStorage.getItem('render')||'',tab=localStorage.getItem('tab')||'hound';
@@ -85,7 +86,7 @@ const url=u=>/^https?:\/\//.test(u||'')?esc(u):'#';
 const ST={QC_PASSED:'<span class=ok>мина QC</span>',QC_FAILED:'<span class=bad>не мина QC</span>'};const stat=s=>ST[s]||'незавършен';
 const fmt=t=>(Math.round(t*10)/10).toFixed(1)+' s';
 const when=ts=>new Date(ts).toLocaleTimeString('bg',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join('');
+document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" title="${TIP[k]||l}">${l}</button>`).join('');
 document.getElementById('nav').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
 function show(t){tab=t;localStorage.setItem('tab',t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
@@ -100,9 +101,9 @@ function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm
 function copyCard(b){const c=b.closest('.card').cloneNode(true);c.querySelectorAll('button,.score').forEach(x=>x.remove());c.querySelectorAll('.chip').forEach(x=>x.append(' '));c.querySelectorAll(':scope > :not(.chip)').forEach(x=>x.append('\n'));  // the card as text, without its buttons
  navigator.clipboard.writeText(c.innerText.replace(/\n{3,}/g,'\n\n').trim()).then(()=>{b.textContent='Копирано ✓';setTimeout(()=>b.textContent='Копирай',1500)},()=>alert('Браузърът не позволи копиране'))}
 function cardHTML(c){const f=c.fact||{};const kind=c.kind||'hound';
- const btn=`<button class="btn" onclick="copyCard(this)">Копирай</button>`+(c.status==='rejected'?`<button class="btn" onclick="cardAct('${c.card_id}','restore')">Върни</button>`:
-  c.status==='used'?'':`${c.status!=='chosen'?`<button class="btn go" onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
-  <button class="btn" onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn" onclick="startContest('${c.card_id}')">Конкурс</button><button class="btn no" onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`);
+ const btn=`<button class="btn" title="Копира текста на картата (без бутоните) в клипборда." onclick="copyCard(this)">Копирай</button>`+(c.status==='rejected'?`<button class="btn" title="Връща отхвърлената карта в резерва." onclick="cardAct('${c.card_id}','restore')">Върни</button>`:
+  c.status==='used'?'':`${c.status!=='chosen'?`<button class="btn go" title="Слага картата в избраните (★). Бордът я копае за още проверени факти." onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
+  <button class="btn" title="Хрътката чете източника на картата пак и търси още ъгли с проверен факт. Нужно, ако картата няма проверен източник: без него конкурс не тръгва." onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn" title="Отваря раздел Конкурс с тази карта избрана. Конкурсът тръгва чак когато натиснеш Пусни конкурс." onclick="startContest('${c.card_id}')">Конкурс</button><button class="btn no" title="Мести картата в Отхвърлени. Може да я върнеш оттам." onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`);
  const dig=(c.dig&&c.dig.angles||[]).map(a=>`<li>${esc(a.angle)} <span class="${a.fact.verified?'ok':'warn'} small">${a.fact.verified?'✓ факт':'без проверен факт'}</span><div class="small mute">${esc(a.first_line)}</div></li>`).join('');
  return `<div class="card"><span class="score" title="${esc(c.score_why)}">${Math.round(c.score||0)}</span>
  <span class="chip k-${kind}">${{hound:'хрътка',combo:'комбинация',operator:'твоя идея'}[kind]||kind}</span>${(c.pull||[]).map(p=>`<span class="chip">${esc(p)}</span>`).join('')}
@@ -117,7 +118,7 @@ function cardHTML(c){const f=c.fact||{};const kind=c.kind||'hound';
  <div class="small mute" style="margin-top:6px">оценка: ${esc(c.score_why)}</div>
  ${(c.sources||[]).map(s=>`<div class="small">↳ <a href="${url(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> <span class="mute">${esc(s.feed)}</span></div>`).join('')}
  ${dig?`<div class="small" style="margin-top:8px"><b>изкопано още:</b><ul>${dig}</ul></div>`:''}
- <div class="row">${btn}<button class="btn" onclick="cardAct('${c.card_id}','note')">Бележка</button></div></div>`}
+ <div class="row">${btn}<button class="btn" title="Бележка към картата. Конкурсът я чете като твое желание." onclick="cardAct('${c.card_id}','note')">Бележка</button></div></div>`}
 
 function evLine(e){const p=e.payload||{};const txt=(e.source==='contest'?[PAIR[p.pair]||p.pair||p.voter||'',p.title||p.winner||p.reason||p.note||p.error||(p.problems||[]).join('; ')||(p.blocking&&p.blocking.length?'отказ: '+p.blocking.join('; '):'')||p.topic||''].filter(Boolean).join(' — '):(p.title||p.angle||p.reason||''));
  const extra=e.kind==='later'?` <span class="mute">${esc((p.titles||[]).slice(0,5).join(' · '))}…</span>`:e.kind==='drop'||e.kind==='skip'||e.kind==='error'?` <span class="${e.kind==='error'?'bad':'warn'}">— ${esc(p.reason||'')}</span>`:e.kind==='card'||e.kind==='combo'?` <span class="mute">оценка ${esc(p.score)}</span>`:
@@ -145,11 +146,11 @@ function draw(){if(!S)return;const h=S.hound||{};
  document.getElementById('drops').innerHTML=S.events.filter(e=>e.kind==='drop').map(evLine).join('')||'<div class="mute">няма</div>';
  for(const st of ['chosen','reserve','used','rejected'])document.getElementById('c-'+st).innerHTML=(S.cards[st]||[]).map(cardHTML).join('')||'<div class="mute small">празно</div>';
  if(!sel&&S.renders.length)sel=S.renders[0].id;
- document.getElementById('rlist').innerHTML=S.renders.map(r=>`<div class="${r.id===sel?'on':''}" onclick="pick('${esc(r.id)}')"><b>${esc(r.title)}</b><div class="small mute">${stat(r.status)} · ${esc(r.id.slice(-16))}</div></div>`).join('')}
+ document.getElementById('rlist').innerHTML=S.renders.map(r=>`<div class="${r.id===sel?'on':''}" title="Отваря този рендер: видео, проверки, бутони за качване." onclick="pick('${esc(r.id)}')"><b>${esc(r.title)}</b><div class="small mute">${stat(r.status)} · ${esc(r.id.slice(-16))}</div></div>`).join('')}
 
 const PAIR={script:'сценарий',language:'език',visual:'картина',audio:'звук',platform:'платформа'};
 const PST={waiting:'чака',drafting:'пише',attacking:'атакува',repairing:'поправя',valid:'<span class=ok>валиден</span>',out:'<span class=bad>отпадна</span>'};
-const CST={running:'<span class=warn>тече</span>',awaiting_operator:'<span class=warn>чака теб</span>',accepted:'<span class=ok>приет</span>',rejected:'отхвърлен',rendered:'<span class=ok>рендериран</span>',failed:'<span class=bad>спря</span>'};
+const CST={running:'<span class=warn>тече</span>',awaiting_operator:'<span class=warn>чака теб</span>',accepted:'<span class=ok>приет</span>',rejected:'отхвърлен',stopped:'спрян',rendered:'<span class=ok>рендериран</span>',failed:'<span class=bad>спря</span>'};
 let csel=localStorage.getItem('contest')||'',C=null;
 const spokenTxt=t=>String(t||'').replace(/\{[a-z]:[A-Za-z0-9_]+\|([^{}]+)\}/g,'$1');
 const n2=v=>v==null?'—':(Math.round(v*100)/100).toFixed(2);
@@ -165,7 +166,7 @@ async function cAct(body){if(body.action==='accept'&&!confirm('Приемаш с
 function drawContestList(){const cards=[...(S.cards.chosen||[]),...(S.cards.reserve||[])];const sc=document.getElementById('ccard');const cur=sc.value;
  sc.innerHTML=cards.map(c=>`<option value="${esc(c.card_id)}">${c.status==='chosen'?'★ ':''}${esc(c.angle||c.topic).slice(0,90)}</option>`).join('')||'<option value="">няма карти</option>';if(cur)sc.value=cur;
  const L=S.contests||[];if(!csel&&L.length){csel=L[0].contest_id;loadContest()}
- document.getElementById('clist').innerHTML=L.map(c=>`<div class="${c.contest_id===csel?'on':''}" onclick="cpick('${esc(c.contest_id)}')"><b>${esc(c.topic)}</b><div class="small mute">${CST[c.status]||esc(c.status)}${c.winner?' · победител '+esc(c.winner):''} · ${esc(c.contest_id)}</div></div>`).join('')||'<div class="mute small">още няма</div>'}
+ document.getElementById('clist').innerHTML=L.map(c=>`<div class="${c.contest_id===csel?'on':''}" title="Отваря този конкурс: двойки, точки и сценарии." onclick="cpick('${esc(c.contest_id)}')"><b>${esc(c.title||c.topic)}</b><div class="small mute">${CST[c.status]||esc(c.status)}${c.winner?' · победител '+esc(c.winner):''} · пуснат ${new Date(c.ts).toLocaleString('bg-BG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · <span title="${esc(c.contest_id)}">${esc(c.topic||'')}</span></div></div>`).join('')||'<div class="mute small">още няма</div>'}
 const ARM={loop:'превъртане',closed:'цяло изречение'};
 function seamHTML(doc,sm){if((doc||{}).ending_arm!=='loop')return '';if(!sm||!sm.ran)return `<div class="small warn">шевът не е проверен${sm&&sm.seam?': „'+esc(sm.seam)+'“':''}</div>`;
  return `<div class="small"><b>шев:</b> „${esc(sm.seam)}“ · провокира ${sm.provocative??'?'}/10${sm.strong===false?' · <span class=warn>първата реплика е слаба</span>':''} — <span class=mute>${esc(sm.why||'')}</span></div>`}
@@ -179,15 +180,16 @@ function drawContest(){const d=C,el=document.getElementById('cdetail');if(!d){el
  const scripts=letters.map(L=>{const s=d.scripts[L],doc=s.doc||{};const votes=(d.ballots||[]).filter(b=>b.scores&&b.scores[L]).map(b=>{const v=b.scores[L];return `<div class="small"><b>${esc(b.voter)}</b> ${v.overall}/10 — <span class=ok>${esc(v.strongest||'')}</span> <span class=warn>${esc(v.flaw||'')}</span></div>`}).join('');
   const lv=((d.lead||{}).scores||{})[L];
   return `<div class="card" style="margin-top:12px"><span class="score">${L}</span><h3>${esc(spokenTxt(doc.title))}</h3><div class="small mute">кука: ${esc(spokenTxt(doc.hook_text))} · ${PAIR[s.pair]||''}${s.version?' · твоя версия '+s.version:''}</div>
-  <table>${(doc.beats||[]).map((b,i)=>`<tr${wait?` class="click" title="поправи репликата" onclick="cAct({action:'edit',letter:'${L}',beat:${i+1}})"`:''}><td class="mute small">${i+1}</td><td class="mute small">${esc(b.role)}</td><td>${esc(spokenTxt(b.text))}</td></tr>`).join('')}</table>
+  <table>${(doc.beats||[]).map((b,i)=>`<tr${wait?` class="click" title="Поправяш тази реплика сам. Поправката минава през проверката на фактите като предупреждение." onclick="cAct({action:'edit',letter:'${L}',beat:${i+1}})"`:''}><td class="mute small">${i+1}</td><td class="mute small">${esc(b.role)}</td><td>${esc(spokenTxt(b.text))}</td></tr>`).join('')}</table>
   ${seamHTML(doc,s.seam)}${s.facts_checked?'':`<div class="small warn">фактите не са проверени</div>`}${(s.warnings||[]).map(x=>`<div class="small bad">невярно? ${esc(x)}</div>`).join('')}${s.blocking.map(x=>`<div class="small bad">отказ: ${esc(x)}</div>`).join('')}${s.advice.map(x=>`<div class="small warn">съвет: ${esc(x)}</div>`).join('')}
   ${lv?`<div class="small" style="margin-top:6px"><b>водещ</b> ${lv.overall}/10 — <span class=ok>${esc(lv.strongest||'')}</span> <span class=warn>${esc(lv.flaw||'')}</span></div>`:''}
   ${votes?`<details><summary>бюлетини</summary>${votes}</details>`:''}
-  ${wait?`<div class="row"><button class="btn go" ${s.blocking.length?'disabled':''} onclick="cAct({action:'accept',letter:'${L}'})">Приемам</button><button class="btn" onclick="cAct({action:'send_back',letter:'${L}'})">Върни с бележка</button></div>`:''}</div>`}).join('');
+  ${wait?`<div class="row"><button class="btn go" ${s.blocking.length?'disabled':''} title="${s.blocking.length?'Не може: сценарият има отказ (виж червените редове). Поправи реплика или го върни с бележка.':'Приемаш този сценарий: записва се и започва рендерът. Качването остава твой бутон.'}" onclick="cAct({action:'accept',letter:'${L}'})">Приемам</button><button class="btn" title="Връщаш сценария на писачите с твоя бележка. Те го поправят, проверката минава отново." onclick="cAct({action:'send_back',letter:'${L}'})">Върни с бележка</button></div>`:''}</div>`}).join('');
  el.innerHTML=`<div class="card" style="margin-top:12px"><h3>${esc(d.topic)}</h3>${armHTML(d)}<div class="small">${CST[d.status]||esc(d.status)}${d.note?' · '+esc(d.note):''}${d.script_path?' · сценарий: '+esc(d.script_path):''}${d.render_id?' · рендер: '+esc(d.render_id):''}</div>
- ${wait?`<div class="row"><button class="btn no" onclick="cAct({action:'reject'})">Отхвърлям всички</button></div>`:''}
- <h2>Двойки</h2><table>${pairs}</table>${ev.length?`<details${d.status==='running'?' open':''}><summary>какво става</summary><div class="feed">${ev.map(evLine).join('')}</div></details>`:''}
- ${d.brief?`<details><summary>бриф</summary><pre class="small" style="white-space:pre-wrap">${esc(d.brief)}</pre></details>`:''}</div>${tally}${scripts}`}
+ ${wait?`<div class="row"><button class="btn no" title="Отхвърляш целия конкурс. Нищо не се записва и не се рендерира." onclick="cAct({action:'reject'})">Отхвърлям всички</button></div>`:''}
+ ${d.status==='running'?`<div class="row"><button class="btn no" ${d.stop_requested?'disabled':''} title="Спира конкурса: започнатото повикване довършва, ново не започва. Конкурсът става спрян." onclick="if(confirm('Да спра ли конкурса? Започнатото повикване довършва, ново не започва.'))cAct({action:'stop'})">${d.stop_requested?'Спира…':'Спри конкурса'}</button></div>`:''}
+ </div>${tally}${scripts}<div class="card" style="margin-top:12px"><h2>Двойки</h2><table>${pairs}</table>${ev.length?`<details${d.status==='running'?' open':''}><summary>какво става</summary><div class="feed">${ev.map(evLine).join('')}</div></details>`:''}
+ ${d.brief?`<details><summary>бриф</summary><pre class="small" style="white-space:pre-wrap">${esc(d.brief)}</pre></details>`:''}</div>`}
 
 function pick(id){sel=id;localStorage.setItem('render',id);loadRender(id);draw()}
 async function loadRender(id,keepTime){if(!id)return;const r=await fetch('/api/render/'+encodeURIComponent(id));if(!r.ok)return;R=await r.json();
@@ -204,8 +206,8 @@ function drawRender(){const d=R,q=(d.ledger||{}).qc||{},rc=d.receipt||{},va=rc.v
  <span class="chip">звук ${esc((rc.loudness||{}).after??'')}</span></div>
  <h2>Откази (истина и годност)</h2>${probs.length?probs.map(p=>`<div class="bad small">${esc(p)}</div>`).join(''):'<div class="ok small">няма</div>'}
  <h2>Съвети (вкус — не спират нищо)</h2>${adv.length?adv.map(p=>`<div class="warn small">${esc(typeof p==='string'?p:JSON.stringify(p))}</div>`).join(''):'<div class="mute small">няма</div>'}
- <div class="row">${(d.ledger||{}).status==='QC_PASSED'?`<button class="btn go" onclick="renderAct('${esc(d.id)}','approve_upload')">Качи (private, насрочено)</button>`:'<span class="small mute">качване само след минат QC</span>'}
- <button class="btn no" onclick="renderAct('${esc(d.id)}','reject')">Откажи</button><button class="btn" onclick="renderAct('${esc(d.id)}','note')">Бележка</button></div>
+ <div class="row">${(d.ledger||{}).status==='QC_PASSED'?`<button class="btn go" title="Качва видеото в YouTube като private с насрочен час. Публикуването остава насрочено, не веднага." onclick="renderAct('${esc(d.id)}','approve_upload')">Качи (private, насрочено)</button>`:'<span class="small mute">качване само след минат QC</span>'}
+ <button class="btn no" title="Отказваш този рендер. Не се качва." onclick="renderAct('${esc(d.id)}','reject')">Откажи</button><button class="btn" title="Бележка към рендера (какво да се поправи)." onclick="renderAct('${esc(d.id)}','note')">Бележка</button></div>
  ${(d.decisions||[]).map(x=>`<div class="small mute">${when(x.ts)} ${esc(x.action)} ${esc(x.note)}</div>`).join('')}
  ${d.description?`<details><summary>Описание за YouTube</summary><pre class="small" style="white-space:pre-wrap">${esc(d.description)}</pre></details>`:''}
  <details><summary>Сценарий</summary>${((d.script||{}).beats||[]).map((b,i)=>`<div class="small" style="margin:6px 0"><span class="chip">${i+1} ${esc(b.role)}</span>${esc(b.text)}${b.listen?` <span class="ok">♪ ${esc(b.listen.label)} (${b.listen.sec} s)</span>`:''}</div>`).join('')}</details></div>`}
@@ -213,8 +215,8 @@ function drawRender(){const d=R,q=(d.ledger||{}).qc||{},rc=d.receipt||{},va=rc.v
 function drawHooks(){const d=R,ha=d.hook_audit;const el=document.getElementById('hooks');
  if(!ha){el.innerHTML='<div class="mute">Този рендер няма запис на куките.</div>';return}
  const dur=Math.max(ha.duration_sec||0,...(ha.events||[]).map(e=>e.t_end||0))||70;const pct=t=>(100*t/dur).toFixed(2)+'%';
- const beats=(ha.events||[]).map((e,i)=>`<div class="beat" style="left:${pct(e.t_start)};width:calc(${pct(e.t_end-e.t_start)} - 2px);background:${ROLE[e.role]||'#888'}" onclick="hookInfo(${i})" title="${esc(e.role)}">${esc(e.role)}</div>`).join('');
- const wv=ha.wave_timestamps||{};const waves=Object.entries(wv).map(([k,t])=>`<div class="mk wave" style="left:${pct(t)}" onclick="seek(${t})"><span>${esc(k.replace('_at',''))}</span></div>`).join('');
+ const beats=(ha.events||[]).map((e,i)=>`<div class="beat" style="left:${pct(e.t_start)};width:calc(${pct(e.t_end-e.t_start)} - 2px);background:${ROLE[e.role]||'#888'}" onclick="hookInfo(${i})" title="${esc(e.role)}: щракни за подробности за тази кука">${esc(e.role)}</div>`).join('');
+ const wv=ha.wave_timestamps||{};const waves=Object.entries(wv).map(([k,t])=>`<div class="mk wave" style="left:${pct(t)}" title="Вълна на внимание: щракни, за да прескочиш видеото дотук." onclick="seek(${t})"><span>${esc(k.replace('_at',''))}</span></div>`).join('');
  const sfx=((d.receipt||{}).audio_inputs||[]).filter(a=>a.role==='sfx').flatMap(a=>(a.cues||[]).map(c=>({...c,id:a.id})));
  R._sfx=sfx;const marks=sfx.map((c,i)=>`<div class="mk sfx" style="left:${pct(c.t)}" title="${esc(c.id)} — ${esc(c.why)} (${c.gain_db} dB)" onclick="sfxInfo(${i})"></div>`).join('');
  const music=((d.receipt||{}).audio_inputs||[]).find(a=>a.role==='music')||{};
@@ -238,7 +240,7 @@ function hookInfo(i){const e=R.hook_audit.events[i];seek(e.t_start);
 
 function drawShots(){const d=R,el=document.getElementById('shots');const sh=d.shots||[];
  el.innerHTML=`${d.has_contact_sheet?`<img src="/media/${encodeURIComponent(d.id)}/contact_sheet.jpg" style="width:100%;border-radius:10px;margin-bottom:10px">`:''}
- <table><tr><th>време</th><th>реплика</th><th>търсено → намерено</th><th>проверка</th></tr>${sh.map(s=>`<tr class="click" onclick="seek(${s.start})">
+ <table><tr><th>време</th><th>реплика</th><th>търсено → намерено</th><th>проверка</th></tr>${sh.map(s=>`<tr class="click" title="Прескача видеото до този кадър." onclick="seek(${s.start})">
  <td>${fmt(s.start)}<div class="mute small">${fmt(s.seconds||0)}</div></td><td>${esc(s.line)}</td>
  <td><span class="mute">${esc(s.query)}</span><div>${esc(s.title||s.asset)}</div></td>
  <td class="small"><span class="${s.fit==='match'?'ok':'warn'}">${esc(s.fit||'')}</span>${s.describe?`<div class="mute">видя: ${esc(s.describe)}</div>`:''}${s.hardware?'<div class="warn">техника</div>':''}<div class="mute">острота ${s.sharp_fraction??'?'}</div></td></tr>`).join('')}</table>`}
