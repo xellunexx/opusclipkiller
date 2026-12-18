@@ -15,15 +15,21 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
 
-from . import contest, ending, hound_store
+from datetime import datetime, timedelta, timezone
+
+from . import contest, ending, hound, hound_store, proc
 from .config import DATA, channel
 from .ledger import Ledger
 
 PAGE = Path(__file__).parent / "board" / "index.html"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-MEDIA_NAMES = {"vo.wav", "mix_master.wav", "contact_sheet.jpg", "craft_frame0.jpg"}
-MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", ".json": "application/json"}
+MEDIA_NAMES = {"vo.wav", "mix_master.wav", "contact_sheet.jpg", "craft_frame0.jpg", "thumbnail.jpg", "hook_xray.html"}
+MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", ".json": "application/json",
+               ".html": "text/html; charset=utf-8"}
 MAX_BODY = 64 * 1024
+QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
+NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
+STALE_DAYS, OLD_DAYS = 14, 60
 
 
 def stable_token(path: Path) -> str:
@@ -75,6 +81,8 @@ class Board:
 
         def work() -> None:
             try:
+                for k in ("pid", "log", "progress", "stopped", "result"):  # nothing carried over from the last job
+                    status.pop(k, None)
                 status.update(running=True, job=name, started=time.time(), error=None)
                 status["result"] = self.jobs[name](status, *args)
             except Exception as exc:  # shown on the page, and kept in the event log
@@ -156,6 +164,7 @@ class Board:
             "ledger": self._qc_rows([rid]).get(rid), "checkpoint": _read_json(folder / "checkpoint.json"),
             "description": desc.read_text(encoding="utf-8") if desc.is_file() else None,
             "has_contact_sheet": (folder / "contact_sheet.jpg").is_file(),
+            "has_thumbnail": (folder / "thumbnail.jpg").is_file(), "has_xray": (folder / "hook_xray.html").is_file(),
             "decisions": [d for d in hound_store.decisions(self.ledger, 200) if d["target_id"] == rid],
         }
 
@@ -172,10 +181,89 @@ class Board:
         return p if p.is_file() else None
 
     def state(self) -> dict:
+        cards = self.cards()
+        renders = self.renders()
+        contests = self.contest_list()
         return {"hound": {k: v for k, v in self.status.items()}, "upload": dict(self.upload_status),
-                "events": hound_store.recent_events(self.ledger, 40), "cards": hound_store.cards(self.ledger),
-                "renders": self.renders(), "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name,
-                "contests": self.contest_list(), "ending_experiment": self.ending_experiment()}
+                "events": hound_store.recent_events(self.ledger, 60, skip_kinds=NOISE_KINDS), "cards": cards,
+                "renders": renders, "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name,
+                "contests": contests, "ending_experiment": self.ending_experiment(),
+                "inbox": self.inbox(cards, contests, renders), "quota": self.quota()}
+
+    # ---- the operator's view ---------------------------------------------------------------------
+    def cards(self) -> dict[str, list[dict]]:
+        """The hound's cards, each with its age (from the feed's date; the page never showed it, and stories from
+        1998 came through) and its path so far: contest → render → upload."""
+        now = datetime.now(timezone.utc)
+        with self.ledger.connect() as con:
+            cons = {r["card_id"]: dict(r) for r in con.execute(
+                "SELECT card_id, contest_id, status, render_id, ts FROM contests WHERE card_id IS NOT NULL ORDER BY ts")}
+            ups = {r["render_id"]: dict(r) for r in con.execute("SELECT render_id, status, video_id FROM uploads")}
+        out = hound_store.cards(self.ledger)
+        for group in out.values():
+            for c in group:
+                d = hound.parse_published(c.get("published"))
+                c["published_iso"] = d.isoformat() if d else None
+                c["age_days"] = round((now - d).total_seconds() / 86400, 1) if d else None
+                c["freshness"] = ("unknown" if d is None else "fresh" if c["age_days"] <= STALE_DAYS
+                                  else "stale" if c["age_days"] <= OLD_DAYS else "old")
+                k = cons.get(c["card_id"])
+                up = ups.get((k or {}).get("render_id") or "")
+                c["journey"] = {"contest": k and {"id": k["contest_id"], "status": k["status"]},
+                                "render": (k or {}).get("render_id"), "upload": up and {"status": up["status"], "video_id": up["video_id"]}}
+        return out
+
+    def inbox(self, cards: dict, contests: list[dict], renders: list[dict]) -> list[dict]:
+        """What waits for the operator's click, in the order of the work."""
+        items: list[dict] = []
+        for c in cards.get("chosen", []):
+            if not (c.get("journey") or {}).get("contest"):
+                items.append({"step": "topics", "kind": "card", "id": c["card_id"], "text": c.get("angle") or c.get("topic"),
+                              "what": "избрана тема чака конкурс"})
+        for c in contests:
+            if c["status"] == "awaiting_operator":
+                items.append({"step": "room", "kind": "contest", "id": c["contest_id"], "text": c.get("title") or c.get("topic"),
+                              "what": "сценариите чакат твоя избор"})
+        decided = {d["target_id"] for d in hound_store.decisions(self.ledger, 500) if d["target_kind"] == "render"}
+        with self.ledger.connect() as con:
+            uploaded = {r["render_id"] for r in con.execute("SELECT render_id FROM uploads")}
+        for r in renders:
+            if r["status"] == "QC_PASSED" and r["id"] not in uploaded and r["id"] not in decided:
+                items.append({"step": "render", "kind": "render", "id": r["id"], "text": r["title"],
+                              "what": "мина проверките, чака преглед и качване"})
+        return items
+
+    def quota(self) -> dict:
+        """YouTube API units logged today on this channel. Google's day starts at midnight Pacific time."""
+        from zoneinfo import ZoneInfo
+
+        pt = ZoneInfo("America/Los_Angeles")
+        start = datetime.now(pt).replace(hour=0, minute=0, second=0, microsecond=0)
+        with self.ledger.connect() as con:
+            used = con.execute("SELECT COALESCE(SUM(units),0) FROM api_calls WHERE channel=? AND called_at>=?",
+                               (self.ch_name, start.astimezone(timezone.utc).isoformat())).fetchone()[0]
+        return {"used": int(used), "limit": QUOTA_PER_DAY, "left": QUOTA_PER_DAY - int(used),
+                "resets_at": (start + timedelta(days=1)).astimezone(timezone.utc).isoformat()}
+
+    # ---- stopping --------------------------------------------------------------------------------
+    def stop(self, slot: str) -> tuple[int, dict]:
+        """Stops the process a job started (a render). A model job in the hound slot has no process to stop."""
+        status = self.upload_status if slot == "upload" else self.status
+        if not status.get("running"):
+            return 409, {"error": "нищо не тече в този слот"}
+        pid = status.get("pid")
+        if not pid:
+            return 409, {"error": "тази работа не е отделен процес и не може да се спре оттук"}
+        status["stopped"] = True
+        hound_store.decide(self.ledger, "job", str(status.get("job") or slot), "stop", f"pid {pid}")
+        return 200, {"stopping": proc.kill_tree(int(pid))}
+
+    def shutdown(self) -> None:
+        """Called when the board stops: a render it started must not outlive it."""
+        for status in (self.status, self.upload_status):
+            if status.get("running") and status.get("pid"):
+                status["stopped"] = True
+                proc.kill_tree(int(status["pid"]))
 
     def contest_list(self) -> list[dict]:
         """The last contests, each named by its card's one-line angle (the topic key alone did not say which ran)."""
@@ -330,6 +418,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(length))
             self.send_header("Accept-Ranges", "bytes")
+            if p.suffix.lower() == ".html":  # a generated report: shown, never allowed to run script against the board
+                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'")
             if code == 206:
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
             self.end_headers()
@@ -365,6 +455,11 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
             parts = self._parts()
             if parts == ["api", "hound", "run"]:
                 return self._json(200, board.start("hound"))
+            if parts == ["api", "job", "stop"]:
+                slot = str(body.get("slot") or "")
+                if slot not in ("hound", "upload"):
+                    return self._json(400, {"error": "slot must be hound or upload"})
+                return self._json(*board.stop(slot))
             if parts == ["api", "idea"]:
                 text = str(body.get("text") or "").strip()[:2000]
                 return self._json(200, board.start("idea", text)) if text else self._json(400, {"error": "empty idea"})

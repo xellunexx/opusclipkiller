@@ -2,6 +2,44 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the board shows the work in its order, says what waits for the operator, and can stop a render
+
+- Operator, 2026-12-18: overhaul the board "in terms of usefulness, readability, functionality, USER control and
+  Order/flow of operations"; a topic must be easy to understand: "темата, оценката й, с какво е подкрепена, откога е";
+  "искам да виждам рендерите, процеса"; "всички методи и бутони да имат ясен descriptor". Phase 1 of 6 (design
+  approved the same day).
+- Measured on a copy of the live ledger before the change: 123 cards, 23 of them over 60 days old (one from 1998)
+  with no age shown anywhere; half of the event log was the hound's `later` notes; a board render ran inside the
+  board, so its `[n/5]` and `frame n/N` lines went to the board's console and nothing could stop it.
+- **`studio/board/index.html`:** six tabs became three steps in the order of the work (1 Теми → 2 Стая → 3 Рендер),
+  each with a line saying what happens there and a count of what waits for the operator; a "Чака теб" list under
+  them (a chosen card with no contest, a contest awaiting the operator, a render that passed QC and has no decision).
+  Topic cards show the score with its reason, the story's age (green ≤ 14 days, yellow ≤ 60, red older, grey
+  undated), the radar score, what supports them (the verified quote, the article with its date, the primary pages),
+  why it would spread (each lever named in Bulgarian with a one-line meaning), and the topic's path so far
+  (card → contest → render → upload, each a link). Search, sort (score, newest story, newest card, kind) and
+  "only fresh" / "only verified" filters. "Към стаята →" chooses the card and opens step 2 with it selected; the
+  contest still starts only on "Пусни конкурс". The header shows today's API quota and every running job, with its
+  stage, a progress bar and a Stop button when the job is a process. The render step shows the stage checklist with
+  times, the thumbnail and a link to the hook X-ray. Every control has a hover description.
+- **`studio/board.py`:** `/api/state` adds `inbox`, `quota` and per-card `age_days`, `freshness`, `published_iso`,
+  `journey`; the event log leaves out `later` notes (`NOISE_KINDS`). New `POST /api/job/stop` (`Board.stop`):
+  kills the process tree a job started and records the stop as an operator decision; a model job has no process and
+  is refused with a reason. `Board.shutdown` stops a running render when the board stops. `thumbnail.jpg` and
+  `hook_xray.html` are served; the HTML is sent with a sandboxing Content-Security-Policy.
+  `QUOTA_PER_DAY = 10_000` is Google's default (shortcut, noted in the code).
+- **`studio/proc.py`** (new): `spawn` (own process group, stdout/stderr to `studio_data/board_jobs/`), `progress`
+  (the newest `[n/5]` stage and its `frame n/N`), `follow`, `kill_tree` (`taskkill /T /F` on Windows).
+- **`studio/cli.py`:** `_render_contest_proc` runs `studio render --channel --script` as a child process for the
+  board; `_render_contest` (used by `studio contest --act accept` and `studio auto`) is unchanged.
+- **`studio/hound.py`:** `parse_published` (shared by `newest_first` and the board); new cards keep the radar's
+  `ras_score`. **`studio/hound_store.py`:** `recent_events(skip_kinds=...)`.
+- Not changed: old cards have no radar score (it was never stored); undated combo and sky cards stay "без дата".
+- Tests: `tests/test_studio_board.py` (9 new tests, all failed before the change; 1 page test updated to the new
+  card layout). Full suite: 862 pass; 6 fail in `test_studio_ladder_v2` and `test_studio_shorts_v2` because this
+  fresh worktree lacks git-ignored data (`studio_data/cache`, a research script, the hook font measure); this change
+  does not touch those modules.
+
 ## 2026-12-18: the first shot no longer fetches 27 frames per clip before the model looks
 
 - Operator, 2026-12-18 ("Да, направи ги"): the "hostile worlds" renders were at beat 2 of 11 after 34 min. The first

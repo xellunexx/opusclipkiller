@@ -286,8 +286,8 @@ class CardCopy(unittest.TestCase):
     def test_every_card_has_a_copy_button_whatever_its_status(self):
         page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
         self.assertIn("function copyCard(b)", page)
-        self.assertIn("const btn=`<button class=\"btn\" title=", page)
-        self.assertIn("onclick=\"copyCard(this)\">Копирай</button>`+(", page)
+        # the status buttons (act1) vary; the copy button sits after them in the row every card has
+        self.assertRegex(page, r'<div class="row">\$\{act1\}.*onclick="copyCard\(this\)">Копирай</button></div></div>`')
 
 
 class BoardEnding(unittest.TestCase):
@@ -330,3 +330,145 @@ class ContestViewOrder(unittest.TestCase):
         page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
         body = page[page.index("function drawContest()"):page.index("function pick(")]
         self.assertLess(body.index("${tally}${scripts}"), body.index("<h2>Двойки</h2>"))
+
+
+class RenderProcess(unittest.TestCase):
+    """Operator, 2026-12-18: "I want to see the renders, the process". A board render ran inside the board, its
+    progress lines were lost and nothing could stop it."""
+
+    def test_progress_reads_the_newest_stage_and_its_frame_counter(self):
+        from studio import proc
+        log = "[1/5] voice (120 words)\n[2/5] pictures for 9 beats\nframe 30/600\nframe 300/600\n"
+        self.assertEqual(proc.progress(log), {"stage": 2, "of": 5, "label": "pictures for 9 beats", "frame": 300, "frames": 600})
+        self.assertEqual(proc.progress("[3/5] assemble\n"), {"stage": 3, "of": 5, "label": "assemble"})  # frames of stage 2 are not carried
+        self.assertEqual(proc.progress("starting"), {})
+
+    def test_kill_tree_stops_a_process_and_its_child(self):
+        import subprocess
+        import sys
+        from studio import proc
+        tmp = Path(tempfile.mkdtemp())
+        child = tmp / "child.pid"
+        code = (f"import subprocess,sys,time;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']);"
+                f"open(r'{child}','w').write(str(p.pid));time.sleep(60)")
+        p = proc.spawn([sys.executable, "-c", code], cwd=tmp, log_base=tmp / "job")
+        for _ in range(100):
+            if child.is_file() and child.read_text():
+                break
+            time.sleep(0.1)
+        cpid = int(child.read_text())
+        self.assertTrue(proc.kill_tree(p.pid))
+        p.wait(10)
+        alive = subprocess.run(["tasklist", "/FI", f"PID eq {cpid}", "/NH"], capture_output=True, text=True).stdout \
+            if sys.platform == "win32" else ("" if subprocess.run(["kill", "-0", str(cpid)]).returncode else str(cpid))
+        self.assertNotIn(str(cpid), alive)
+
+
+class BoardFlow(unittest.TestCase):
+    """Operator, 2026-12-18: order and flow of operations, user control, a topic's age and support at a glance."""
+
+    def setUp(self):
+        import subprocess
+        import sys
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.ledger = Ledger(base / "l.sqlite")
+        hound_store.ensure(self.ledger)
+        contest.ensure(self.ledger)
+        r = base / "renders" / "mode_b-x-20261216T000000Z"
+        r.mkdir(parents=True)
+        (r / "thumbnail.jpg").write_bytes(b"\xff\xd8thumb")
+        (r / "hook_xray.html").write_text("<script>alert(1)</script>", encoding="utf-8")
+        self.procs = []
+
+        def slow_render(status, cid):  # a stand-in for `studio render`: a real child process the board can stop
+            p = subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"])
+            self.procs.append(p)
+            status.update(pid=p.pid)
+            p.wait()
+            return {"ok": not status.get("stopped")}
+
+        self.b = board.Board(self.ledger, renders_dir=base / "renders", token=TOKEN, ch_name="mode_b",
+                             jobs={"render": slow_render}, scripts_dir=base / "scripts")
+        self.srv = board.make_server(0, self.b)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        for p in self.procs:
+            if p.poll() is None:
+                p.kill()
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.tmp.cleanup()
+
+    _req = BoardTests._req
+    _json = BoardTests._json
+
+    def test_stop_refuses_when_nothing_runs_and_stops_a_running_render(self):
+        code, j = self._json("/api/job/stop", body={"slot": "upload"})
+        self.assertEqual(code, 409)
+        self.assertEqual(self._json("/api/job/stop", body={"slot": "nope"})[0], 400)
+        self.assertTrue(self.b.start("render", "ct-1")["started"])
+        for _ in range(50):
+            if self.b.upload_status.get("pid"):
+                break
+            time.sleep(0.1)
+        code, j = self._json("/api/job/stop", body={"slot": "upload"})
+        self.assertEqual(code, 200)
+        self.procs[0].wait(10)
+        for _ in range(50):
+            if not self.b.upload_status.get("running"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.b.upload_status["result"], {"ok": False})
+        self.assertIn("stop", [d["action"] for d in hound_store.decisions(self.ledger) if d["target_kind"] == "job"])
+
+    def test_a_card_shows_its_age_and_its_path_and_a_chosen_card_waits_in_the_inbox(self):
+        from datetime import datetime, timedelta, timezone
+        old = (datetime.now(timezone.utc) - timedelta(days=400)).strftime("%a, %d %b %Y %H:%M:%S +0000")
+        fresh = hound_store.add_card(self.ledger, {"topic": "a", "angle": "A", "score": 7, "published": datetime.now(timezone.utc).isoformat()})
+        stale = hound_store.add_card(self.ledger, {"topic": "b", "angle": "B", "score": 6, "published": old})
+        none = hound_store.add_card(self.ledger, {"topic": "c", "angle": "C", "score": 5, "kind": "combo"})
+        hound_store.set_status(self.ledger, fresh, "chosen")
+        st = self._json("/api/state")[1]
+        by = {c["card_id"]: c for g in st["cards"].values() for c in g}
+        self.assertEqual(by[fresh]["freshness"], "fresh")
+        self.assertEqual(by[stale]["freshness"], "old")
+        self.assertAlmostEqual(by[stale]["age_days"], 400, delta=1)
+        self.assertEqual(by[none]["freshness"], "unknown")
+        self.assertEqual(by[fresh]["journey"], {"contest": None, "render": None, "upload": None})
+        self.assertEqual([(i["step"], i["id"]) for i in st["inbox"]], [("topics", fresh)])
+
+    def test_quota_counts_todays_units_for_this_channel_only(self):
+        from studio.ledger import utc_now
+        with self.ledger.connect() as con:
+            con.execute("INSERT INTO api_calls(channel, endpoint, units, called_at) VALUES ('mode_b','videos.insert',1600,?)", (utc_now(),))
+            con.execute("INSERT INTO api_calls(channel, endpoint, units, called_at) VALUES ('original','videos.insert',1600,?)", (utc_now(),))
+            con.execute("INSERT INTO api_calls(channel, endpoint, units, called_at) VALUES ('mode_b','videos.insert',1600,'2020-01-01T00:00:00+00:00')")
+        q = self._json("/api/state")[1]["quota"]
+        self.assertEqual((q["used"], q["left"]), (1600, board.QUOTA_PER_DAY - 1600))
+
+    def test_the_event_log_leaves_out_later_notes(self):
+        hound_store.event(self.ledger, "hound", "later", "x", titles=["t"])
+        hound_store.event(self.ledger, "hound", "card", "y", title="kept")
+        self.assertEqual([e["kind"] for e in self._json("/api/state")[1]["events"]], ["card"])
+        self.assertEqual(len(hound_store.recent_events(self.ledger, 10)), 2)
+
+    def test_the_thumbnail_is_served_and_the_hook_report_cannot_run_script(self):
+        code, raw, _ = self._req("/media/mode_b-x-20261216T000000Z/thumbnail.jpg")
+        self.assertEqual((code, raw[:2]), (200, b"\xff\xd8"))
+        code, _, h = self._req("/media/mode_b-x-20261216T000000Z/hook_xray.html")
+        self.assertEqual(code, 200)
+        self.assertIn("sandbox", h.get("Content-Security-Policy", ""))
+        d = self.b.render_detail("mode_b-x-20261216T000000Z")
+        self.assertTrue(d["has_thumbnail"] and d["has_xray"])
+
+
+class HoundDates(unittest.TestCase):
+    def test_parse_published_reads_rfc822_and_iso_and_gives_none_otherwise(self):
+        from studio import hound
+        self.assertEqual(hound.parse_published("Tue, 15 Dec 1998 00:00:00 -0800").year, 1998)
+        self.assertEqual(hound.parse_published("2026-12-18T10:00:00Z").day, 18)
+        self.assertIsNone(hound.parse_published(""))
+        self.assertIsNone(hound.parse_published("soon"))

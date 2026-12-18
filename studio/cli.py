@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import assemble, craft, diversity, gate, flight, hf, hook_audit, ideas, ladder, look, media, publish, qc, scale, sheet, thumbnail, voice
-from .config import DATA, MUSIC_FILE, channel, load_channels
+from .config import DATA, MUSIC_FILE, TOOLS, channel, load_channels
 from . import footage
 from .footage import nearest_first, pick_shot
 from .ledger import Ledger, utc_now
@@ -1396,6 +1396,31 @@ def _render_contest(ledger: Ledger, ch_name: str, contest_id: str, *, allow_repe
     return doc
 
 
+def _render_contest_proc(ledger: Ledger, ch_name: str, contest_id: str, status: dict) -> dict:
+    """The board's render of an accepted contest: `studio render` as its own process, so the page sees its progress
+    and can stop it (`proc.kill_tree` on status["pid"]). Same contest bookkeeping as `_render_contest`."""
+    from datetime import datetime, timezone
+    from . import contest, proc
+
+    c = contest.load(ledger, contest_id)
+    if c["status"] != "accepted" or not c["script_path"]:
+        return {"ok": False, "problems": [f"contest {contest_id} is {c['status']}, not accepted"]}
+    log_base = DATA / "board_jobs" / f"render-{contest_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    p = proc.spawn(proc.python_cmd("render", "--channel", ch_name, "--script", str(c["script_path"])),
+                   cwd=TOOLS, log_base=log_base)
+    status.update(pid=p.pid, log=log_base.with_suffix(".err").name, now="рендер: старт")
+    rc = proc.follow(p, log_base.with_suffix(".err"), status)
+    try:
+        doc = json.loads(log_base.with_suffix(".out").read_text(encoding="utf-8") or "{}")
+    except (OSError, ValueError):
+        doc = {}
+    if status.get("stopped"):
+        return {"ok": False, "stopped": True, "problems": ["stopped by the operator"], "log": status["log"]}
+    if rc == 0 and doc.get("ok") and doc.get("render_id"):
+        contest._save(ledger, contest_id, status="rendered", render_id=doc["render_id"])
+    return doc or {"ok": False, "problems": [f"render exited with code {rc} and no result; see {status['log']}"]}
+
+
 def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, render) -> tuple[dict | None, dict]:
     """The contest step of `studio auto`: (a render to publish, or None; the report). It never waits in-process and
     never starts a contest: only the operator does, from the board or `studio contest` (operator, 2026-12-17: "no
@@ -1487,7 +1512,7 @@ def cmd_board(a: argparse.Namespace) -> int:
     jobs = {
         "contest": run_contest,
         "contest_act": contest_act,
-        "render": lambda status, cid: _render_contest(led, a.channel, cid),
+        "render": lambda status, cid: _render_contest_proc(led, a.channel, cid, status),
         "hound": run_hound,
         "dig": lambda status, cid: hound.dig(led, runner(), cid, domains=domains, status=status),
         "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
@@ -1502,6 +1527,7 @@ def cmd_board(a: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        b.shutdown()  # a render it started is a child process: it stops with the board
         srv.server_close()
     return 0
 

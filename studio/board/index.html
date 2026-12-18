@@ -3,31 +3,47 @@
 <title>studio board</title>
 <style>
 :root{--bg:#121211;--card:#1b1a19;--card2:#232220;--line:#2e2c2a;--text:#e9e6e1;--mute:#9a958d;--acc:#e8a23a;--ok:#5cbf7a;--bad:#e0605a;--warn:#d9b44a;--blue:#6aa3e0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,Segoe UI,sans-serif}
-header{display:flex;gap:14px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-header b{font-size:15px}.pill{padding:3px 10px;border-radius:99px;background:var(--card2);color:var(--mute);font-size:12px}
-.pill.on{background:#3a2c12;color:var(--acc)}.now{color:var(--mute);font-size:12px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-nav{display:flex;gap:4px;padding:8px 20px;border-bottom:1px solid var(--line)}
-nav button,.btn{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
-nav button.on{background:var(--acc);color:#1a1205;border-color:var(--acc)}.btn:hover{border-color:var(--acc)}
-.btn.go{background:#21402b;border-color:#2f6b40}.btn.no{background:#432221;border-color:#6b2f2d}.btn:disabled{opacity:.4;cursor:default}
-main{padding:16px 20px}.tab{display:none}.tab.on{display:block}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header b{font-size:15px}.pill{padding:3px 10px;border-radius:99px;background:var(--card2);color:var(--mute);font-size:12px;white-space:nowrap}
+.pill.on{background:#3a2c12;color:var(--acc)}.pill.low{background:#432221;color:#f0a19c}.grow{flex:1}
+.job{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px}
+.bar{width:140px;height:6px;background:var(--card2);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+nav{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{display:flex;flex-direction:column;align-items:flex-start;min-width:150px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;font:inherit;text-align:left}
+nav button small{color:var(--mute);font-size:11px}nav button.on{border-color:var(--acc);background:#2a2114}
+nav .n{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--acc);color:#1a1205;font-size:11px;font-weight:700;text-align:center}
+nav .arrow{align-self:center;color:var(--mute)}
+.btn{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.btn:hover{border-color:var(--acc)}.btn.go{background:#21402b;border-color:#2f6b40}.btn.no{background:#432221;border-color:#6b2f2d}
+.btn.cost{background:#3a2c12;border-color:#6b5220}.btn:disabled{opacity:.4;cursor:default}.btn.sm{padding:3px 8px;font-size:12px}
+main{padding:14px 20px 40px}.tab{display:none}.tab.on{display:block}
+.help{margin:0 0 12px;padding:8px 12px;background:var(--card);border-left:3px solid var(--acc);border-radius:0 8px 8px 0;color:#cfcac2;font-size:13px}
+.inbox{margin:0 20px;padding:8px 0}.inbox:empty{display:none}.inbox .it{display:flex;gap:10px;align-items:center;padding:6px 10px;margin:4px 0;background:#2a2114;border:1px solid #6b5220;border-radius:8px;cursor:pointer;font-size:13px}
+.inbox .it:hover{border-color:var(--acc)}.inbox .it b{color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.card h3{margin:0 0 6px;font-size:15px}.mute{color:var(--mute)}.small{font-size:12px}
-.score{float:right;font-size:22px;font-weight:700;color:var(--acc);margin-left:10px}
+.card h3{margin:2px 0 6px;font-size:15px}.mute{color:var(--mute)}.small{font-size:12px}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.score{font-size:24px;font-weight:700;color:var(--acc);line-height:1}
 .chip{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--card2);font-size:11px;margin:2px 4px 2px 0;color:var(--mute)}
-.chip.k-combo{color:var(--blue)}.chip.k-operator{color:var(--acc)}
+.chip.k-combo{color:var(--blue)}.chip.k-operator{color:var(--acc)}.chip.k-sky{color:#b07ad8}
+.age{padding:1px 8px;border-radius:99px;font-size:11px}.age.fresh{background:#1d3324;color:var(--ok)}.age.stale{background:#3a3214;color:var(--warn)}.age.old{background:#432221;color:#f0a19c}.age.unknown{background:var(--card2);color:var(--mute)}
+.sec{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}.sec>.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:4px}
+.journey{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.journey span{font-size:11px;padding:1px 8px;border-radius:6px;background:var(--card2);color:var(--mute)}.journey span.done{color:var(--ok)}.journey span.wait{color:var(--warn)}
 blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);color:#cfcac2;background:#161514;border-radius:0 6px 6px 0}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.tools input[type=search]{flex:1;min-width:180px}
+input,select{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+label.cb{display:flex;gap:4px;align-items:center;font-size:13px;color:#cfcac2;cursor:pointer}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:20px 0 8px}
 details summary{cursor:pointer;color:var(--mute);margin:16px 0 8px}
 .feed div{padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}.feed .k{display:inline-block;width:62px;color:var(--mute)}
-.split{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
-.player{position:sticky;top:64px}.player video{width:100%;border-radius:12px;background:#000;aspect-ratio:9/16}
-.rlist{max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px}.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.split{display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start}.side{position:sticky;top:150px}
+.player video{width:100%;max-height:72vh;border-radius:12px;background:#000;display:block}
+.rlist{max-height:32vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px}.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
 .rlist div{padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}.rlist div:hover{border-color:var(--line)}.rlist div.on{background:var(--card2);border-color:var(--acc)}
+.sub{display:flex;gap:4px;margin:12px 0 0}.sub button{background:none;border:none;border-bottom:2px solid transparent;color:var(--mute);padding:6px 10px;cursor:pointer;font:inherit}.sub button.on{color:var(--text);border-color:var(--acc)}
 .tl{position:relative;height:120px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0 4px}
 .tl .beat{position:absolute;top:30px;height:44px;border-radius:6px;cursor:pointer;opacity:.85;border:1px solid #0004;overflow:hidden;font-size:11px;padding:2px 4px;color:#111}
 .tl .beat:hover{opacity:1;outline:2px solid var(--text)}
@@ -39,86 +55,136 @@ details summary{cursor:pointer;color:var(--mute);margin:16px 0 8px}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}
 tr.click{cursor:pointer}tr.click:hover{background:var(--card2)}
 textarea{width:100%;min-height:60px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-.err{color:var(--bad);font-size:12px}a{color:var(--blue)}
+a{color:var(--blue)}
 .legend span{margin-right:12px;font-size:12px}.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+@media (max-width:900px){.split{grid-template-columns:1fr}.side{position:static}nav button{min-width:120px}.grid{grid-template-columns:1fr}}
 </style></head>
 <body>
-<header><b>studio board</b><span class="pill" id="ch"></span><span class="pill" id="hpill">хрътка: спи</span><span class="pill" id="epill" hidden></span>
-<span class="now" id="now"></span><span class="pill" id="upill"></span>
-<button class="btn go" id="runbtn" title="Хрътката чете новините от разрешените източници и прави нови карти с теми. Нищо не пише и не качва." onclick="act('/api/hound/run',{})">Пусни хрътката</button></header>
+<header><b>studio board</b><span class="pill" id="ch" title="Каналът, за който работи бордът (--channel при старт)."></span>
+<span class="pill" id="quota" title="YouTube API единици, похарчени днес за този канал (по записа в ledger). Денят на Google започва в полунощ тихоокеанско време = 10:00 българско. Едно качване струва около 2100 единици."></span>
+<span class="pill" id="epill" hidden title="Опитът с края: колко готови сценария има с всеки вид край."></span>
+<span class="grow"></span><span id="jobs" style="display:flex;gap:8px;flex-wrap:wrap"></span></header>
 <div id="tokenwarn" class="card bad" style="display:none;margin:8px 16px">Тази страница е отворена без ключа си, затова нищо не може да се запише. Отвори линка, който <b>studio board</b> пише при старт (с <b>?t=</b> накрая), и го запази като отметка: той не се сменя.</div>
 <nav id="nav"></nav>
+<div class="inbox" id="inbox"></div>
 <main>
-<section class="tab" id="t-hound"><div class="kpis" id="counts"></div><h2>Какво прави сега</h2><div class="feed" id="feed"></div>
-<details><summary>Отсяти статии и защо</summary><div class="feed" id="drops"></div></details></section>
-
 <section class="tab" id="t-topics">
-<div class="card"><b>Моя идея</b> <span class="mute small">хрътката я чете в разрешените източници и я попълва като карта</span>
-<textarea id="idea" title="Твоя идея за тема. Хрътката я проверява срещу източниците." placeholder="напр. пулсарите като космически часовници"></textarea>
-<div class="row"><button class="btn go" title="Дава твоята идея на хрътката: тя търси проверени факти за нея и прави карта." onclick="sendIdea()">Добави</button></div></div>
+<p class="help"><b>Стъпка 1 · Теми.</b> Хрътката чете новините от разрешените източници и прави карти. За всяка тема виждаш: оценката и защо, колко е стара историята, с какво е подкрепена (дословно проверен факт, източник), защо ще се разпространи и докъде е стигнала. <b>Избирам</b> я слага в избраните; <b>Към стаята</b> я праща в стъпка 2.</p>
+<div class="split"><div>
+<div class="tools">
+ <input type="search" id="q" placeholder="търси в темите…" title="Търси в заглавие, тема, първа реплика и факт.">
+ <select id="sort" title="Подредба на картите във всяка група."><option value="score">по оценка</option><option value="new">най-нови истории</option><option value="made">най-нови карти</option><option value="kind">по вид</option></select>
+ <label class="cb" title="Скрива истории по-стари от 14 дни и такива без дата."><input type="checkbox" id="fresh" title="Скрива истории по-стари от 14 дни и такива без дата."> само свежи</label>
+ <label class="cb" title="Показва само карти, чийто факт е намерен дословно на първичната страница."><input type="checkbox" id="verified" title="Само карти с факт, намерен дословно на първичната страница."> само с проверен факт</label>
+</div>
 <h2>Избрани от теб</h2><div class="grid" id="c-chosen"></div>
-<h2>Резерв (нищо не се губи)</h2><div class="grid" id="c-reserve"></div>
+<h2>Резерв <span class="mute small" id="n-reserve"></span></h2><div class="grid" id="c-reserve"></div>
 <details><summary>Използвани</summary><div class="grid" id="c-used"></div></details>
-<details><summary>Отхвърлени (можеш да ги върнеш)</summary><div class="grid" id="c-rejected"></div></details></section>
+<details><summary>Отхвърлени (можеш да ги върнеш)</summary><div class="grid" id="c-rejected"></div></details>
+</div><div class="side">
+<div class="card"><b>Хрътката</b> <span class="pill" id="hpill">спи</span>
+ <div class="small mute" style="margin:4px 0 8px">Чете новините и прави нови карти. Нищо не пише в канала и не качва.</div>
+ <button class="btn go" id="runbtn" title="Хрътката чете новините от разрешените източници и прави нови карти с теми. Ползва езиков модел; нищо не качва." onclick="act('/api/hound/run',{})">Пусни хрътката</button>
+ <div class="kpis" id="counts" style="margin-top:10px"></div>
+ <div class="small mute" id="hnow" style="margin-top:6px"></div></div>
+<div class="card" style="margin-top:12px"><b>Моя идея</b> <span class="mute small">хрътката я проверява в разрешените източници и прави карта</span>
+ <textarea id="idea" title="Твоя идея за тема. Хрътката търси проверени факти за нея." placeholder="напр. пулсарите като космически часовници"></textarea>
+ <div class="row"><button class="btn go" title="Дава идеята на хрътката: тя търси проверени факти и прави карта. Ползва езиков модел." onclick="sendIdea()">Добави</button></div></div>
+<div class="card" style="margin-top:12px"><b>Какво прави хрътката</b>
+ <label class="cb small" style="margin-top:6px" title="Бележките „по-късно“ (статии, отложени за следващо пускане) са половината от дневника; скрити са по подразбиране."><input type="checkbox" id="showlater" title="Показва и статиите, отложени за следващо пускане."> покажи и „по-късно“</label>
+ <div class="feed" id="feed"></div><details><summary>Отсяти статии и защо</summary><div class="feed" id="drops"></div></details></div>
+</div></div></section>
 
-<section class="tab" id="t-contest">
-<div class="card"><b>Нов конкурс</b> <span class="mute small">пет двойки експерти пишат и атакуват, проверката отказва само невярно и неподходящо, гласуването е сляпо; накрая чака теб</span>
-<div class="row"><select id="ccard" class="btn" title="Картата, за която е конкурсът. ★ = избрана карта." style="max-width:100%"></select></div>
+<section class="tab" id="t-room">
+<p class="help"><b>Стъпка 2 · Стая.</b> Пет двойки (сценарий, език, картина, звук, платформа) пишат: единият предлага, другият атакува; проверката отказва само невярното и неподходящото; гласуването е сляпо. Накрая чака теб: приемаш сценарий (започва рендер), поправяш реплика, връщаш с бележка или отхвърляш всички.</p>
+<div class="card"><b>Нов конкурс</b> <span class="mute small">само ти пускаш конкурси</span>
+<div class="row"><select id="ccard" title="Картата, за която е конкурсът. ★ = избрана карта." style="max-width:100%"></select></div>
 <textarea id="cidea" title="Какво искаш в сценария. Писачите го четат като задължително желание." placeholder="какво искаш в сценария (по желание), напр. „сравни я с градски квартал“"></textarea>
-<div class="row"><select id="cend" class="btn" title="Как свършва сценарият. Автоматично = опитът редува превъртане и цяло изречение. Превъртане = последната реплика води обратно в първата."><option value="">край: автоматично</option><option value="loop">край: превъртане</option><option value="closed">край: цяло изречение</option></select><button class="btn go" title="Пуска конкурс за избраната карта: 5 двойки пишат, проверяват и гласуват. Накрая чака теб. Само ти пускаш конкурси." onclick="startContest()">Пусни конкурс</button></div></div>
+<div class="row"><select id="cend" title="Как свършва сценарият. Автоматично = опитът редува превъртане и цяло изречение. Превъртане = последната реплика води обратно в първата."><option value="">край: автоматично</option><option value="loop">край: превъртане</option><option value="closed">край: цяло изречение</option></select><button class="btn go" title="Пуска конкурс за избраната карта: 5 двойки пишат, проверяват и гласуват. Ползва езикови модели. Накрая чака теб." onclick="startContest()">Пусни конкурс</button></div></div>
 <h2>Конкурси</h2><div class="rlist" id="clist"></div><div id="cdetail"></div></section>
 
-<section class="tab" id="t-renders"><div class="split"><div><div class="rlist" id="rlist"></div><div id="rdetail"></div></div><div class="player" data-player></div></div></section>
-<section class="tab" id="t-hooks"><div class="split"><div id="hooks"></div><div class="player" data-player></div></div></section>
-<section class="tab" id="t-shots"><div class="split"><div id="shots"></div><div class="player" data-player></div></div></section>
+<section class="tab" id="t-render">
+<p class="help"><b>Стъпка 3 · Рендер.</b> Приет сценарий става видео: глас → картина → сглобяване → проверки (QC) → запис. Докато тече, горе виждаш етапа и кадрите и можеш да го спреш. Готовото видео гледаш тук: проверки, куки по време, кадри. Качването е отделен бутон.</p>
+<div id="rjob"></div>
+<div class="split"><div><div class="rlist" id="rlist"></div>
+<div class="sub" id="rsub"><button data-s="overview" title="Видео, етапи, проверки, решение">Преглед</button><button data-s="hooks" title="Куките на всяка реплика по време: какво се прилага и защо">Куки</button><button data-s="shots" title="Кадрите: какво е търсено и какво е намерено">Картина</button></div>
+<div id="rdetail"></div><div id="hooks" hidden></div><div id="shots" hidden></div></div>
+<div class="side player" id="player"></div></div></section>
 </main>
 <script>
 const T=new URLSearchParams(location.search).get('t')||'';
 function tokenWarn(){document.getElementById('tokenwarn').style.display='block'}
 if(!T)addEventListener('DOMContentLoaded',tokenWarn);
-const TIP={hound:'Хрътката: новини, нови карти, твои идеи',topics:'Картите с теми: избрани, резерв, използвани, отхвърлени',contest:'Конкурсите за сценарии: пускаш, следиш, приемаш или спираш',renders:'Готовите видеа: преглед, проверки, качване',hooks:'Куките на всеки рендер по време',shots:'Кадрите на рендера'};
-const TABS=[['hound','Хрътка'],['topics','Теми'],['contest','Конкурс'],['renders','Рендери'],['hooks','Куки'],['shots','Картина']];
+// the work in its order; each step says what you do there (operator, 2026-12-18: order and flow of operations)
+const STEPS=[['topics','1 · Теми','хрътката намира, ти избираш'],['room','2 · Стая','сценаристи, критици, учени'],['render','3 · Рендер','процесът и готовото видео']];
 const ROLE={hook:'#e8a23a',setup:'#8a8f98',twist:'#e0605a',mechanism:'#6aa3e0',escalation:'#b07ad8',climax:'#e0605a',payoff:'#5cbf7a',loop:'#d9b44a'};
-let S=null,R=null,sel=localStorage.getItem('render')||'',tab=localStorage.getItem('tab')||'hound';
-const video=document.createElement('video');video.controls=true;video.preload='metadata';
+const LEVER={curiosity_gap:['любопитство','празнина, която зрителят иска да запълни'],self_relevance:['за теб','засяга зрителя лично'],prediction_error:['изненада','обратното на очакваното'],threat:['заплаха','опасност, която държи вниманието'],open_task:['отворена задача','нещо недовършено, което мозъкът иска да затвори'],human_scale:['човешки мащаб','огромното, сравнено с нещо познато'],isolation:['самота','едно нещо само в празнотата'],awe:['страхопочитание','усещане за огромно'],share_value:['за споделяне','зрителят ще иска да го прати на някого'],strong_end:['силен край','финал, който остава']};
+const KIND={hound:'хрътка',combo:'комбинация',operator:'твоя идея',sky:'небе (SDSS)'};
+let S=null,R=null,sel=localStorage.getItem('render')||'',tab=localStorage.getItem('tab')||'topics',rsub=localStorage.getItem('rsub')||'overview';
+if(!STEPS.some(s=>s[0]===tab))tab='topics';
+const video=document.createElement('video');video.controls=true;video.preload='metadata';document.getElementById('player').appendChild(video);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>/^https?:\/\//.test(u||'')?esc(u):'#';
 const ST={QC_PASSED:'<span class=ok>мина QC</span>',QC_FAILED:'<span class=bad>не мина QC</span>'};const stat=s=>ST[s]||'незавършен';
 const fmt=t=>(Math.round(t*10)/10).toFixed(1)+' s';
 const when=ts=>new Date(ts).toLocaleTimeString('bg',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" title="${TIP[k]||l}">${l}</button>`).join('');
-document.getElementById('nav').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
+const day=ts=>new Date(ts).toLocaleString('bg-BG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function ageTxt(c){if(c.age_days==null)return c.kind==='combo'?'без дата (комбинация)':c.kind==='sky'?'без дата (данни)':'без дата';const d=c.age_days;
+ return d<1?'днес':d<2?'вчера':d<60?`преди ${Math.round(d)} дни`:d<730?`преди ${Math.round(d/30)} мес.`:`преди ${Math.round(d/365)} г.`}
+
 function show(t){tab=t;localStorage.setItem('tab',t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
- const slot=document.querySelector('#t-'+t+' [data-player]');if(slot&&video.parentNode!==slot)slot.appendChild(video)}
+ document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t))}
+document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
+function subShow(s){rsub=s;localStorage.setItem('rsub',s);document.querySelectorAll('#rsub button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+ document.getElementById('rdetail').hidden=s!=='overview';document.getElementById('hooks').hidden=s!=='hooks';document.getElementById('shots').hidden=s!=='shots'}
+document.getElementById('rsub').onclick=e=>{if(e.target.dataset.s)subShow(e.target.dataset.s)};
+['q','sort','fresh','verified','showlater'].forEach(id=>document.getElementById(id).addEventListener('input',()=>draw()));
+
 async function act(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify(body)});
  const j=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();scrollTo(0,0);return j}if(!r.ok||j.started===false)alert(j.error||('заето: '+(j.busy||'')));await poll();if(R)await loadRender(sel,true);return j}
-function cardAct(id,action){let note='';if(action==='note'||action==='reject'){note=prompt(action==='note'?'Бележка към картата':'Защо я отхвърляш? (по желание)')??'';if(action==='note'&&!note)return}act('/api/card/'+id,{action,note})}
+function cardAct(id,action){let note='';if(action==='note'||action==='reject'){note=prompt(action==='note'?'Бележка към картата':'Защо я отхвърляш? (по желание)')??'';if(action==='note'&&!note)return}return act('/api/card/'+id,{action,note})}
+async function toRoom(id){const c=allCards().find(x=>x.card_id===id);if(c&&c.status!=='chosen')await cardAct(id,'choose');drawContestList();document.getElementById('ccard').value=id;show('room');document.getElementById('cidea').focus()}
 function sendIdea(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/idea',{text:t})}
-function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm('Да кача ли този рендер в YouTube като private с насрочено публикуване?'))return;
+function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm('Да кача ли този рендер в YouTube като private с насрочено публикуване? Струва около 2100 единици квота.'))return;
  if(action!=='approve_upload')note=prompt(action==='reject'?'Защо го отхвърляш?':'Бележка')??'';act('/api/render/'+id,{action,note})}
+function stopJob(slot){if(confirm('Да спра ли тази работа? Процесът и всичко, което е пуснал, спират веднага; започнатото се губи.'))act('/api/job/stop',{slot})}
 
-function copyCard(b){const c=b.closest('.card').cloneNode(true);c.querySelectorAll('button,.score').forEach(x=>x.remove());c.querySelectorAll('.chip').forEach(x=>x.append(' '));c.querySelectorAll(':scope > :not(.chip)').forEach(x=>x.append('\n'));  // the card as text, without its buttons
+function copyCard(b){const c=b.closest('.card').cloneNode(true);c.querySelectorAll('button').forEach(x=>x.remove());c.querySelectorAll('.chip,.age').forEach(x=>x.append(' '));c.querySelectorAll(':scope > :not(.chip)').forEach(x=>x.append('\n'));  // the card as text, without its buttons
  navigator.clipboard.writeText(c.innerText.replace(/\n{3,}/g,'\n\n').trim()).then(()=>{b.textContent='Копирано ✓';setTimeout(()=>b.textContent='Копирай',1500)},()=>alert('Браузърът не позволи копиране'))}
-function cardHTML(c){const f=c.fact||{};const kind=c.kind||'hound';
- const btn=`<button class="btn" title="Копира текста на картата (без бутоните) в клипборда." onclick="copyCard(this)">Копирай</button>`+(c.status==='rejected'?`<button class="btn" title="Връща отхвърлената карта в резерва." onclick="cardAct('${c.card_id}','restore')">Върни</button>`:
-  c.status==='used'?'':`${c.status!=='chosen'?`<button class="btn go" title="Слага картата в избраните (★). Бордът я копае за още проверени факти." onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
-  <button class="btn" title="Хрътката чете източника на картата пак и търси още ъгли с проверен факт. Нужно, ако картата няма проверен източник: без него конкурс не тръгва." onclick="cardAct('${c.card_id}','dig')">Копай още</button><button class="btn" title="Отваря раздел Конкурс с тази карта избрана. Конкурсът тръгва чак когато натиснеш Пусни конкурс." onclick="startContest('${c.card_id}')">Конкурс</button><button class="btn no" title="Мести картата в Отхвърлени. Може да я върнеш оттам." onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`);
+const allCards=()=>S?Object.values(S.cards).flat():[];
+const CS={running:'тече',awaiting_operator:'чака теб',accepted:'приет',rendered:'рендериран',rejected:'отхвърлен',stopped:'спрян',failed:'спря'};
+function journeyHTML(c){const j=c.journey||{},k=j.contest;const parts=[`<span class="done">карта ${day(c.ts)}</span>`];
+ parts.push(k?`<span class="${['awaiting_operator','running'].includes(k.status)?'wait':['rejected','failed','stopped'].includes(k.status)?'':'done'}" style="cursor:pointer" title="Отваря този конкурс в стъпка 2." onclick="cpick('${esc(k.id)}');show('room')">конкурс: ${CS[k.status]||esc(k.status)}</span>`:'<span>конкурс: още не</span>');
+ if(j.render)parts.push(`<span class="done" style="cursor:pointer" title="Отваря рендера в стъпка 3." onclick="pick('${esc(j.render)}');show('render')">рендер ✓</span>`);
+ if(j.upload)parts.push(`<span class="done">${j.upload.video_id?`<a href="https://youtu.be/${esc(j.upload.video_id)}" target="_blank" rel="noopener">качено</a>`:'качване'}: ${esc(j.upload.status)}</span>`);
+ return `<div class="journey" title="Пътят на темата досега: карта → конкурс → рендер → качване.">${parts.join('<span class=mute>→</span>')}</div>`}
+function cardHTML(c){const kind=c.kind||'hound';
+ const act1=c.status==='rejected'?`<button class="btn" title="Връща отхвърлената карта в резерва." onclick="cardAct('${c.card_id}','restore')">Върни</button>`:c.status==='used'?'':
+  `${c.status!=='chosen'?`<button class="btn go" title="Слага картата в избраните (★). Бордът я копае за още проверени факти." onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
+  <button class="btn go" title="Отваря стъпка 2 (Стая) с тази тема избрана. Конкурсът тръгва чак когато натиснеш „Пусни конкурс“." onclick="toRoom('${c.card_id}')">Към стаята →</button>
+  <button class="btn" title="Хрътката чете източника пак и търси още ъгли с проверен факт. Нужно, ако картата няма проверен факт: без него конкурс не тръгва. Ползва езиков модел." onclick="cardAct('${c.card_id}','dig')">Копай още</button>
+  <button class="btn no" title="Мести картата в Отхвърлени. Може да я върнеш оттам." onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`;
+ const facts=(c.facts||[c.fact]).filter(x=>x&&x.quote);
  const dig=(c.dig&&c.dig.angles||[]).map(a=>`<li>${esc(a.angle)} <span class="${a.fact.verified?'ok':'warn'} small">${a.fact.verified?'✓ факт':'без проверен факт'}</span><div class="small mute">${esc(a.first_line)}</div></li>`).join('');
- return `<div class="card"><span class="score" title="${esc(c.score_why)}">${Math.round(c.score||0)}</span>
- <span class="chip k-${kind}">${{hound:'хрътка',combo:'комбинация',operator:'твоя идея'}[kind]||kind}</span>${(c.pull||[]).map(p=>`<span class="chip">${esc(p)}</span>`).join('')}
- <h3>${esc(c.angle)}</h3><div class="small mute">тема: ${esc(c.topic)}${c.format_idea?' · формат: '+esc(c.format_idea):''}${c.footage_count!=null?' · NASA клипове за „'+esc(c.footage_query||c.topic)+'“: '+c.footage_count:''}</div>
- ${c.first_line?`<div style="margin-top:8px">🎙 „${esc(c.first_line)}“</div>`:''}${c.scale?`<div class="small mute">мащаб: ${esc(c.scale)}</div>`:''}
- ${c.why?`<div class="small" style="margin-top:6px">защо заедно: ${esc(c.why)}</div>`:''}
- ${c.pull_evidence?`<div class="small mute" style="margin-top:6px">защо ще се разпространи — доказателство:</div><blockquote class="small">${esc(c.pull_evidence)}</blockquote>`:''}
- ${(c.facts||[f]).filter(x=>x&&x.quote).map(x=>`<div class="small"><span class="${x.verified?'ok':'bad'}">${x.verified?'✓ проверен дословно':'✗ не е проверен'}</span> <a href="${url(x.url)}" target="_blank" rel="noopener">${esc((x.url||'').replace(/^https?:\/\//,'').slice(0,60))}</a></div><blockquote class="small">${esc(x.quote)}</blockquote>`).join('')}
- ${(c.parts||[]).length>1?`<div class="small">серия: ${c.parts.map(p=>'част '+esc(p.n)+' — '+esc(p.covers)).join('; ')}</div>`:''}
- ${(c.risks||[]).length?`<div class="small warn">рискове: ${c.risks.map(esc).join(', ')}</div>`:''}
- ${(c.advice||[]).map(a=>`<div class="small warn">съвет: ${esc(a)}</div>`).join('')}
- <div class="small mute" style="margin-top:6px">оценка: ${esc(c.score_why)}</div>
- ${(c.sources||[]).map(s=>`<div class="small">↳ <a href="${url(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> <span class="mute">${esc(s.feed)}</span></div>`).join('')}
- ${dig?`<div class="small" style="margin-top:8px"><b>изкопано още:</b><ul>${dig}</ul></div>`:''}
- <div class="row">${btn}<button class="btn" title="Бележка към картата. Конкурсът я чете като твое желание." onclick="cardAct('${c.card_id}','note')">Бележка</button></div></div>`}
+ return `<div class="card"><div class="top"><span class="score" title="Оценката на хрътката (1–10): колко силна е темата за кратко видео. Защо: ${esc(c.score_why)}">${Math.round(c.score||0)}</span>
+  <span class="age ${c.freshness||'unknown'}" title="Кога е публикувана историята${c.published?': '+esc(c.published):''}. Зелено ≤ 14 дни, жълто ≤ 60, червено по-стара.">${ageTxt(c)}</span>
+  <span class="chip k-${kind}" title="Откъде е картата">${KIND[kind]||esc(kind)}</span>${c.ras_score?`<span class="chip" title="Радарът: груба оценка по ключови думи (0–100), преди модела">радар ${Math.round(c.ras_score)}</span>`:''}</div>
+  <h3>${esc(c.angle)}</h3><div class="small mute">тема: ${esc(c.topic)}${c.format_idea?' · формат: '+esc(c.format_idea):''}${c.footage_count!=null?' · NASA клипове за „'+esc(c.footage_query||c.topic)+'“: '+c.footage_count:''}</div>
+  <div class="small" style="margin-top:4px"><span class="mute">оценка:</span> ${esc(c.score_why)}</div>
+  ${c.first_line?`<div style="margin-top:8px">🎙 „${esc(c.first_line)}“</div>`:''}${c.scale?`<div class="small mute">мащаб: ${esc(c.scale)}</div>`:''}
+  ${c.why?`<div class="small" style="margin-top:6px">защо заедно: ${esc(c.why)}</div>`:''}
+  <div class="sec"><div class="lbl">с какво е подкрепена</div>
+  ${facts.map(x=>`<div class="small"><span class="${x.verified?'ok':'bad'}">${x.verified?'✓ фактът е намерен дословно на първичната страница':'✗ фактът не е проверен'}</span> <a href="${url(x.url)}" target="_blank" rel="noopener">${esc((x.url||'').replace(/^https?:\/\//,'').slice(0,60))}</a></div><blockquote class="small">${esc(x.quote)}</blockquote>`).join('')||'<div class="small warn">няма факт</div>'}
+  ${(c.sources||[]).map(s=>`<div class="small">статия: <a href="${url(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> <span class="mute">${esc(s.feed)}${c.published?' · '+esc(c.published):''}</span></div>`).join('')}
+  ${(c.primary_urls||[]).slice(0,3).map(u=>`<div class="small mute">първичен: <a href="${url(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//,'').slice(0,70))}</a></div>`).join('')}</div>
+  ${(c.pull||[]).length||c.pull_evidence?`<div class="sec"><div class="lbl">защо ще се разпространи</div>${(c.pull||[]).map(p=>`<span class="chip" title="${esc((LEVER[p]||[p,''])[1])}">${esc((LEVER[p]||[p])[0])}</span>`).join('')}
+   ${c.pull_evidence?`<blockquote class="small" title="Изречение от статията, избрано от модела като доказателство (не е проверено с код)">${esc(c.pull_evidence)}</blockquote>`:''}</div>`:''}
+  ${(c.parts||[]).length>1?`<div class="small">серия: ${c.parts.map(p=>'част '+esc(p.n)+' — '+esc(p.covers)).join('; ')}</div>`:''}
+  ${(c.risks||[]).length?`<div class="small warn" style="margin-top:6px">рискове: ${c.risks.map(esc).join(', ')}</div>`:''}
+  ${(c.advice||[]).map(a=>`<div class="small warn">съвет: ${esc(a)}</div>`).join('')}
+  ${dig?`<div class="small" style="margin-top:8px"><b>изкопано още:</b><ul>${dig}</ul></div>`:''}
+  ${journeyHTML(c)}
+  <div class="row">${act1}<button class="btn" title="Бележка към картата. Конкурсът я чете като твое желание." onclick="cardAct('${c.card_id}','note')">Бележка</button><button class="btn" title="Копира текста на картата (без бутоните) в клипборда." onclick="copyCard(this)">Копирай</button></div></div>`}
 
 function evLine(e){const p=e.payload||{};const txt=(e.source==='contest'?[PAIR[p.pair]||p.pair||p.voter||'',p.title||p.winner||p.reason||p.note||p.error||(p.problems||[]).join('; ')||(p.blocking&&p.blocking.length?'отказ: '+p.blocking.join('; '):'')||p.topic||''].filter(Boolean).join(' — '):(p.title||p.angle||p.reason||''));
  const extra=e.kind==='later'?` <span class="mute">${esc((p.titles||[]).slice(0,5).join(' · '))}…</span>`:e.kind==='drop'||e.kind==='skip'||e.kind==='error'?` <span class="${e.kind==='error'?'bad':'warn'}">— ${esc(p.reason||'')}</span>`:e.kind==='card'||e.kind==='combo'?` <span class="mute">оценка ${esc(p.score)}</span>`:
@@ -132,21 +198,41 @@ function dkey(d){const box=d.closest('[id]');return (box?box.id:'')+'|'+((d.quer
 document.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS')OPEN[dkey(e.target)]=e.target.open},true);
 function restoreOpen(){document.querySelectorAll('details').forEach(d=>{const k=dkey(d);if(k in OPEN&&d.open!==OPEN[k])d.open=OPEN[k]})}
 new MutationObserver(restoreOpen).observe(document.body,{childList:true,subtree:true});
-function draw(){if(!S)return;const h=S.hound||{};
- document.getElementById('ch').textContent=S.channel;
- const hp=document.getElementById('hpill');hp.textContent='хрътка: '+(h.running?'работи':'спи');hp.classList.toggle('on',!!h.running);
+
+function filtered(list){const q=document.getElementById('q').value.trim().toLowerCase(),fr=document.getElementById('fresh').checked,vf=document.getElementById('verified').checked,so=document.getElementById('sort').value;
+ const out=list.filter(c=>(!q||[c.angle,c.topic,c.first_line,(c.fact||{}).quote].join(' ').toLowerCase().includes(q))&&(!fr||c.freshness==='fresh')&&(!vf||(c.facts||[c.fact]).some(x=>x&&x.verified)));
+ const by={score:(a,b)=>(b.score||0)-(a.score||0),new:(a,b)=>(a.age_days??1e9)-(b.age_days??1e9),made:(a,b)=>String(b.ts).localeCompare(String(a.ts)),kind:(a,b)=>String(a.kind).localeCompare(String(b.kind))||(b.score||0)-(a.score||0)};
+ return out.sort(by[so]||by.score)}
+function drawNav(){const n={};(S.inbox||[]).forEach(i=>n[i.step]=(n[i.step]||0)+1);
+ document.getElementById('nav').innerHTML=STEPS.map(([k,l,sub],i)=>`${i?'<span class="arrow">→</span>':''}<button data-t="${k}" class="${k===tab?'on':''}" title="${esc(sub)}"><span>${l}${n[k]?`<span class="n" title="чакат теб">${n[k]}</span>`:''}</span><small>${sub}</small></button>`).join('')}
+const STEPNAME={topics:'1 Теми',room:'2 Стая',render:'3 Рендер'};
+function drawInbox(){const I=S.inbox||[];document.getElementById('inbox').innerHTML=I.length?`<div class="small mute">Чака теб (${I.length}):</div>`+I.map((i,k)=>`<div class="it" onclick="goInbox(${k})" title="Отваря мястото, където решаваш."><b>${STEPNAME[i.step]||esc(i.step)}</b> ${esc(i.what)} — ${esc(String(i.text||'').slice(0,90))}</div>`).join(''):''}
+function goInbox(k){const i=S.inbox[k];if(i.kind==='contest')cpick(i.id);if(i.kind==='render')pick(i.id);if(i.kind==='card'){toRoom(i.id);return}show(i.step)}
+function jobHTML(slot,st,label){if(!st.running){if(st.error)return `<span class="pill low" title="${esc(st.error)}">${label}: спря с грешка</span>`;return ''}
+ const p=st.progress||{};const pct=p.frames?Math.round(100*p.frame/p.frames):p.of?Math.round(100*(p.stage-1)/p.of):0;
+ return `<span class="job"><b>${label}</b> ${esc(st.now||st.job||'')}${p.of?`<span class="bar" title="етап ${p.stage}/${p.of}${p.frames?', кадър '+p.frame+'/'+p.frames:''}"><i style="width:${pct}%"></i></span>`:''}
+  ${st.pid?`<button class="btn no sm" title="Спира процеса и всичко, което е пуснал (ffmpeg, node). Започнатото се губи." onclick="stopJob('${slot}')">Спри</button>`:''}</span>`}
+const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване'};
+function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
+ document.getElementById('ch').textContent='канал: '+S.channel;
+ const qp=document.getElementById('quota');qp.textContent=`квота днес: ${q.used??'?'} / ${q.limit??'?'}`;qp.classList.toggle('low',(q.left??1e9)<2200);
  const E=S.ending_experiment||{},ep=document.getElementById('epill');ep.hidden=!E.on;if(E.on)ep.textContent=`опит с края: ${E.loop} превъртане / ${E.closed} цяло изречение готови`;
- document.getElementById('now').textContent=h.running?(h.now||''):(h.error?'последна грешка: '+h.error:'');
+ document.getElementById('jobs').innerHTML=jobHTML('hound',h,JOBNAME[h.job]||'модел')+jobHTML('upload',u,JOBNAME[u.job]||'работа')+(!u.running&&!u.error&&u.result&&u.job==='upload'?'<span class="pill on">качено</span>':'');
+ drawNav();drawInbox();
+ const hp=document.getElementById('hpill');const hr=h.running&&['hound','dig','idea'].includes(h.job);hp.textContent=hr?'работи':'спи';hp.classList.toggle('on',!!hr);
+ document.getElementById('hnow').textContent=h.running?(h.now||''):(h.error?'последна грешка: '+h.error:'');
  document.getElementById('runbtn').disabled=!!h.running;
- const u=S.upload||{};document.getElementById('upill').textContent=u.running?'качване: '+(u.now||''):(u.error?'качването спря: '+u.error:(u.result?'качено':''));
  const done=S.events.find(e=>e.kind==='done');const c=(h.running&&h.counts)||(done&&done.payload)||{};
  document.getElementById('counts').innerHTML=[['прочетени',c.read],['отсяти',c.dropped],['карти',c.carded],['комбинации',c.combos],['грешки',c.errors]]
-  .map(([l,v])=>`<div class="card"><div class="mute small">${l}</div><div style="font-size:24px;font-weight:700">${v??'—'}</div></div>`).join('');
- document.getElementById('feed').innerHTML=S.events.filter(e=>e.kind!=='drop').map(evLine).join('')||'<div class="mute">Още няма. Натисни „Пусни хрътката“.</div>';
- document.getElementById('drops').innerHTML=S.events.filter(e=>e.kind==='drop').map(evLine).join('')||'<div class="mute">няма</div>';
- for(const st of ['chosen','reserve','used','rejected'])document.getElementById('c-'+st).innerHTML=(S.cards[st]||[]).map(cardHTML).join('')||'<div class="mute small">празно</div>';
+  .map(([l,v])=>`<div class="card" style="padding:8px"><div class="mute small">${l}</div><div style="font-size:20px;font-weight:700">${v??'—'}</div></div>`).join('');
+ const ev=S.events.filter(e=>e.source!=='contest');const later=document.getElementById('showlater').checked;
+ document.getElementById('feed').innerHTML=ev.filter(e=>e.kind!=='drop'&&(later||e.kind!=='later')).map(evLine).join('')||'<div class="mute">Още няма. Натисни „Пусни хрътката“.</div>';
+ document.getElementById('drops').innerHTML=ev.filter(e=>e.kind==='drop').map(evLine).join('')||'<div class="mute">няма</div>';
+ for(const st of ['chosen','reserve','used','rejected'])document.getElementById('c-'+st).innerHTML=filtered(S.cards[st]||[]).map(cardHTML).join('')||'<div class="mute small">празно</div>';
+ document.getElementById('n-reserve').textContent=`(${filtered(S.cards.reserve||[]).length} от ${(S.cards.reserve||[]).length}; нищо не се губи)`;
  if(!sel&&S.renders.length)sel=S.renders[0].id;
- document.getElementById('rlist').innerHTML=S.renders.map(r=>`<div class="${r.id===sel?'on':''}" title="Отваря този рендер: видео, проверки, бутони за качване." onclick="pick('${esc(r.id)}')"><b>${esc(r.title)}</b><div class="small mute">${stat(r.status)} · ${esc(r.id.slice(-16))}</div></div>`).join('')}
+ document.getElementById('rlist').innerHTML=S.renders.map(r=>`<div class="${r.id===sel?'on':''}" title="Отваря този рендер: видео, проверки, бутони." onclick="pick('${esc(r.id)}')"><b>${esc(r.title)}</b><div class="small mute">${stat(r.status)} · ${day(r.mtime*1000)} · ${esc(r.id.slice(-16))}</div></div>`).join('')||'<div class="mute small" style="padding:8px">още няма рендери</div>';
+ document.getElementById('rjob').innerHTML=u.running&&u.job==='render'?`<div class="card" style="margin-bottom:12px">${jobHTML('upload',u,'рендер тече')}${u.log?`<div class="small mute" style="margin-top:6px">дневник: studio_data/board_jobs/${esc(u.log)}</div>`:''}</div>`:''}
 
 const PAIR={script:'сценарий',language:'език',visual:'картина',audio:'звук',platform:'платформа'};
 const PST={waiting:'чака',drafting:'пише',attacking:'атакува',repairing:'поправя',valid:'<span class=ok>валиден</span>',out:'<span class=bad>отпадна</span>'};
@@ -154,8 +240,8 @@ const CST={running:'<span class=warn>тече</span>',awaiting_operator:'<span c
 let csel=localStorage.getItem('contest')||'',C=null;
 const spokenTxt=t=>String(t||'').replace(/\{[a-z]:[A-Za-z0-9_]+\|([^{}]+)\}/g,'$1');
 const n2=v=>v==null?'—':(Math.round(v*100)/100).toFixed(2);
-async function startContest(cardId){const id=cardId??document.getElementById('ccard').value;const idea=cardId?'':document.getElementById('cidea').value.trim();
- const j=await act('/api/contest/start',{card_id:id,idea,ending:cardId?'':document.getElementById('cend').value});if(j.started){document.getElementById('cidea').value='';cpick(j.contest_id);show('contest');await poll()}}
+async function startContest(){const id=document.getElementById('ccard').value;const idea=document.getElementById('cidea').value.trim();
+ const j=await act('/api/contest/start',{card_id:id,idea,ending:document.getElementById('cend').value});if(j.started){document.getElementById('cidea').value='';cpick(j.contest_id);show('room');await poll()}}
 function cpick(id){csel=id;localStorage.setItem('contest',id);loadContest()}
 async function loadContest(){if(!csel)return;const r=await fetch('/api/contest/'+encodeURIComponent(csel));if(!r.ok)return;C=await r.json();drawContest()}
 async function cAct(body){if(body.action==='accept'&&!confirm('Приемаш сценарий '+body.letter+'? Записва се и започва рендерът (качването остава твой бутон).'))return;
@@ -163,10 +249,10 @@ async function cAct(body){if(body.action==='accept'&&!confirm('Приемаш с
  if(body.action==='send_back'){body.note=prompt('Какво да поправят в '+body.letter+'?')??'';if(!body.note)return}
  if(body.action==='edit'){const b=C.scripts[body.letter].doc.beats[body.beat-1];const t=prompt('Реплика '+body.beat+' (проверката минава веднага):',b.text);if(t==null||t===b.text)return;body.text=t}
  const j=await act('/api/contest/'+encodeURIComponent(C.contest_id),{...body});if(j&&j.blocking&&j.blocking.length)alert('Проверката отказва: '+j.blocking.join('; '));else if(j&&j.warnings&&j.warnings.length)alert('Проверката на фактите смята това за невярно (ти решаваш): '+j.warnings.join('; '));await loadContest()}
-function drawContestList(){const cards=[...(S.cards.chosen||[]),...(S.cards.reserve||[])];const sc=document.getElementById('ccard');const cur=sc.value;
- sc.innerHTML=cards.map(c=>`<option value="${esc(c.card_id)}">${c.status==='chosen'?'★ ':''}${esc(c.angle||c.topic).slice(0,90)}</option>`).join('')||'<option value="">няма карти</option>';if(cur)sc.value=cur;
+function drawContestList(){if(!S)return;const cards=[...(S.cards.chosen||[]),...(S.cards.reserve||[])];const sc=document.getElementById('ccard');const cur=sc.value;
+ sc.innerHTML=cards.map(c=>`<option value="${esc(c.card_id)}">${c.status==='chosen'?'★ ':''}${Math.round(c.score||0)} · ${esc(c.angle||c.topic).slice(0,90)} · ${esc(ageTxt(c))}</option>`).join('')||'<option value="">няма карти</option>';if(cur)sc.value=cur;
  const L=S.contests||[];if(!csel&&L.length){csel=L[0].contest_id;loadContest()}
- document.getElementById('clist').innerHTML=L.map(c=>`<div class="${c.contest_id===csel?'on':''}" title="Отваря този конкурс: двойки, точки и сценарии." onclick="cpick('${esc(c.contest_id)}')"><b>${esc(c.title||c.topic)}</b><div class="small mute">${CST[c.status]||esc(c.status)}${c.winner?' · победител '+esc(c.winner):''} · пуснат ${new Date(c.ts).toLocaleString('bg-BG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · <span title="${esc(c.contest_id)}">${esc(c.topic||'')}</span></div></div>`).join('')||'<div class="mute small">още няма</div>'}
+ document.getElementById('clist').innerHTML=L.map(c=>`<div class="${c.contest_id===csel?'on':''}" title="Отваря този конкурс: двойки, точки и сценарии." onclick="cpick('${esc(c.contest_id)}')"><b>${esc(c.title||c.topic)}</b><div class="small mute">${CST[c.status]||esc(c.status)}${c.winner?' · победител '+esc(c.winner):''} · пуснат ${day(c.ts)} · <span title="${esc(c.contest_id)}">${esc(c.topic||'')}</span></div></div>`).join('')||'<div class="mute small">още няма</div>'}
 const ARM={loop:'превъртане',closed:'цяло изречение'};
 function seamHTML(doc,sm){if((doc||{}).ending_arm!=='loop')return '';if(!sm||!sm.ran)return `<div class="small warn">шевът не е проверен${sm&&sm.seam?': „'+esc(sm.seam)+'“':''}</div>`;
  return `<div class="small"><b>шев:</b> „${esc(sm.seam)}“ · провокира ${sm.provocative??'?'}/10${sm.strong===false?' · <span class=warn>първата реплика е слаба</span>':''} — <span class=mute>${esc(sm.why||'')}</span></div>`}
@@ -179,14 +265,14 @@ function drawContest(){const d=C,el=document.getElementById('cdetail');if(!d){el
  const tally=letters.length?`<h2>Точки (сляпо)</h2><table><tr><th>сценарий</th><th>двойка</th><th>експерти</th><th>водещ</th><th>всички</th><th>гласували</th></tr>${letters.map(L=>{const x=t[L]||{};return `<tr${L===d.winner?' style="font-weight:700"':''}><td>${L}${L===d.winner?' ★':''}</td><td>${PAIR[d.letters[L]]||''}</td><td>${n2(x.peer_mean)}</td><td>${n2(x.lead)}</td><td>${n2(x.all_mean)}</td><td>${(x.voters||[]).length}</td></tr>`}).join('')}</table>`:'';
  const scripts=letters.map(L=>{const s=d.scripts[L],doc=s.doc||{};const votes=(d.ballots||[]).filter(b=>b.scores&&b.scores[L]).map(b=>{const v=b.scores[L];return `<div class="small"><b>${esc(b.voter)}</b> ${v.overall}/10 — <span class=ok>${esc(v.strongest||'')}</span> <span class=warn>${esc(v.flaw||'')}</span></div>`}).join('');
   const lv=((d.lead||{}).scores||{})[L];
-  return `<div class="card" style="margin-top:12px"><span class="score">${L}</span><h3>${esc(spokenTxt(doc.title))}</h3><div class="small mute">кука: ${esc(spokenTxt(doc.hook_text))} · ${PAIR[s.pair]||''}${s.version?' · твоя версия '+s.version:''}</div>
+  return `<div class="card" style="margin-top:12px"><div class="top"><span class="score">${L}</span><h3 style="margin:0">${esc(spokenTxt(doc.title))}</h3></div><div class="small mute">кука: ${esc(spokenTxt(doc.hook_text))} · ${PAIR[s.pair]||''}${s.version?' · твоя версия '+s.version:''}</div>
   <table>${(doc.beats||[]).map((b,i)=>`<tr${wait?` class="click" title="Поправяш тази реплика сам. Поправката минава през проверката на фактите като предупреждение." onclick="cAct({action:'edit',letter:'${L}',beat:${i+1}})"`:''}><td class="mute small">${i+1}</td><td class="mute small">${esc(b.role)}</td><td>${esc(spokenTxt(b.text))}</td></tr>`).join('')}</table>
   ${seamHTML(doc,s.seam)}${s.facts_checked?'':`<div class="small warn">фактите не са проверени</div>`}${(s.warnings||[]).map(x=>`<div class="small bad">невярно? ${esc(x)}</div>`).join('')}${s.blocking.map(x=>`<div class="small bad">отказ: ${esc(x)}</div>`).join('')}${s.advice.map(x=>`<div class="small warn">съвет: ${esc(x)}</div>`).join('')}
   ${lv?`<div class="small" style="margin-top:6px"><b>водещ</b> ${lv.overall}/10 — <span class=ok>${esc(lv.strongest||'')}</span> <span class=warn>${esc(lv.flaw||'')}</span></div>`:''}
   ${votes?`<details><summary>бюлетини</summary>${votes}</details>`:''}
-  ${wait?`<div class="row"><button class="btn go" ${s.blocking.length?'disabled':''} title="${s.blocking.length?'Не може: сценарият има отказ (виж червените редове). Поправи реплика или го върни с бележка.':'Приемаш този сценарий: записва се и започва рендерът. Качването остава твой бутон.'}" onclick="cAct({action:'accept',letter:'${L}'})">Приемам</button><button class="btn" title="Връщаш сценария на писачите с твоя бележка. Те го поправят, проверката минава отново." onclick="cAct({action:'send_back',letter:'${L}'})">Върни с бележка</button></div>`:''}</div>`}).join('');
- el.innerHTML=`<div class="card" style="margin-top:12px"><h3>${esc(d.topic)}</h3>${armHTML(d)}<div class="small">${CST[d.status]||esc(d.status)}${d.note?' · '+esc(d.note):''}${d.script_path?' · сценарий: '+esc(d.script_path):''}${d.render_id?' · рендер: '+esc(d.render_id):''}</div>
- ${wait?`<div class="row"><button class="btn no" title="Отхвърляш целия конкурс. Нищо не се записва и не се рендерира." onclick="cAct({action:'reject'})">Отхвърлям всички</button></div>`:''}
+  ${wait?`<div class="row"><button class="btn go" ${s.blocking.length?'disabled':''} title="${s.blocking.length?'Не може: сценарият има отказ (виж червените редове). Поправи реплика или го върни с бележка.':'Приемаш този сценарий: записва се и започва рендерът. Качването остава твой бутон.'}" onclick="cAct({action:'accept',letter:'${L}'})">Приемам → рендер</button><button class="btn" title="Връщаш сценария на писачите с твоя бележка. Те го поправят, проверката минава отново. Ползва езиков модел." onclick="cAct({action:'send_back',letter:'${L}'})">Върни с бележка</button></div>`:''}</div>`}).join('');
+ el.innerHTML=`<div class="card" style="margin-top:12px"><h3>${esc(d.topic)}</h3>${armHTML(d)}<div class="small">${CST[d.status]||esc(d.status)}${d.note?' · '+esc(d.note):''}${d.script_path?' · сценарий: '+esc(d.script_path):''}${d.render_id?` · рендер: <a href="#" onclick="pick('${esc(d.render_id)}');show('render');return false">${esc(d.render_id)}</a>`:''}</div>
+ ${wait?`<div class="row"><button class="btn no" title="Отхвърляш целия конкурс. Нищо не се записва и не се рендерира. Картата се връща в резерва." onclick="cAct({action:'reject'})">Отхвърлям всички</button></div>`:''}
  ${d.status==='running'?`<div class="row"><button class="btn no" ${d.stop_requested?'disabled':''} title="Спира конкурса: започнатото повикване довършва, ново не започва. Конкурсът става спрян." onclick="if(confirm('Да спра ли конкурса? Започнатото повикване довършва, ново не започва.'))cAct({action:'stop'})">${d.stop_requested?'Спира…':'Спри конкурса'}</button></div>`:''}
  </div>${tally}${scripts}<div class="card" style="margin-top:12px"><h2>Двойки</h2><table>${pairs}</table>${ev.length?`<details${d.status==='running'?' open':''}><summary>какво става</summary><div class="feed">${ev.map(evLine).join('')}</div></details>`:''}
  ${d.brief?`<details><summary>бриф</summary><pre class="small" style="white-space:pre-wrap">${esc(d.brief)}</pre></details>`:''}</div>`}
@@ -197,23 +283,27 @@ async function loadRender(id,keepTime){if(!id)return;const r=await fetch('/api/r
  drawRender();drawHooks();drawShots()}
 const seek=t=>{video.currentTime=t;video.play()};
 
+const STG=[['voice_done','глас'],['footage_done','картина'],['mux_done','сглобено'],['qc_done','проверки']];
 function drawRender(){const d=R,q=(d.ledger||{}).qc||{},rc=d.receipt||{},va=rc.voice_audit||{};
- const probs=(q.problems||[]),adv=(q.advice||[]);
+ const probs=(q.problems||[]),adv=(q.advice||[]);const cp=(d.checkpoint||{}).stages||{};const m=`/media/${encodeURIComponent(d.id)}/`;
  document.getElementById('rdetail').innerHTML=`<div class="card" style="margin-top:12px"><h3>${esc((d.script||{}).title)}</h3>
  <div class="small mute">${esc(d.id)} · ${stat((d.ledger||{}).status)}</div>
+ <div class="journey" title="Етапите на рендера и кога е завършил всеки.">${STG.map(([k,l])=>`<span class="${cp[k]?'done':''}">${cp[k]?'✓':'·'} ${l}${cp[k]&&cp[k].at?' '+when(cp[k].at):''}</span>`).join('<span class=mute>→</span>')}</div>
  <div class="row small"><span class="chip">QC ${q.passed?'<span class=ok>мина</span>':'<span class=bad>не мина</span>'}</span>
- <span class="chip">глас ${va.duration_sec??'?'} s · ${va.wpm??'?'} думи/мин</span><span class="chip">занаят ${(rc.craft||{}).score??'?'} ${esc((rc.craft||{}).verdict||'')}</span>
- <span class="chip">звук ${esc((rc.loudness||{}).after??'')}</span></div>
+ <span class="chip">глас ${va.duration_sec??'?'} s · ${va.wpm??'?'} думи/мин</span><span class="chip" title="Оценка на занаята (съвет, не спира нищо)">занаят ${(rc.craft||{}).score??'?'} ${esc((rc.craft||{}).verdict||'')}</span>
+ <span class="chip" title="Сила на звука след мастеринг">звук ${esc((rc.loudness||{}).after??'')}</span></div>
+ ${d.has_thumbnail?`<div class="sec"><div class="lbl">миниатюра</div><img src="${m}thumbnail.jpg" alt="миниатюра" style="max-width:180px;border-radius:8px"></div>`:''}
  <h2>Откази (истина и годност)</h2>${probs.length?probs.map(p=>`<div class="bad small">${esc(p)}</div>`).join(''):'<div class="ok small">няма</div>'}
  <h2>Съвети (вкус — не спират нищо)</h2>${adv.length?adv.map(p=>`<div class="warn small">${esc(typeof p==='string'?p:JSON.stringify(p))}</div>`).join(''):'<div class="mute small">няма</div>'}
- <div class="row">${(d.ledger||{}).status==='QC_PASSED'?`<button class="btn go" title="Качва видеото в YouTube като private с насрочен час. Публикуването остава насрочено, не веднага." onclick="renderAct('${esc(d.id)}','approve_upload')">Качи (private, насрочено)</button>`:'<span class="small mute">качване само след минат QC</span>'}
- <button class="btn no" title="Отказваш този рендер. Не се качва." onclick="renderAct('${esc(d.id)}','reject')">Откажи</button><button class="btn" title="Бележка към рендера (какво да се поправи)." onclick="renderAct('${esc(d.id)}','note')">Бележка</button></div>
+ <div class="row">${(d.ledger||{}).status==='QC_PASSED'?`<button class="btn cost" title="Качва видеото в YouTube като private с насрочен час (около 2100 единици квота). Публикуването остава насрочено, не веднага." onclick="renderAct('${esc(d.id)}','approve_upload')">Качи (private, насрочено)</button>`:'<span class="small mute">качване само след минат QC</span>'}
+ <button class="btn no" title="Отказваш този рендер. Не се качва." onclick="renderAct('${esc(d.id)}','reject')">Откажи</button><button class="btn" title="Бележка към рендера (какво да се поправи)." onclick="renderAct('${esc(d.id)}','note')">Бележка</button>
+ ${d.has_xray?`<a class="btn" style="text-decoration:none" href="${m}hook_xray.html" target="_blank" rel="noopener" title="Подробният рентген на куките в нов раздел.">Рентген на куките ↗</a>`:''}</div>
  ${(d.decisions||[]).map(x=>`<div class="small mute">${when(x.ts)} ${esc(x.action)} ${esc(x.note)}</div>`).join('')}
  ${d.description?`<details><summary>Описание за YouTube</summary><pre class="small" style="white-space:pre-wrap">${esc(d.description)}</pre></details>`:''}
  <details><summary>Сценарий</summary>${((d.script||{}).beats||[]).map((b,i)=>`<div class="small" style="margin:6px 0"><span class="chip">${i+1} ${esc(b.role)}</span>${esc(b.text)}${b.listen?` <span class="ok">♪ ${esc(b.listen.label)} (${b.listen.sec} s)</span>`:''}</div>`).join('')}</details></div>`}
 
 function drawHooks(){const d=R,ha=d.hook_audit;const el=document.getElementById('hooks');
- if(!ha){el.innerHTML='<div class="mute">Този рендер няма запис на куките.</div>';return}
+ if(!ha){el.innerHTML='<div class="mute" style="margin-top:12px">Този рендер няма запис на куките.</div>';return}
  const dur=Math.max(ha.duration_sec||0,...(ha.events||[]).map(e=>e.t_end||0))||70;const pct=t=>(100*t/dur).toFixed(2)+'%';
  const beats=(ha.events||[]).map((e,i)=>`<div class="beat" style="left:${pct(e.t_start)};width:calc(${pct(e.t_end-e.t_start)} - 2px);background:${ROLE[e.role]||'#888'}" onclick="hookInfo(${i})" title="${esc(e.role)}: щракни за подробности за тази кука">${esc(e.role)}</div>`).join('');
  const wv=ha.wave_timestamps||{};const waves=Object.entries(wv).map(([k,t])=>`<div class="mk wave" style="left:${pct(t)}" title="Вълна на внимание: щракни, за да прескочиш видеото дотук." onclick="seek(${t})"><span>${esc(k.replace('_at',''))}</span></div>`).join('');
@@ -223,7 +313,7 @@ function drawHooks(){const d=R,ha=d.hook_audit;const el=document.getElementById(
  const holds=(music.breathing_spans||[]).map(([a,b])=>`<div class="hold" style="left:${pct(a)};width:${pct(b-a)}" title="тишина/дишане ${fmt(a)}–${fmt(b)}"></div>`).join('');
  const checks=Object.entries(ha.checks||{}).map(([k,v])=>{const flat=typeof v==='object'&&v?Object.entries(v).map(([kk,vv])=>typeof vv==='object'&&vv&&'passed' in vv?`<div class="small">${esc(kk)}: <span class="${vv.passed?'ok':'bad'}">${vv.passed?'мина':'не мина'}</span> <span class="mute">${esc(JSON.stringify(vv)).slice(0,160)}</span></div>`:'').join(''):'';
   return `<div class="small"><b>${esc(k)}</b> ${typeof v!=='object'?esc(v):''}</div>${flat}`}).join('');
- el.innerHTML=`<div class="card"><h3>${esc(ha.title||'')}</h3><div class="small mute">лост: ${(ha.levers||[]).map(esc).join(', ')||'—'} · леща: ${esc(ha.lens||'—')} · ${dur.toFixed(1)} s</div>
+ el.innerHTML=`<div class="card" style="margin-top:12px"><h3>${esc(ha.title||'')}</h3><div class="small mute">лост: ${(ha.levers||[]).map(esc).join(', ')||'—'} · леща: ${esc(ha.lens||'—')} · ${dur.toFixed(1)} s</div>
  <div class="tl">${beats}${waves}${marks}${holds}</div><div class="axis"><span>0 s</span><span>${(dur/2).toFixed(0)} s</span><span>${dur.toFixed(0)} s</span></div>
  <div class="legend small" style="margin-top:8px">${Object.entries(ROLE).map(([k,c])=>`<span><i class="sw" style="background:${c}"></i>${k}</span>`).join('')}<span><i class="sw" style="background:var(--blue)"></i>звук</span><span><i class="sw" style="background:var(--ok)"></i>тишина</span></div>
  <div id="hinfo" class="card" style="margin-top:12px;background:var(--card2)"><span class="mute">Натисни парче от линията: виждаш правилото, защо е там и доказателството. Натисни маркер — видеото отива там.</span></div>
@@ -239,12 +329,12 @@ function hookInfo(i){const e=R.hook_audit.events[i];seek(e.t_start);
  <div class="small mute" style="margin-top:6px">кадър търсен с: ${esc(e.footage_query||'—')}</div>`}
 
 function drawShots(){const d=R,el=document.getElementById('shots');const sh=d.shots||[];
- el.innerHTML=`${d.has_contact_sheet?`<img src="/media/${encodeURIComponent(d.id)}/contact_sheet.jpg" style="width:100%;border-radius:10px;margin-bottom:10px">`:''}
+ el.innerHTML=`<div style="margin-top:12px">${d.has_contact_sheet?`<img src="/media/${encodeURIComponent(d.id)}/contact_sheet.jpg" alt="кадри" style="width:100%;border-radius:10px;margin-bottom:10px">`:''}
  <table><tr><th>време</th><th>реплика</th><th>търсено → намерено</th><th>проверка</th></tr>${sh.map(s=>`<tr class="click" title="Прескача видеото до този кадър." onclick="seek(${s.start})">
  <td>${fmt(s.start)}<div class="mute small">${fmt(s.seconds||0)}</div></td><td>${esc(s.line)}</td>
  <td><span class="mute">${esc(s.query)}</span><div>${esc(s.title||s.asset)}</div></td>
- <td class="small"><span class="${s.fit==='match'?'ok':'warn'}">${esc(s.fit||'')}</span>${s.describe?`<div class="mute">видя: ${esc(s.describe)}</div>`:''}${s.hardware?'<div class="warn">техника</div>':''}<div class="mute">острота ${s.sharp_fraction??'?'}</div></td></tr>`).join('')}</table>`}
+ <td class="small"><span class="${s.fit==='match'?'ok':'warn'}">${esc(s.fit||'')}</span>${s.describe?`<div class="mute">видя: ${esc(s.describe)}</div>`:''}${s.hardware?'<div class="warn">техника</div>':''}<div class="mute">острота ${s.sharp_fraction??'?'}</div></td></tr>`).join('')}</table></div>`}
 
-async function poll(){try{const r=await fetch('/api/state');if(r.ok){S=await r.json();draw();drawContestList();if(tab==='contest')await loadContest()}}catch(e){}}
-show(tab);poll().then(()=>{if(sel)loadRender(sel)});setInterval(poll,2000);
+async function poll(){try{const r=await fetch('/api/state');if(r.ok){S=await r.json();draw();drawContestList();if(tab==='room')await loadContest()}}catch(e){}}
+show(tab);subShow(rsub);poll().then(()=>{if(sel)loadRender(sel)});setInterval(poll,2000);
 </script></body></html>
