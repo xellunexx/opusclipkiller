@@ -717,7 +717,7 @@ def cmd_render(a: argparse.Namespace) -> int:
                                             rng=rng, log=_log, line=lines[k], previous=previous_look,
                                             opening=(i == 0 and k == 0), sources=ch.sources, seen_hashes=seen_hashes,
                                             max_asset_uses=max_asset_uses, asset_counts=asset_counts,
-                                            last_asset_key=last_asset_key, shown=shown)
+                                            last_asset_key=last_asset_key, shown=shown, generate_missing=True)
                 last_asset_key = pick.asset_key
                 previous_look = pick.last_look
                 if len(seen_hashes) > prev_hash_len:
@@ -733,7 +733,8 @@ def cmd_render(a: argparse.Namespace) -> int:
                     else:
                         media.render_video_segment(pick.url, pick.start, dur, seg, move=move)
                 else:
-                    media.render_image_segment(Path(pick.local_path), dur, seg, move=move)
+                    media.render_image_segment(Path(pick.local_path), dur, seg, move=move,
+                                               badge=pick.provenance_badge if pick.asset_key.startswith("generated:") else None)
                 segments.append(seg)
                 picks.append({"beat": i + 1, "shot": k + 1, "span": [round(t0, 3), round(t0 + dur, 3)],
                               "asset_key": pick.asset_key, "media_type": pick.media_type, "url": pick.url,

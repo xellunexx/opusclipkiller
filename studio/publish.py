@@ -267,6 +267,11 @@ def lint_title(title: str) -> dict[str, Any]:
     }
 
 
+def has_generated(receipt: dict[str, Any]) -> bool:
+    """True when a shot of the render is a generated picture (footage.generated_pick)."""
+    return any(str(b.get("asset_key", "")).startswith("generated:") for b in receipt.get("beats") or [])
+
+
 def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel) -> dict[str, Any]:
     """YouTube title/description/tags from the render's expanded.json (never from the raw script: a placeholder would
     be published as text). The description is the writer's expanded text, then the CLI's own lines: every verbatim
@@ -283,14 +288,17 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
     src = list(cl.get("sources") or []) + list(cl.get("series") or [])
     if src:
         lines += ["", "Sources:", *src]
-    footage = []
+    footage, generated = [], []
     if ch.kind == "mode_b":
         seen = set()
         for b in receipt.get("beats", []):
             if b["asset_key"] in seen:
                 continue
             seen.add(b["asset_key"])
-            footage.append(f"{b['title']} ({b['asset_key'].split(':', 1)[1]})")
+            if b["asset_key"].startswith("generated:"):
+                generated.append(b["title"].split(":", 1)[-1].strip())
+            else:
+                footage.append(f"{b['title']} ({b['asset_key'].split(':', 1)[1]})")
     accessed = (receipt.get("created_at") or "")[:10]
     ai = receipt.get("audio_inputs") or []
     voice_in = next((x for x in ai if isinstance(x, dict) and x.get("role") == "voice"), {})
@@ -312,6 +320,9 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
                       + "; ".join(footage) + "."]
         made = [str(x) for part in ("ladder", "flight") for x in ((receipt.get(part) or {}).get("drawn") or [])]
         sil = [str(x) for x in ((receipt.get("ladder") or {}).get("silhouettes") or [])]
+        if generated:
+            lines += ["", "Artist's impressions generated with AI (no photograph exists): "
+                      + "; ".join(dict.fromkeys(generated)) + "."]
         lines += [f"{x}." for x in ((receipt.get("ladder") or {}).get("maps") or [])]
         lines += [f"Narration: synthetic voice ({voice_label}). "
                   + (f"Illustrations drawn by this channel: {', '.join(made)}. " if made else "")
@@ -452,6 +463,7 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
             occupied_isos=occupied,
         )
     insert_kw: dict[str, Any] = {
+        "synthetic": has_generated(receipt),   # YouTube's altered-or-synthetic disclosure (2026-12-18)
         "on_progress": lambda p: log(f"  upload {p:.0%}"),
         "publish_at": publish_at,
         "notify_subscribers": bool(ch.notify_subscribers),

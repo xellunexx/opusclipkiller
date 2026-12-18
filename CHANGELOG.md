@@ -2,6 +2,46 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: where the archive has no picture that fits, one is generated
+
+- Operator, 2026-12-18: "как така програмата иска нещо, което не съществува?" ... "просто генерираме добра версия на
+  как би изглеждала подобна среда и точка" ... "Да, направи го" (with "synthetic: yes" on upload and an on-screen
+  label). Exoplanets have no photographs: the picture search walked dozens of NASA records for lines like "it rains
+  glass sideways", settled for shots that missed the line, and QC refused the video (6 x FOOTAGE_NO_MATCH).
+- **`studio/generate.py` (new):** one picture per prompt through the operator's Muapi CLI (stdin prompt, `flux-dev`,
+  768x1344), cached at `<cache>/generated/<hash>.png` so a re-render never pays twice. Measured: 7 s, $0.015.
+  `prompt_for(line, subject)`: photorealistic, plausible, no text, people, logos or spacecraft.
+- **`studio/footage.py`:** `_pick_shot` asks `generated_pick` whenever the search ends on a shot off the line, or on
+  none at all. The generated picture passes the same frame gate (safety, fit, subject); only a match replaces the
+  archive shot, which is then free again. It is recorded in the ledger's assets (source "generated", model, prompt).
+  `SHOT_BUDGET_SEC` 240 -> 60: with a generated picture as the stand-in, the search no longer needs 4 minutes.
+- **On screen:** `media.render_image_segment(..., badge=)` draws "ARTIST'S IMPRESSION" at the band's top left;
+  `cli.py` passes it for generated shots only (NASA stills stay unlabelled, as before).
+- **Upload:** `publish.has_generated(receipt)` sets `containsSyntheticMedia` (YouTube's altered-or-synthetic
+  disclosure); the description names generated shots on their own line, out of the NASA footage credit.
+- Not done: the "pick by shape" idea. The 59% sharp-coverage failure was one 6519x6258 NASA image (PIA00255); every
+  image shape measures 62.5%. The low reading likely comes from the noise test pattern averaging out when such a
+  large image is scaled down 6x, not from a blurry picture. Not measured on the real frame.
+- **Opt-in:** `_pick_shot(..., generate_missing=False)`; only the render (`cli.py` picture loop) passes True. The first
+  full-suite run after this change ERRORED 3 tests: `NoAssetTwice.test_nothing_unused_left_fails_instead_of_reusing`
+  reached a real Muapi generation (balance $8.453 -> $8.438, one picture) and two tests' fake picks had no `fit`. A
+  test can no longer spend credit.
+- Tests: `tests/test_studio_generated_shot.py` (8; all failed before the change: no module `studio.generate`, and the
+  opt-in test called `generate` once before `generate_missing` existed).
+
+## 2026-12-18: a clip that cannot win costs one frame, not every frame
+
+- Operator, 2026-12-18 ("Да, спри ги"): the male "hostile worlds" render took 107 min, 102 of them picture search,
+  and still failed QC (6 shots NO MATCH, sharp coverage 0.59). Measured split: 623 model questions at ~7 s (70%) and
+  2,365 remote frames at ~1 s (30%); 13 of 28 shots spent over 200 s. Cause: once a beat held a fallback, every further
+  candidate was still judged on every frame (one per 1.2 s, up to 3 questions each, ~12 per clip) even after its first
+  frame missed the line, though only a full match (every frame fits) could replace that fallback.
+- **`studio/footage.py` `_frames_ok(..., need_match=False)`:** with `need_match`, the gate returns "no_match" at the
+  first frame off the line, without the topic question or the remaining frames. `pick_for_beat` passes
+  `need_match=fallback is not None` for SVS clips, NASA videos and NASA images. Without a fallback nothing changes:
+  every frame is judged, so a fallback still has to show the subject.
+- Tests: `tests/test_studio_need_match.py` (2; the first failed before the change).
+
 ## 2026-12-18: the first shot no longer fetches 27 frames per clip before the model looks
 
 - Operator, 2026-12-18 ("Да, направи ги"): the "hostile worlds" renders were at beat 2 of 11 after 34 min. The first

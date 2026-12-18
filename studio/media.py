@@ -121,9 +121,11 @@ def render_video_segment(src: str, start: float, dur: float, out: Path, *, move:
          "-crf", "18", "-frames:v", str(frames), str(out)])
 
 
-def render_image_segment(img: Path, dur: float, out: Path, *, move: dict | None = None) -> None:
+def render_image_segment(img: Path, dur: float, out: Path, *, move: dict | None = None,
+                         badge: str | None = None) -> None:
     """A still with a slow push-in (or the camera move it is given). The still is first cropped to the band's shape
-    at twice its size, so zoompan keeps the aspect and the band is BAND_H tall like a video shot."""
+    at twice its size, so zoompan keeps the aspect and the band is BAND_H tall like a video shot. `badge`: a small
+    label at the band's top left (a generated picture says so: generate.BADGE)."""
     frames = frame_count(dur)
     z = zoom_expr(move, frames) or "min(1.0+0.0009*on,1.25)"
     zoom = (f"[0:v]scale={2 * W}:{2 * BAND_H}:force_original_aspect_ratio=increase,crop={2 * W}:{2 * BAND_H},"
@@ -131,10 +133,21 @@ def render_image_segment(img: Path, dur: float, out: Path, *, move: dict | None 
             f":d={frames}:s={W}x{BAND_H}:fps={FPS}[z];"
             f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=24:3,"
             f"eq=brightness=-0.08,fps={FPS}[bg];"
-            f"[bg][z]overlay=(W-w)/2:(H-h)/2:shortest=1,setsar=1,format=yuv420p[v]")
+            f"[bg][z]overlay=(W-w)/2:(H-h)/2:shortest=1,setsar=1"
+            + (_badge_text(badge, y=(H - BAND_H) // 2 + 16) if badge else "") + ",format=yuv420p[v]")
     run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", f"{dur + 1.0:.3f}", "-i", str(img), "-filter_complex",
          zoom, "-map", "[v]", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
          "-pix_fmt", "yuv420p", "-frames:v", str(frames), str(out)])
+
+
+def _badge_text(badge: str, *, y: int) -> str:
+    """drawtext for a small top-left label; only letters, digits, spaces, '-' and the typographic apostrophe pass."""
+    clean = re.sub(r"[^A-Z0-9 \u2019-]", "", badge.upper())[:32]
+    font = next((p.as_posix().replace(":", r"\:") for p in (Path("C:/Windows/Fonts/arialbd.ttf"),
+                                                            Path("C:/Windows/Fonts/arial.ttf")) if p.is_file()), None)
+    font_opt = f"fontfile='{font}':" if font else ""
+    return (f",drawtext={font_opt}text='{clean}':x=56:y={y}:fontsize=26:fontcolor=white@0.8:"
+            "box=1:boxcolor=black@0.45:boxborderw=8")
 
 
 def _gray_frame(src: str | Path, t: float, vf: str) -> "np.ndarray":

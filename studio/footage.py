@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import media, nasa, svs, vision
+from . import generate, media, nasa, svs, vision
 from .ledger import Ledger, utc_now
 from .rights import assess_nasa_record, assess_svs_record, record_sha256
 
@@ -109,7 +109,7 @@ def sample_times(start: float, dur: float) -> list[float]:
 
 
 def _frames_ok(src: str, start: float, dur: float, line: str | None = None, topic: str | None = None,
-               *, ledger: Ledger | None = None, asset_key: str | None = None
+               *, ledger: Ledger | None = None, asset_key: str | None = None, need_match: bool = False
                ) -> tuple[str, list[dict[str, Any]], list[bytes]]:
     """(status, checks, band frames). Every sampled frame must pass the safety gate (vision.check_frame); with a line,
     every frame is also judged against it on the band the viewer sees (vision.check_fit). status: "match" (every
@@ -118,7 +118,10 @@ def _frames_ok(src: str, start: float, dur: float, line: str | None = None, topi
     topic, or the shot is refused: a fallback may miss the sentence, never the subject (render 20261204T200034Z put
     an exoplanet volcano under "a massive star runs out of fuel").
     When `ledger` and `asset_key` are supplied, verdicts are cached in SQLite `frame_verdicts` by
-    `(asset_key, round(t, 1), prompt_hash)` so repeat evaluations make 0 Ollama HTTP requests."""
+    `(asset_key, round(t, 1), prompt_hash)` so repeat evaluations make 0 Ollama HTTP requests.
+    need_match (the caller already holds a fallback, so only a match can be used): stop at the first frame off the
+    line with "no_match", without the topic question or the remaining frames (2026-12-18: a hopeless clip cost ~12
+    model questions, now 2)."""
     safety_hash = vision.prompt_hash(vision.PROMPT)
     fit_hash = vision.prompt_hash(f"fit:{line}") if line else ""
     topic_hash = vision.prompt_hash(f"fit:{topic}") if topic else ""
@@ -185,6 +188,8 @@ def _frames_ok(src: str, start: float, dur: float, line: str | None = None, topi
                 if not res["fit"].get("fallback_ok"):
                     return "refused", checks, bands
                 if not res["fit"].get("ok"):
+                    if need_match:
+                        return "no_match", checks, bands
                     if topic:
                         cached_topic = (
                             ledger.get_frame_verdict(asset_key, t_bucket, topic_hash) if (ledger and asset_key) else None
@@ -453,7 +458,8 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
             for start in starts:
                 if halted():
                     break
-                status, checks, bands = _frames_ok(url, start, dur, line, topic, ledger=ledger, asset_key=key)
+                status, checks, bands = _frames_ok(url, start, dur, line, topic, ledger=ledger, asset_key=key,
+                                                   need_match=fallback is not None)
                 if status == "refused":
                     log(f"  frame gate refused SVS {rec.get('svs_id')} @{start:.1f}s: {checks[-1]}")
                     continue
@@ -530,7 +536,8 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                 for start in starts:
                     if halted():
                         break
-                    status, checks, bands = _frames_ok(url, start, dur, line, topic, ledger=ledger, asset_key=key)
+                    status, checks, bands = _frames_ok(url, start, dur, line, topic, ledger=ledger, asset_key=key,
+                                                   need_match=fallback is not None)
                     if status == "refused":
                         log(f"  frame gate refused {rec.get('nasa_id')} @{start:.1f}s: {checks[-1]}")
                         continue
@@ -559,7 +566,8 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                 local = cache / f"{rec.get('nasa_id')}{Path(url).suffix}"
                 if not local.exists():
                     _retry(nasa.download, url, local)
-                status, checks, bands = _frames_ok(str(local), 0.0, 0.0, line, topic, ledger=ledger, asset_key=key)
+                status, checks, bands = _frames_ok(str(local), 0.0, 0.0, line, topic, ledger=ledger, asset_key=key,
+                                                   need_match=fallback is not None)
                 if status == "refused":
                     log(f"  frame gate refused image {rec.get('nasa_id')}: {checks[-1]}")
                     continue
@@ -661,7 +669,7 @@ def pick_shot(query: str, dur: float, *, log, **kw) -> tuple[Pick, str]:
 # passes, because when nothing fit the line the picker walked every other query of the Short before settling for the
 # safe shot it had judged in the first minute. Past SHOT_BUDGET_SEC, with such a safe shot in hand, it settles for it;
 # with none, the search ends at SHOT_HARD_CAP_SEC (the slowest good shot measured took 1,188 s: 93 frames fetched).
-SHOT_BUDGET_SEC = 240.0
+SHOT_BUDGET_SEC = 60.0   # 240 until 2026-12-18; a generated picture now stands in when nothing fits
 SHOT_HARD_CAP_SEC = 1800.0
 
 
@@ -670,8 +678,11 @@ class _OutOfTime(Exception):
 
 
 def _pick_shot(query: str, dur: float, *, ledger: Ledger, used: set[str], log, seen_hashes: list[int] | None = None,
-               asset_counts: dict[str, int] | None = None, clock=time.monotonic, **kw) -> tuple[Pick, str]:
-    """_cascade within a time budget (SHOT_BUDGET_SEC, SHOT_HARD_CAP_SEC)."""
+               asset_counts: dict[str, int] | None = None, clock=time.monotonic, generate_missing: bool = False,
+               **kw) -> tuple[Pick, str]:
+    """_cascade within a time budget (SHOT_BUDGET_SEC, SHOT_HARD_CAP_SEC). `generate_missing` (the render sets it):
+    a shot off the line, or none at all, is replaced by a generated picture (generated_pick). Off by default, so
+    nothing but a render ever pays for a picture (2026-12-18: a test that left it on spent one real generation)."""
     t0, reserve = clock(), {}
 
     def out_of_time() -> bool:
@@ -683,21 +694,78 @@ def _pick_shot(query: str, dur: float, *, ledger: Ledger, used: set[str], log, s
             raise _OutOfTime
         return pick_for_beat(q, d, stop=out_of_time, reserve=reserve, **a)
 
+    def instead(pick: Pick | None, q: str) -> tuple[Pick, str]:
+        """A generated picture in place of a shot that misses the line (or of none at all)."""
+        line = kw.get("line")
+        if not generate_missing or not line or (pick is not None and pick.fit != "no_match"):
+            if pick is None:
+                raise LookupError(f"no cleared footage for query {query!r}")
+            return pick, q
+        gen = generated_pick(line, query, dur, ledger=ledger, cache=kw["cache"], log=log)
+        if gen is None:
+            if pick is None:
+                raise LookupError(f"no cleared footage for query {query!r}, and no picture could be generated")
+            return pick, q
+        if pick is not None:
+            used.discard(pick.asset_key)
+            if asset_counts is not None and asset_counts.get(pick.asset_key):
+                asset_counts[pick.asset_key] -= 1
+                if not asset_counts[pick.asset_key]:
+                    del asset_counts[pick.asset_key]
+        used.add(gen.asset_key)
+        if asset_counts is not None:
+            asset_counts[gen.asset_key] = asset_counts.get(gen.asset_key, 0) + 1
+        return gen, query
+
     try:
-        return _cascade(query, dur, attempt=attempt, ledger=ledger, used=used, log=log, seen_hashes=seen_hashes,
-                        asset_counts=asset_counts, **kw)
+        return instead(*_cascade(query, dur, attempt=attempt, ledger=ledger, used=used, log=log,
+                                 seen_hashes=seen_hashes, asset_counts=asset_counts, **kw))
+    except LookupError:
+        return instead(None, query)
     except _OutOfTime:
         if "fb" not in reserve:
-            raise LookupError(f"no cleared footage for query {query!r} within {SHOT_HARD_CAP_SEC:.0f}s") from None
+            return instead(None, query)
     pick, rec, verdict, local, sha, src = reserve["fb"]
     q = reserve["q"]
-    log(f"  out of time ({clock() - t0:.0f}s): NO MATCH for the line, using the safe shot "
+    log(f"  out of time ({clock() - t0:.0f}s): NO MATCH for the line, safe shot "
         f"{rec.get('nasa_id') or rec.get('svs_id')} from {q!r}")
     _remember(ledger, rec, verdict, pick.url, local, sha, source=src)
     used.add(pick.asset_key)
     if asset_counts is not None:
         asset_counts[pick.asset_key] = asset_counts.get(pick.asset_key, 0) + 1
-    return pick, q
+    return instead(pick, q)
+
+
+def generated_pick(line: str, subject: str, dur: float, *, ledger: Ledger, cache: Path, log) -> Pick | None:
+    """A picture generated for `line` (generate.py), judged by the same frame gate as archive footage; None when it
+    cannot be made or the gate does not call it a match. Recorded in the ledger's assets like any other picture."""
+    prompt = generate.prompt_for(line, subject)
+    try:
+        local = generate.generate(prompt, Path(cache))
+    except Exception as exc:
+        log(f"  no picture generated: {str(exc)[:160]}")
+        return None
+    key = f"generated:{local.stem}"
+    status, checks, bands = _frames_ok(str(local), 0.0, 0.0, line, subject, ledger=ledger, asset_key=key)
+    if status != "match":
+        log(f"  generated picture {local.stem} not used: frame gate says {status} ({checks[-1] if checks else ''})")
+        return None
+    from PIL import Image
+    with Image.open(local) as im:
+        w, h = im.size
+    rec = {"source": "generated", "model": generate.MODEL, "prompt": prompt, "media_type": "image",
+           "title": f"Artist’s impression: {subject}"}
+    sha = media.sha256_file(local)
+    ledger.record_asset({
+        "asset_key": key, "source": "generated", "source_id": local.stem, "media_type": "image",
+        "title": rec["title"], "record_json": json.dumps(rec, ensure_ascii=False), "record_sha256": record_sha256(rec),
+        "verdict": "CLEARED", "reason": f"generated for this channel (Muapi {generate.MODEL})",
+        "asset_url": f"muapi:{generate.MODEL}", "local_path": str(local), "file_sha256": sha, "checked_at": utc_now(),
+    })
+    log(f"  generated picture for the line: {local.stem} ({generate.MODEL})")
+    return Pick(key, "image", f"muapi:{generate.MODEL}", 0.0, dur, rec["title"], record_sha256(rec), checks,
+                str(local), src_w=w, src_h=h, fit="match",
+                last_look=media.look_features(bands[-1]) if bands else None, provenance_badge=generate.BADGE)
 
 
 def _cascade(query: str, dur: float, *, attempt, others: list[str], ledger: Ledger, used: set[str], cache: Path,
