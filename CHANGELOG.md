@@ -2,6 +2,21 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the classroom film is on Ghostfaceos (private hold): 2-cVkA8JfYs
+
+- Operator, 2026-12-18: "upload the classroom + title + description + thumbnail"; approved the metadata as shown and
+  "Now, private hold". The live checkout was busy with the other session's renders (no merge under a running render),
+  so this branch's code ran against the live data with explicit paths (ledger `C:\Users\ochak\creator-tools\
+  studio_data\ledger.sqlite3`, renders beside it); nothing in the upload path reads `config.DATA`.
+- Import: render `mode_b-zoom-out-classroom-20261218T204349Z`, QC_PASSED, 15 claims proven by 11 NASA facts; thumbnail
+  identical to the approved one (sha256 c1571c61…). Preview: no problems, 2101 units, 5892 left.
+- Upload: video `2-cVkA8JfYs`, private, PRIVATE_HOLD (cadence skipped: hold + force), captions attached.
+- Refused by YouTube (403): the custom thumbnail, "The authenticated user doesn't have permissions to upload and set
+  custom video thumbnails." (retried once to read the full message; the token has youtube.force-ssl, so it is the
+  channel's own permission, not the scope); and the ask comment ("insufficient permissions"; not retried).
+- Checked safe for the live code that has not merged this branch: its sweep reads only PRIVATE_SOAKING rows; its
+  experiments report skips the unknown length arm "LONG".
+
 ## 2026-12-18: the board's Ask Studio tab: a pasted note becomes a fix of the live title, a wish for the writers, or nothing
 
 - Operator, 2026-12-18: "искам да има таб ASK STUDIO където аз всяко видео да мога да въвеждам коментарите на аск
