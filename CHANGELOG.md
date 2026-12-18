@@ -2,6 +2,33 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the classroom path, a finished 16:9 classroom film becomes a render that uploads through the same gates
+
+- Operator, 2026-12-18: "дяволски мн харесвам училищната стая -=> да се качи в канала със описание, thumbnail и т.н.";
+  on the evidence gate: "Prove every number (Recommended)"; on scope: "Film now, engine later (Recommended)". Phase 3 of 6.
+- **`studio/classroom.py`** (new). `engine_texts` reads what the film shows from the engine that rendered it (the
+  timeline's subtitles and every string literal passed to `text()`). `verify` checks every claim: its fact's quote must
+  be 1-3 whole sentences of the fetched page (`sources.find_quote`, the Shorts' own matcher) and must say the claimed
+  number; a lower bound on screen ("over four years", ">100,000") needs a larger number, or the same number the quote
+  also calls a lower bound; a bare "billions" must be the quote's own word; a number that is not a claim needs an
+  exemption with a reason; any number on screen with no matching claim fails (`NUMBER_UNCLAIMED`). `qc_problems` is
+  the 16:9 profile (1920x1080, 60 fps, 30 s-10 min, -16.5..-11.5 LUFS, true peak <= -1 dBTP, Rec.709 tags, audio).
+  `import_film` copies the film and its engine source into a render folder with script.json, captions.srt,
+  thumbnail.jpg (a chosen frame, optional words), receipt.json and checkpoint.json, and records `QC_PASSED` only when
+  QC and evidence both pass. `build_snippet` writes a long-video description (no `#shorts`): the operator's text, each
+  source URL, credits that say the teacher and students are fictional.
+- **`publish.publish_render`**: a classroom render is proven by `classroom.evidence_ok` (texts sha included) instead
+  of the v3 Shorts receipt and has no expanded.json; every other gate is unchanged (halt, sha of video and script,
+  one upload per render, topic, cadence, `verify()`, private). Experiments record it as `classroom` / `LONG`.
+  `sweep_channel` accepts the same proof, so a scheduled classroom upload is not held forever.
+- **`studio classroom-import`**: `--channel --video --source --claims --topic --thumb-at --thumb-text`; pages are
+  fetched with the channel's `source_domains` allowlist.
+- Measured on the real film (`zoom-out.mp4`, worktree ledger copy): QC 1920x1080, 60 fps, 153.117 s, -15.6 LUFS,
+  -1.1 dBTP, bt709; 15 claims (12 quoted from 11 NASA sentences on 7 pages, 3 exempt with reasons), all proven.
+- Not changed: the Shorts evidence gate, `build_snippet` for Shorts, the render pipeline. Not built (operator chose
+  later): a general classroom scene engine that writes a new film for any topic, and its path selector in the Room.
+- Tests: `tests/test_studio_classroom.py` (12 tests; all failed before the change: the module did not exist).
+
 ## 2026-12-18: the Room shows every proposed hook and every retention method, and takes a verdict on each part
 
 - Operator, 2026-12-18: "искам да виждам всички предложени куки, вида им, кога, защо, искам да виждам как е взета

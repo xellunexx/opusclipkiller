@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import media
+from . import classroom, media
 from .config import Channel
 from .ledger import Ledger, utc_now
 from .script import MAX_DESC_BYTES
@@ -376,16 +376,22 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         raise Refused("video bytes changed since QC")
     work = path.parent
     receipt = json.loads(r["receipt_json"])
-    if not evidence_ok(receipt):  # before parsing anything of the render
+    long_form = receipt.get("path") == "classroom"
+    if not long_form and not evidence_ok(receipt):  # before parsing anything of the render
         raise Refused("render has no passing v3 evidence receipt; render the topic again with the current gate")
     raw_script = (work / "script.json").read_bytes()
     if hashlib.sha256(raw_script).hexdigest() != r["script_sha256"]:
         raise Refused("script.json changed since the render; its title/description/facts were never checked")
-    exp_path = work / "expanded.json"
-    exp_bytes = exp_path.read_bytes() if exp_path.exists() else b""
-    if hashlib.sha256(exp_bytes).hexdigest() != receipt["evidence"]["expanded_sha256"]:
-        raise Refused("EXPANDED_SHA_MISMATCH: expanded.json is not the one the render was proven with")
-    expanded = json.loads(exp_bytes)
+    if long_form:  # the classroom path proves its own texts (studio/classroom.py) and has no expanded.json
+        expanded = json.loads(raw_script)
+        if not classroom.evidence_ok(receipt, expanded):
+            raise Refused("classroom render: a number on screen is not proven by its quoted source")
+    else:
+        exp_path = work / "expanded.json"
+        exp_bytes = exp_path.read_bytes() if exp_path.exists() else b""
+        if hashlib.sha256(exp_bytes).hexdigest() != receipt["evidence"]["expanded_sha256"]:
+            raise Refused("EXPANDED_SHA_MISMATCH: expanded.json is not the one the render was proven with")
+        expanded = json.loads(exp_bytes)
 
     upload_id = f"up-{uuid.uuid4().hex[:12]}"
     owner = f"{os.getpid()}-{uuid.uuid4().hex[:8]}"
@@ -429,7 +435,7 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
     try:
         api = ChannelAPI(name, ch, ledger)
         pinned = api.verify()
-        snippet = build_snippet(expanded, receipt, ch)
+        snippet = classroom.build_snippet(expanded, receipt, ch) if long_form else build_snippet(expanded, receipt, ch)
     except BaseException:
         _set("RELEASED_BEFORE_UPLOAD")
         raise
@@ -513,7 +519,9 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         dur_mode = raw_sdoc.get("duration_mode") or "standard"
         bp_id = raw_sdoc.get("blueprint_id")
         pic_fmt = "flight" if receipt.get("flight") else "ladder" if receipt.get("ladder") else "compare" if raw_sdoc.get("compare") else "footage"
-        if dur_mode == "deep_70s" or dur_v >= 58.0:
+        if long_form:
+            pic_fmt, len_arm = "classroom", "LONG"
+        elif dur_mode == "deep_70s" or dur_v >= 58.0:
             len_arm = "DEEP_70S"
         elif dur_v and dur_v <= 36.0:
             len_arm = "SHORT"
@@ -733,7 +741,8 @@ def sweep_channel(name: str, ch: Channel, ledger: Ledger, *, dry_run: bool, log=
     report = []
     for r in rows:
         rr = ledger.get_render(r["render_id"])
-        if rr is None or not evidence_ok(json.loads(rr["receipt_json"])):
+        rec = json.loads(rr["receipt_json"]) if rr is not None else {}
+        if rr is None or not (classroom.evidence_ok(rec) if rec.get("path") == "classroom" else evidence_ok(rec)):
             # made before the evidence gate (or it failed): never public until `studio recheck` proves it
             report.append({"video_id": r["video_id"], "action": "hold_no_evidence", "render_id": r["render_id"]})
             continue

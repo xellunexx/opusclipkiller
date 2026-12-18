@@ -1221,6 +1221,21 @@ def cmd_thumbnail(a: argparse.Namespace) -> int:
     return _out(res)
 
 
+def cmd_classroom_import(a: argparse.Namespace) -> int:
+    """A finished classroom film becomes a render: QC (16:9 profile) and every number on screen proven by its quote."""
+    from . import classroom, sources
+
+    ch, ledger = channel(a.channel), Ledger()
+    claims = json.loads(Path(a.claims).read_text(encoding="utf-8"))
+    res = classroom.import_film(
+        ledger, a.channel, video=Path(a.video), source=Path(a.source),
+        claims_doc={"facts": claims["facts"], "claims": claims["claims"]}, surfaces=claims["surfaces"],
+        topic_key=a.topic, renders_dir=DATA / "renders",
+        fetch=lambda url: sources.fetch_page(ledger, url, allowed_domains=ch.source_domains),
+        thumb_at=a.thumb_at, thumb_text=a.thumb_text)
+    return _out(res)
+
+
 def cmd_publish(a: argparse.Namespace) -> int:
     from .publish import Refused, publish_render
 
@@ -1926,6 +1941,15 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--hold", action="store_true",
                     help="keep it private: no scheduled publish time, and the sweep never makes it public")
     pu.set_defaults(fn=cmd_publish)
+    ci = sub.add_parser("classroom-import", help="make a render of a finished 16:9 classroom film (QC + every number proven)")
+    ci.add_argument("--channel", required=True)
+    ci.add_argument("--video", required=True, help="the finished film (.mp4)")
+    ci.add_argument("--source", required=True, help="the engine folder that rendered it (timeline.py, film.py)")
+    ci.add_argument("--claims", required=True, help="JSON: facts (url + exact quote), claims, surfaces (title, description, tags)")
+    ci.add_argument("--topic", required=True, help="topic key, e.g. zoom-out-classroom")
+    ci.add_argument("--thumb-at", type=float, default=0.0, help="second of the film the thumbnail is taken from")
+    ci.add_argument("--thumb-text", default="", help="words set large on the thumbnail (optional)")
+    ci.set_defaults(fn=cmd_classroom_import)
     th = sub.add_parser("thumbnail", help="remake a render's thumbnail.jpg (no re-render); --upload sends it to its video")
     th.add_argument("--channel", default="mode_b")
     th.add_argument("--render", required=True)
