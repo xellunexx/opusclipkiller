@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import media
+from . import classroom, media
 from .config import Channel
 from .ledger import Ledger, utc_now
 from .script import MAX_DESC_BYTES
@@ -373,10 +373,48 @@ def next_slot(ledger: Ledger, name: str, ch: Channel, *, now: datetime | None = 
         return _slot(con, name, ch, now)
 
 
-def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, log=print, force: bool = False,
-                   hold: bool = False) -> dict[str, Any]:
-    """hold=True: the operator keeps it private. No scheduled publish time, and status PRIVATE_HOLD, which the
-    sweep never publishes; only the operator makes it public (sync then reconciles it to PUBLIC_MANUAL)."""
+OPERATOR_KEYS = ("title", "description", "ask")
+# what one board upload spends: channels.list (verify) + videos.insert + captions.insert + thumbnails.set + comment
+UPLOAD_UNITS = 1 + 1600 + 400 + 50 + 50
+
+
+def _strings(x: Any) -> Iterable[str]:
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from _strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _strings(v)
+
+
+def operator_surfaces(expanded: dict[str, Any], surfaces: dict[str, Any] | None) -> tuple[dict[str, Any], str | None]:
+    """The operator's own title, description and question (the board's upload form) in place of the writer's. A number
+    that the proven texts never said is refused: numbers are quoted or computed, never typed (evidence gate v3).
+    Returns the texts to publish and the sha256 of the operator's fields (None when there are none)."""
+    if not surfaces:
+        return expanded, None
+    extra = sorted(set(surfaces) - set(OPERATOR_KEYS))
+    if extra:
+        raise Refused(f"OPERATOR_FIELDS:{extra}: only {list(OPERATOR_KEYS)} can be edited")
+    clean = {k: str(v).strip() for k, v in surfaces.items() if v is not None}
+
+    def key(s: str) -> str:
+        return re.sub(r"\s+", " ", s.strip().lower())
+
+    proven = {key(n["says"]) for s in _strings(expanded) for n in classroom.numbers_in(s)}
+    typed = [n["says"] for v in clean.values() for n in classroom.numbers_in(v) if key(n["says"]) not in proven]
+    if typed:
+        raise Refused(f"OPERATOR_NUMBER_UNPROVEN:{typed}: a number in the title, description or question must be one "
+                      "the checked script already says")
+    out = json.loads(json.dumps(expanded))
+    out.setdefault("surfaces", {}).update(clean)
+    return out, hashlib.sha256(json.dumps(clean, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _load(name: str, ch: Channel, ledger: Ledger, render_id: str, surfaces: dict[str, Any] | None = None):
+    """Everything an upload reads from the render, after its proofs are checked; raises Refused otherwise."""
     if ledger.get_halt(name):
         raise Refused(f"{name!r} is halted: {dict(ledger.get_halt(name))}")
     r = ledger.get_render(render_id)
@@ -387,44 +425,114 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         raise Refused("video bytes changed since QC")
     work = path.parent
     receipt = json.loads(r["receipt_json"])
-    if not evidence_ok(receipt):  # before parsing anything of the render
+    long_form = receipt.get("path") == "classroom"
+    if not long_form and not evidence_ok(receipt):  # before parsing anything of the render
         raise Refused("render has no passing v3 evidence receipt; render the topic again with the current gate")
     raw_script = (work / "script.json").read_bytes()
     if hashlib.sha256(raw_script).hexdigest() != r["script_sha256"]:
         raise Refused("script.json changed since the render; its title/description/facts were never checked")
-    exp_path = work / "expanded.json"
-    exp_bytes = exp_path.read_bytes() if exp_path.exists() else b""
-    if hashlib.sha256(exp_bytes).hexdigest() != receipt["evidence"]["expanded_sha256"]:
-        raise Refused("EXPANDED_SHA_MISMATCH: expanded.json is not the one the render was proven with")
-    expanded = json.loads(exp_bytes)
+    if long_form:  # the classroom path proves its own texts (studio/classroom.py) and has no expanded.json
+        expanded = json.loads(raw_script)
+        if not classroom.evidence_ok(receipt, expanded):
+            raise Refused("classroom render: a number on screen is not proven by its quoted source")
+    else:
+        exp_path = work / "expanded.json"
+        exp_bytes = exp_path.read_bytes() if exp_path.exists() else b""
+        if hashlib.sha256(exp_bytes).hexdigest() != receipt["evidence"]["expanded_sha256"]:
+            raise Refused("EXPANDED_SHA_MISMATCH: expanded.json is not the one the render was proven with")
+        expanded = json.loads(exp_bytes)
+    expanded, op_sha = operator_surfaces(expanded, surfaces)
+    return r, path, work, receipt, long_form, expanded, op_sha
+
+
+def _snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel, long_form: bool) -> dict[str, Any]:
+    return classroom.build_snippet(expanded, receipt, ch) if long_form else build_snippet(expanded, receipt, ch)
+
+
+def _claim_problems(con: sqlite3.Connection, name: str, ch: Channel, r: sqlite3.Row, *, force: bool,
+                    hold: bool) -> list[str]:
+    """Why this render may not take an upload row now (empty: it may). One list for the upload and its preview."""
+    out = []
+    if con.execute("SELECT 1 FROM halts WHERE channel=?", (name,)).fetchone():
+        out.append(f"{name!r} is halted")
+    if con.execute("SELECT 1 FROM uploads WHERE render_id=?", (r["render_id"],)).fetchone():
+        out.append("this render already has an upload row")
+    # operator 2026-12-18: --hold --force may upload a new version of a topic whose earlier uploads are all still
+    # private (PRIVATE_HOLD); a topic seen in public, or any other publish, stays refused
+    allowed = ("RELEASED_BEFORE_UPLOAD", "PRIVATE_HOLD") if (force and hold) else ("RELEASED_BEFORE_UPLOAD",)
+    if con.execute(
+        "SELECT 1 FROM uploads u JOIN renders r2 ON r2.render_id=u.render_id "
+        f"WHERE u.channel=? AND r2.topic_key=? AND u.status NOT IN ({','.join('?' * len(allowed))})",
+        (name, r["topic_key"], *allowed),
+    ).fetchone():
+        out.append(f"TOPIC_ALREADY_UPLOADED:{r['topic_key']} already published or pending on {name!r}")
+    if not force:
+        since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        n = con.execute("SELECT COUNT(*) FROM uploads WHERE channel=? AND claimed_at>=? "
+                        "AND status<>'RELEASED_BEFORE_UPLOAD'", (name, since)).fetchone()[0]
+        if n >= ch.daily_cap:
+            out.append(f"daily cap reached ({n}/{ch.daily_cap})")
+        slot = _slot(con, name, ch)
+        if not slot["due"]:
+            out.append(f"MIN_GAP: last upload claimed {slot['last_claimed_at']}; next allowed at "
+                       f"{slot['next_due_at']} (min_gap_hours={ch.min_gap_hours:g})")
+    return out
+
+
+def _publish_at(ledger: Ledger, name: str, ch: Channel, hold: bool) -> str | None:
+    if ch.soak_mode != "scheduled_publish_at" or hold:
+        return None
+    target_hour = 20 if ch.schedule_peak_hour_utc is None else ch.schedule_peak_hour_utc
+    with ledger.connect() as con:
+        occupied = [row[0] for row in con.execute(
+            "SELECT published_at FROM uploads WHERE channel=? AND status='PRIVATE_SOAKING' AND published_at IS NOT NULL",
+            (name,)).fetchall() if row[0]]
+    return next_peak_publish_at(datetime.now(timezone.utc), min_soak_hours=ch.soak_hours, target_hour_utc=target_hour,
+                                occupied_isos=occupied)
+
+
+def preview(name: str, ch: Channel, ledger: Ledger, render_id: str, *, surfaces: dict[str, Any] | None = None,
+            hold: bool = False, force: bool = False) -> dict[str, Any]:
+    """What an upload of this render would send, and every gate it would meet: no API call, nothing written. The
+    channel link itself (verify()) is checked only by the upload, or by the board's own check button."""
+    try:
+        r, _path, work, receipt, long_form, expanded, op_sha = _load(name, ch, ledger, render_id, surfaces)
+    except Refused as exc:  # nothing else about the upload is known yet: the page shows this reason alone
+        return {"ok": False, "refused": True, "problems": [str(exc)]}
+    problems: list[str] = []
+    snippet = None
+    try:
+        snippet = _snippet(expanded, receipt, ch, long_form)
+    except Exception as exc:  # a too-long description, an unexpanded placeholder: shown, not raised
+        problems.append(f"{type(exc).__name__}: {exc}")
+    with ledger.connect() as con:
+        problems += _claim_problems(con, name, ch, r, force=force, hold=hold)
+    pin = ledger.get_pin(name)
+    if pin is None:
+        problems.append(f"NO_PIN: {name!r} is not bound to a YouTube channel (studio bind)")
+    title = (snippet or {}).get("title") or (expanded.get("surfaces") or {}).get("title") or ""
+    return {"ok": not problems, "problems": problems, "snippet": snippet, "lint": lint_title(title),
+            "long_form": long_form, "hold": hold, "publish_at": _publish_at(ledger, name, ch, hold),
+            "units": UPLOAD_UNITS, "operator_surfaces_sha256": op_sha,
+            "surfaces": {k: (expanded.get("surfaces") or {}).get(k) or "" for k in OPERATOR_KEYS},
+            "has": {"thumbnail": (work / "thumbnail.jpg").is_file(), "captions": (work / "captions.srt").is_file()},
+            "channel": {"id": pin["channel_id"], "title": pin["channel_title"]} if pin is not None else None}
+
+
+def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, log=print, force: bool = False,
+                   hold: bool = False, surfaces: dict[str, Any] | None = None) -> dict[str, Any]:
+    """hold=True: the operator keeps it private. No scheduled publish time, and status PRIVATE_HOLD, which the
+    sweep never publishes; only the operator makes it public (sync then reconciles it to PUBLIC_MANUAL).
+    surfaces: the operator's own title/description/question (operator_surfaces); kept in surfaces_operator.json."""
+    r, path, work, receipt, long_form, expanded, op_sha = _load(name, ch, ledger, render_id, surfaces)
 
     upload_id = f"up-{uuid.uuid4().hex[:12]}"
     owner = f"{os.getpid()}-{uuid.uuid4().hex[:8]}"
-    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
     with ledger.connect(immediate=True) as con:
-        if con.execute("SELECT 1 FROM halts WHERE channel=?", (name,)).fetchone():
-            raise Refused(f"{name!r} is halted")
-        if con.execute("SELECT 1 FROM uploads WHERE render_id=?", (render_id,)).fetchone():
-            raise Refused("this render already has an upload row")
-        # operator 2026-12-18: --hold --force may upload a new version of a topic whose earlier uploads are all still
-        # private (PRIVATE_HOLD); a topic seen in public, or any other publish, stays refused
-        allowed = ("RELEASED_BEFORE_UPLOAD", "PRIVATE_HOLD") if (force and hold) else ("RELEASED_BEFORE_UPLOAD",)
-        if con.execute(
-            "SELECT 1 FROM uploads u JOIN renders r2 ON r2.render_id=u.render_id "
-            f"WHERE u.channel=? AND r2.topic_key=? AND u.status NOT IN ({','.join('?' * len(allowed))})",
-            (name, r["topic_key"], *allowed),
-        ).fetchone():
-            raise Refused(f"TOPIC_ALREADY_UPLOADED:{r['topic_key']} already published or pending on {name!r}")
-        if not force:
-            n = con.execute("SELECT COUNT(*) FROM uploads WHERE channel=? AND claimed_at>=? "
-                            "AND status<>'RELEASED_BEFORE_UPLOAD'", (name, since)).fetchone()[0]
-            if n >= ch.daily_cap:
-                raise Refused(f"daily cap reached ({n}/{ch.daily_cap})")
-            slot = _slot(con, name, ch)
-            if not slot["due"]:
-                raise Refused(f"MIN_GAP: last upload claimed {slot['last_claimed_at']}; next allowed at "
-                              f"{slot['next_due_at']} (min_gap_hours={ch.min_gap_hours:g})")
-        else:
+        problems = _claim_problems(con, name, ch, r, force=force, hold=hold)
+        if problems:
+            raise Refused(problems[0])
+        if force:
             log(f"  force override: bypassing cadence checks (daily_cap={ch.daily_cap}, min_gap_hours={ch.min_gap_hours:g})")
         con.execute("INSERT INTO uploads(upload_id, render_id, channel, status, claim_owner, claimed_at) "
                     "VALUES(?,?,?,?,?,?)", (upload_id, render_id, name, "UPLOADING", owner, utc_now()))
@@ -440,28 +548,16 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
     try:
         api = ChannelAPI(name, ch, ledger)
         pinned = api.verify()
-        snippet = build_snippet(expanded, receipt, ch)
+        snippet = _snippet(expanded, receipt, ch, long_form)
+        if op_sha:
+            (work / "surfaces_operator.json").write_text(json.dumps(
+                {"upload_id": upload_id, "sha256": op_sha, "at": utc_now(),
+                 "surfaces": {k: (expanded.get("surfaces") or {}).get(k) for k in OPERATOR_KEYS if k in (surfaces or {})}},
+                ensure_ascii=False, indent=1), encoding="utf-8")
     except BaseException:
         _set("RELEASED_BEFORE_UPLOAD")
         raise
-    publish_at: str | None = None
-    if ch.soak_mode == "scheduled_publish_at" and not hold:
-        target_hour = 20 if ch.schedule_peak_hour_utc is None else ch.schedule_peak_hour_utc
-        with ledger.connect() as con:
-            occupied = [
-                row[0]
-                for row in con.execute(
-                    "SELECT published_at FROM uploads WHERE channel=? AND status='PRIVATE_SOAKING' AND published_at IS NOT NULL",
-                    (name,),
-                ).fetchall()
-                if row[0]
-            ]
-        publish_at = next_peak_publish_at(
-            datetime.now(timezone.utc),
-            min_soak_hours=ch.soak_hours,
-            target_hour_utc=target_hour,
-            occupied_isos=occupied,
-        )
+    publish_at = _publish_at(ledger, name, ch, hold)
     insert_kw: dict[str, Any] = {
         "synthetic": has_generated(receipt),   # YouTube's altered-or-synthetic disclosure (2026-12-18)
         "on_progress": lambda p: log(f"  upload {p:.0%}"),
@@ -525,7 +621,9 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         dur_mode = raw_sdoc.get("duration_mode") or "standard"
         bp_id = raw_sdoc.get("blueprint_id")
         pic_fmt = "flight" if receipt.get("flight") else "ladder" if receipt.get("ladder") else "compare" if raw_sdoc.get("compare") else "footage"
-        if dur_mode == "deep_70s" or dur_v >= 58.0:
+        if long_form:
+            pic_fmt, len_arm = "classroom", "LONG"
+        elif dur_mode == "deep_70s" or dur_v >= 58.0:
             len_arm = "DEEP_70S"
         elif dur_v and dur_v <= 36.0:
             len_arm = "SHORT"
@@ -574,6 +672,8 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         out["related_video_id"] = ch.related_video_id
     if publish_at is not None:
         out["publish_at"] = publish_at
+    if op_sha:
+        out["operator_surfaces_sha256"] = op_sha
     return out
 
 
@@ -745,7 +845,8 @@ def sweep_channel(name: str, ch: Channel, ledger: Ledger, *, dry_run: bool, log=
     report = []
     for r in rows:
         rr = ledger.get_render(r["render_id"])
-        if rr is None or not evidence_ok(json.loads(rr["receipt_json"])):
+        rec = json.loads(rr["receipt_json"]) if rr is not None else {}
+        if rr is None or not (classroom.evidence_ok(rec) if rec.get("path") == "classroom" else evidence_ok(rec)):
             # made before the evidence gate (or it failed): never public until `studio recheck` proves it
             report.append({"video_id": r["video_id"], "action": "hold_no_evidence", "render_id": r["render_id"]})
             continue

@@ -182,21 +182,27 @@ def _poll(feeds, http_get, ledger) -> list[radar.RadarItem]:
     return [it for s in per_source for it in s]
 
 
-def newest_first(items: list[radar.RadarItem]) -> list[radar.RadarItem]:
-    """Each source's freshest story first (undated last, in feed order), then the sources take turns, so one busy
-    feed cannot fill a run."""
+def parse_published(raw: Any):
+    """A feed's date (RFC 822 or ISO) as an aware datetime, or None when it has none or it cannot be read."""
     from datetime import datetime, timezone
     from email.utils import parsedate_to_datetime
 
+    raw = str(raw or "").strip()
+    for parse in (parsedate_to_datetime, lambda x: datetime.fromisoformat(x.replace("Z", "+00:00"))):
+        try:
+            d = parse(raw)
+            return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError, IndexError):
+            continue
+    return None
+
+
+def newest_first(items: list[radar.RadarItem]) -> list[radar.RadarItem]:
+    """Each source's freshest story first (undated last, in feed order), then the sources take turns, so one busy
+    feed cannot fill a run."""
     def ts(it: radar.RadarItem) -> float:
-        raw = (it.published or "").strip()
-        for parse in (parsedate_to_datetime, lambda x: datetime.fromisoformat(x.replace("Z", "+00:00"))):
-            try:
-                d = parse(raw)
-                return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
-            except (TypeError, ValueError, IndexError):
-                continue
-        return float("-inf")
+        d = parse_published(it.published)
+        return d.timestamp() if d else float("-inf")
 
     groups: dict[str, list[radar.RadarItem]] = {}
     for it in items:
@@ -272,7 +278,7 @@ def run(ledger: Ledger, runner, *, feeds=radar.RADAR_FEEDS, domains: dict | None
             hound_store.event(ledger, "hound", "error", item.url, title=item.title, reason=f"{type(exc).__name__}: {exc}"[:400])
             return None
         card.update(kind="hound", sources=[{"title": item.title, "url": item.url, "feed": item.source_label}],
-                    primary_urls=primaries, published=item.published)
+                    primary_urls=primaries, published=item.published, ras_score=round(float(item.ras_score or 0), 1))
         card["footage_query"] = card["footage_query"] or item.footage_query or card["topic"]
         card["footage_count"] = _safe(footage_count_fn, card["footage_query"], default=None)  # information only
         cov = _safe(cover_fn, item.title, item.summary, default=None)

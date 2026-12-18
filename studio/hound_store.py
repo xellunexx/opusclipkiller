@@ -34,9 +34,11 @@ def event(ledger: Ledger, source: str, kind: str, ref: str = "", **payload: Any)
                     (utc_now(), source, kind, ref, json.dumps(payload, ensure_ascii=False, default=str)))
 
 
-def recent_events(ledger: Ledger, limit: int = 30) -> list[dict]:
+def recent_events(ledger: Ledger, limit: int = 30, skip_kinds: tuple[str, ...] = ()) -> list[dict]:
+    """The newest events; `skip_kinds` leaves out noise such as the hound's `later` notes (half the log, 2026-12-18)."""
+    where = f"WHERE kind NOT IN ({','.join('?' * len(skip_kinds))})" if skip_kinds else ""
     with ledger.connect() as con:
-        rows = con.execute("SELECT * FROM board_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = con.execute(f"SELECT * FROM board_events {where} ORDER BY id DESC LIMIT ?", (*skip_kinds, limit)).fetchall()
     return [{**{k: r[k] for k in ("id", "ts", "source", "kind", "ref")}, "payload": json.loads(r["payload_json"])} for r in rows]
 
 

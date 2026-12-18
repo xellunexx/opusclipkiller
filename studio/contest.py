@@ -15,7 +15,7 @@ from pathlib import Path
 from statistics import mean
 from typing import Any, Callable
 
-from . import ending, blueprints, diversity, factcheck, hound_store, sources, writer
+from . import ask_studio, ending, blueprints, diversity, factcheck, hound_store, sources, writer
 from .config import DATA, TOOLS, channel
 from .ledger import Ledger, utc_now
 
@@ -230,7 +230,19 @@ def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger, runn
     return {"doc": doc, "blocking": blocking + (judged if claims_block else []), "advice": advice,
             "warnings": [] if claims_block else judged, "est_sec": est,
             "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")}, "seam": sj,
-            "craft": (score or {}).get("total") if isinstance(score, dict) else None}
+            "craft": _craft_record(score)}
+
+
+def _craft_record(score: Any) -> dict | None:
+    """The retention methods as measured on this draft (craft.combine's result), kept line by line so the board can
+    show how each method was applied. It used to keep `score["total"]`, a key combine never had, so it was always
+    None (found 2026-12-18)."""
+    if not isinstance(score, dict):
+        return None
+    half = score.get("script") or {}
+    return {"score": score.get("score"), "of": score.get("of"), "verdict": score.get("verdict"),
+            "lines": half.get("lines") or [], "cliches": score.get("cliches") or [],
+            "fixes": (score.get("fixes") or [])[:12], "hook_audit": score.get("hook_audit") or {}}
 
 
 def _seam_check(runner, doc: dict, pack, head: str = "") -> dict:
@@ -419,7 +431,8 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
         if pack is None:
             say("facts")
             pack = _fact_pack(ledger, runner, c["topic"], card, ch, ch_name)
-        brief = build_brief(pack, card, _card_notes(ledger, c["card_id"]) if card else [], operator_ideas)
+        brief = build_brief(pack, card, (_card_notes(ledger, c["card_id"]) if card else [])
+                            + ask_studio.writer_notes(ledger, ch_name), operator_ideas)
         _write(folder, "brief.md", brief)
         _write(folder, "pack.json", {"topic_key": pack.topic_key, "topic_query": pack.topic_query, "pillar_id": pack.pillar_id,
                                      "visual_mode": pack.visual_mode, "footage_query": pack.footage_query,

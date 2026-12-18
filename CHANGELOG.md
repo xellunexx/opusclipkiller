@@ -41,6 +41,191 @@ Free local tools for the YouTube channel. Claude Code learns them from the skill
   `need_match=fallback is not None` for SVS clips, NASA videos and NASA images. Without a fallback nothing changes:
   every frame is judged, so a fallback still has to show the subject.
 - Tests: `tests/test_studio_need_match.py` (2; the first failed before the change).
+## 2026-12-18: the classroom film is on Ghostfaceos (private hold): 2-cVkA8JfYs
+
+- Operator, 2026-12-18: "upload the classroom + title + description + thumbnail"; approved the metadata as shown and
+  "Now, private hold". The live checkout was busy with the other session's renders (no merge under a running render),
+  so this branch's code ran against the live data with explicit paths (ledger `C:\Users\ochak\creator-tools\
+  studio_data\ledger.sqlite3`, renders beside it); nothing in the upload path reads `config.DATA`.
+- Import: render `mode_b-zoom-out-classroom-20261218T204349Z`, QC_PASSED, 15 claims proven by 11 NASA facts; thumbnail
+  identical to the approved one (sha256 c1571c61…). Preview: no problems, 2101 units, 5892 left.
+- Upload: video `2-cVkA8JfYs`, private, PRIVATE_HOLD (cadence skipped: hold + force), captions attached.
+- Refused by YouTube (403): the custom thumbnail, "The authenticated user doesn't have permissions to upload and set
+  custom video thumbnails." (retried once to read the full message; the token has youtube.force-ssl, so it is the
+  channel's own permission, not the scope); and the ask comment ("insufficient permissions"; not retried).
+- Checked safe for the live code that has not merged this branch: its sweep reads only PRIVATE_SOAKING rows; its
+  experiments report skips the unknown length arm "LONG".
+
+## 2026-12-18: the board's Ask Studio tab: a pasted note becomes a fix of the live title, a wish for the writers, or nothing
+
+- Operator, 2026-12-18: "искам да има таб ASK STUDIO където аз всяко видео да мога да въвеждам коментарите на аск
+  студио и да задействам нужните корекции". Phase 6 of 6.
+- **`studio/ask_studio.py`** (new): table `ask_studio_notes` (open, writers, fixed, rejected, closed). A note needs a
+  video of this channel. `check_fix`: title 1-100, description up to 5000, no `<` `>` (YouTube refuses them), no
+  `{` `}`, something changed, and every number already in the video's live text or its render's checked script
+  (evidence gate v3: numbers are quoted or computed, never typed). `apply_fix`: refused when halted; `verify()`; the
+  live snippet is read and must belong to the verified channel; checked again against that live text; then only
+  title and description change. Before and after are kept on the note; `channel_archive` takes the new text.
+- **`ChannelAPI.update_snippet`** (new, videos.update = 50 units): videos.update replaces the whole snippet, so tags,
+  category and languages go back as YouTube has them (`WRITABLE_SNIPPET`); a field left out would be wiped.
+- **`contest.run_contest`**: notes sent to the writers join the brief's "Wishes" (honour every line) for every new
+  contest until the operator closes them. Checked: a note sent from the board appears there.
+- **Board**: `GET /api/askstudio`; `POST /api/askstudio/note`, `/note/<id> {action}`, `/note/<id>/check`,
+  `/note/<id>/fix` (job `metadata`, upload slot, ~52 units). Page step 5 · Ask Studio: pick a video, paste the note,
+  then per note "Поправи заглавие/описание" (the live text prefilled; "Смени в YouTube" enabled only after a clean
+  check, and it asks again), "Към сценаристите", "Отхвърли", "Затвори", "Отвори пак". Checked in the browser on the
+  ledger copy: a typed "47" refused with the button disabled, a clean title enables it; nothing sent to YouTube.
+- Not changed: publishing, the upload snippet, `build_snippet`, the evidence gates.
+- Tests: `tests/test_studio_ask_studio.py` (8 tests; they fail before the change: no module). Related modules: 535
+  tests, the same 6 pre-existing failures in `test_studio_ladder_v2` / `test_studio_shorts_v2` and no other.
+
+## 2026-12-18: the board's Statistics tab; a video with no retention numbers is no longer called healthy
+
+- Operator, 2026-12-18: "искам да има таб "статистики" където цялата телеметрия от канала да се дърпа показва и
+  анализира". Phase 5 of 6.
+- **`Board.stats()`** + `GET /api/stats` (read from the ledger, nothing fetched): one row per video joining what the
+  project already computes: the latest snapshot, the diagnosis and its prescription (`telemetry.diagnose_channel`),
+  the score (`experiments.channel_report`), views at every pull, the five deepest drops of the last pull with the
+  words and shot on screen, the traffic sources; the title from `channel_archive`, else the render's own script.
+  The channel total at each pull counts every video with its last known views (measured: pulls covered 5 to 12 of
+  the 12 videos, and a plain sum per pull dipped from 5261 to 4617 although views never fall).
+- **`POST /api/stats/pull`** ("Дърпай сега"): the same read-only pull as `studio telemetry`, a job in the upload slot.
+- **Page**: step 4 · Статистики: tiles (views, public videos, median stayed and viewed, net subscribers), the advice
+  for the next script and the next length arm, the channel's views over time (hover shows each pull), a sortable table
+  with a views sparkline per video, and per video: the diagnosis in Bulgarian with what to change and what not to,
+  views over time, where the views come from, where viewers leave. Every control has a hover description.
+- **`telemetry.diagnose_video_behavior`**: a video that passes every check without stayed or viewed numbers is
+  `INSUFFICIENT_DATA`, not `HEALTHY_BASELINE`. Every problem check needs those numbers, so missing evidence fell
+  through to "healthy". Measured on the channel: all 6 videos called healthy had no retention numbers (642-1274
+  views, Analytics not in yet); after: 0 healthy, 13 insufficient data; the 2 next-script directives unchanged.
+- **Found while checking**: the stats script declared a second top-level `ST` (and `ARM`), and the browser dropped
+  the whole page script while every Python test passed. `tests/test_studio_board.py::PageScriptParses` now parses
+  the page script with `node --check` (skipped without node); it fails on a page with the clash.
+- Not changed: the pull itself, the scores, the other diagnosis codes and their thresholds.
+- Tests: `tests/test_studio_stats.py` (7 tests; the 5 board tests failed before the change, and the missing-retention
+  test returned HEALTHY_BASELINE before it), `PageScriptParses` (1). Board, upload-form and stats: 58 OK. Wider run
+  (29 modules, 522 tests): 6 fail in `test_studio_ladder_v2` / `test_studio_shorts_v2`, the same 6 on fe066a9 without
+  these changes (missing cache and research files in this worktree's data copy).
+
+## 2026-12-18: the board's upload form shows exactly what goes to YouTube and what would stop it, before "Качи"
+
+- Operator, 2026-12-18: "искам да мога да натисна "качи" и видеото да се качва в канала със описание, готино
+  заглавие, емот иконки, thumbnail И т.н."; "искам всички методи и бутони да имат ясен descriptor". Phase 4 of 6.
+- **`publish.preview`** (new): the snippet an upload would send, the title lint, the publish time, the channel it is
+  bound to, the thumbnail and captions it carries, the quota it costs (`UPLOAD_UNITS` = 2101), and every gate that
+  would stop it. No API call, nothing written. `publish_render` and `preview` now share `_load` (the render's proofs),
+  `_claim_problems` (halt, one row per render, topic, daily cap, min gap: same order, same messages) and `_publish_at`.
+- **`publish.operator_surfaces`** (new): the operator's own title, description and question replace the writer's before
+  the snippet is built, so they pass the same limits and guard. Only those three fields; a number in them that the
+  proven texts never said is refused (`OPERATOR_NUMBER_UNPROVEN`, evidence gate v3: numbers are quoted or computed,
+  never typed). The fields and their sha256 are kept in the render's `surfaces_operator.json` and in the upload result.
+- **Board**: `POST /api/render/<id>/preview`, `POST /api/render/<id>/thumbnail {text, at}` (a new thumbnail: the chosen
+  frame for a classroom film, the title card for a Short; video and proofs untouched), `POST /api/channel/verify` (one
+  `channels.list`). `approve_upload` takes the form's fields, `hold`, and `force`, which counts only with `hold`
+  (same rule as `studio publish --hold --force`: the rhythm guards what goes public, and a held video never goes public
+  by itself). The render view: the form prefilled from the checked script, emoji buttons, title count and the mobile
+  first 40 characters, title advice in Bulgarian, each problem in Bulgarian beside its raw reason, the exact text
+  YouTube gets, the thumbnail with "Нова миниатюра", "Провери връзката с канала", and "Качи" enabled only when the
+  preview passes and the quota covers it. An uploaded render shows its status and a link to YouTube Studio. A refused
+  thumbnail is explained in plain words (unverified channel, or a Short). A classroom render shows its measured size,
+  frame rate, duration, loudness and peak instead of the Shorts' voice chips.
+- Found by the preview on the ledger copy: the classroom film is stopped today by the channel's rhythm (daily cap 7/1,
+  next upload allowed 2026-12-19 16:02 UTC); without the hold-only skip the button would have stayed dead.
+- Checked in the browser (worktree board, ledger copy, nothing uploaded): the form fills from the script; a typed "47"
+  shows only its refusal and keeps "Качи" disabled; with the rhythm skip the remaining checks pass and "Качи" enables.
+- Not changed: every publish gate and its order; Shorts snippets. Not built: a custom publish time (the scheduled
+  option uses the channel's next peak slot).
+- Tests: `tests/test_studio_upload_form.py` (9 tests; all failed before the change). `tests/test_studio_board.py`: the
+  fake upload job takes the new arguments.
+
+## 2026-12-18: the classroom path, a finished 16:9 classroom film becomes a render that uploads through the same gates
+
+- Operator, 2026-12-18: "дяволски мн харесвам училищната стая -=> да се качи в канала със описание, thumbnail и т.н.";
+  on the evidence gate: "Prove every number (Recommended)"; on scope: "Film now, engine later (Recommended)". Phase 3 of 6.
+- **`studio/classroom.py`** (new). `engine_texts` reads what the film shows from the engine that rendered it (the
+  timeline's subtitles and every string literal passed to `text()`). `verify` checks every claim: its fact's quote must
+  be 1-3 whole sentences of the fetched page (`sources.find_quote`, the Shorts' own matcher) and must say the claimed
+  number; a lower bound on screen ("over four years", ">100,000") needs a larger number, or the same number the quote
+  also calls a lower bound; a bare "billions" must be the quote's own word; a number that is not a claim needs an
+  exemption with a reason; any number on screen with no matching claim fails (`NUMBER_UNCLAIMED`). `qc_problems` is
+  the 16:9 profile (1920x1080, 60 fps, 30 s-10 min, -16.5..-11.5 LUFS, true peak <= -1 dBTP, Rec.709 tags, audio).
+  `import_film` copies the film and its engine source into a render folder with script.json, captions.srt,
+  thumbnail.jpg (a chosen frame, optional words), receipt.json and checkpoint.json, and records `QC_PASSED` only when
+  QC and evidence both pass. `build_snippet` writes a long-video description (no `#shorts`): the operator's text, each
+  source URL, credits that say the teacher and students are fictional.
+- **`publish.publish_render`**: a classroom render is proven by `classroom.evidence_ok` (texts sha included) instead
+  of the v3 Shorts receipt and has no expanded.json; every other gate is unchanged (halt, sha of video and script,
+  one upload per render, topic, cadence, `verify()`, private). Experiments record it as `classroom` / `LONG`.
+  `sweep_channel` accepts the same proof, so a scheduled classroom upload is not held forever.
+- **`studio classroom-import`**: `--channel --video --source --claims --topic --thumb-at --thumb-text`; pages are
+  fetched with the channel's `source_domains` allowlist.
+- Measured on the real film (`zoom-out.mp4`, worktree ledger copy): QC 1920x1080, 60 fps, 153.117 s, -15.6 LUFS,
+  -1.1 dBTP, bt709; 15 claims (12 quoted from 11 NASA sentences on 7 pages, 3 exempt with reasons), all proven.
+- Not changed: the Shorts evidence gate, `build_snippet` for Shorts, the render pipeline. Not built (operator chose
+  later): a general classroom scene engine that writes a new film for any topic, and its path selector in the Room.
+- Tests: `tests/test_studio_classroom.py` (12 tests; all failed before the change: the module did not exist).
+
+## 2026-12-18: the Room shows every proposed hook and every retention method, and takes a verdict on each part
+
+- Operator, 2026-12-18: "искам да виждам всички предложени куки, вида им, кога, защо, искам да виждам как е взета
+  предвид имплементацията на всички методи за задържане на внимание"; "да приемам отхвърлям на място всеки етап,
+  кука, решение, предложение". Phase 2 of 6.
+- Bug found and fixed: `contest._check` kept `score["total"]`, a key `craft.combine` never returns, so every
+  contest script's craft score was `None` and the methods were never visible. **`contest._craft_record`** now keeps
+  the score, verdict, each method line (`check`, `points`, `of`, `measured`, `fix`), the clichés, the fixes and the
+  hook audit. Contests from before this change have no lines; the board says so.
+- **`studio/board.py` `contest_detail`:** each script also carries its brief slot (opening kind, lens, levers,
+  blueprint, act guidance), the critics' attacks, whether it was repaired, its first-draft hook, and when it was
+  drafted and checked. New `POST /api/contest/<id>/item` (`item_action`): the operator's take/drop/clear on a hook,
+  the title, a line or a method, stored as operator decisions (`contest_item`); `items` in the detail gives the
+  latest per part. On "Върни с бележка" the board adds the kept and rejected parts to the operator's note
+  (`verdict_note`), so the writers get them.
+- **`studio/board/index.html`:** in the Room, under the blind scores: a "Куки" table (who, the hook, the first draft
+  if it changed, kind · lens · levers, why from the brief, when, the attacks, the ballots' hook mean and the lead's
+  score, words and seconds of the first line, the beat-2 drop risk) and a "Методи за задържане" matrix (each method
+  × each script, points of max, what was measured and the fix on hover, clichés). ✓/✗ on each hook, title, line
+  and method while the contest waits for the operator.
+- Not changed: the contest's own accept, edit, send back and reject; the brief, the writers and the ballots.
+- Tests: `tests/test_studio_board.py` (4 new tests, all failed before the change; the view-order test now checks
+  `${tally}` before `${scripts}` before the pairs). `tests.test_studio_board` + `tests.test_studio_contest`: 83 OK.
+
+## 2026-12-18: the board shows the work in its order, says what waits for the operator, and can stop a render
+
+- Operator, 2026-12-18: overhaul the board "in terms of usefulness, readability, functionality, USER control and
+  Order/flow of operations"; a topic must be easy to understand: "темата, оценката й, с какво е подкрепена, откога е";
+  "искам да виждам рендерите, процеса"; "всички методи и бутони да имат ясен descriptor". Phase 1 of 6 (design
+  approved the same day).
+- Measured on a copy of the live ledger before the change: 123 cards, 23 of them over 60 days old (one from 1998)
+  with no age shown anywhere; half of the event log was the hound's `later` notes; a board render ran inside the
+  board, so its `[n/5]` and `frame n/N` lines went to the board's console and nothing could stop it.
+- **`studio/board/index.html`:** six tabs became three steps in the order of the work (1 Теми → 2 Стая → 3 Рендер),
+  each with a line saying what happens there and a count of what waits for the operator; a "Чака теб" list under
+  them (a chosen card with no contest, a contest awaiting the operator, a render that passed QC and has no decision).
+  Topic cards show the score with its reason, the story's age (green ≤ 14 days, yellow ≤ 60, red older, grey
+  undated), the radar score, what supports them (the verified quote, the article with its date, the primary pages),
+  why it would spread (each lever named in Bulgarian with a one-line meaning), and the topic's path so far
+  (card → contest → render → upload, each a link). Search, sort (score, newest story, newest card, kind) and
+  "only fresh" / "only verified" filters. "Към стаята →" chooses the card and opens step 2 with it selected; the
+  contest still starts only on "Пусни конкурс". The header shows today's API quota and every running job, with its
+  stage, a progress bar and a Stop button when the job is a process. The render step shows the stage checklist with
+  times, the thumbnail and a link to the hook X-ray. Every control has a hover description.
+- **`studio/board.py`:** `/api/state` adds `inbox`, `quota` and per-card `age_days`, `freshness`, `published_iso`,
+  `journey`; the event log leaves out `later` notes (`NOISE_KINDS`). New `POST /api/job/stop` (`Board.stop`):
+  kills the process tree a job started and records the stop as an operator decision; a model job has no process and
+  is refused with a reason. `Board.shutdown` stops a running render when the board stops. `thumbnail.jpg` and
+  `hook_xray.html` are served; the HTML is sent with a sandboxing Content-Security-Policy.
+  `QUOTA_PER_DAY = 10_000` is Google's default (shortcut, noted in the code).
+- **`studio/proc.py`** (new): `spawn` (own process group, stdout/stderr to `studio_data/board_jobs/`), `progress`
+  (the newest `[n/5]` stage and its `frame n/N`), `follow`, `kill_tree` (`taskkill /T /F` on Windows).
+- **`studio/cli.py`:** `_render_contest_proc` runs `studio render --channel --script` as a child process for the
+  board; `_render_contest` (used by `studio contest --act accept` and `studio auto`) is unchanged.
+- **`studio/hound.py`:** `parse_published` (shared by `newest_first` and the board); new cards keep the radar's
+  `ras_score`. **`studio/hound_store.py`:** `recent_events(skip_kinds=...)`.
+- Not changed: old cards have no radar score (it was never stored); undated combo and sky cards stay "без дата".
+- Tests: `tests/test_studio_board.py` (9 new tests, all failed before the change; 1 page test updated to the new
+  card layout). Full suite: 862 pass; 6 fail in `test_studio_ladder_v2` and `test_studio_shorts_v2` because this
+  fresh worktree lacks git-ignored data (`studio_data/cache`, a research script, the hook font measure); this change
+  does not touch those modules.
 
 ## 2026-12-18: the first shot no longer fetches 27 frames per clip before the model looks
 

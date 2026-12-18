@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import assemble, craft, diversity, gate, flight, hf, hook_audit, ideas, ladder, look, media, publish, qc, scale, sheet, thumbnail, voice
-from .config import DATA, MUSIC_FILE, channel, load_channels
+from .config import DATA, MUSIC_FILE, TOOLS, channel, load_channels
 from . import footage
 from .footage import nearest_first, pick_shot
 from .ledger import Ledger, utc_now
@@ -1202,6 +1202,43 @@ def _make_thumbnail(work: Path, final: Path, title: str) -> dict:
         return {"file": None, "error": str(exc)[:300]}
 
 
+def _board_telemetry(name: str, ch, ledger: Ledger, status: dict) -> dict:
+    """The Statistics tab's 'Дърпай сега': the same read-only pull as `studio telemetry`; the page gets a summary."""
+    from .telemetry import pull_channel_telemetry
+
+    status.update(now="дърпам статистиките от YouTube")
+    res = pull_channel_telemetry(name, ch, ledger, include_retention=True)
+    return {k: res.get(k) for k in ("pulled_at", "analytics_status", "videos_count", "retention_drops_count", "notes")}
+
+
+def _board_metadata(name: str, ch, ledger: Ledger, nid: int, title: str, desc: str, status: dict) -> dict:
+    """Ask Studio's fix: the live video's title and description, behind verify() (studio/ask_studio.py)."""
+    from . import ask_studio
+
+    status.update(now="сменям заглавието и описанието в YouTube")
+    return ask_studio.apply_fix(ChannelAPI(name, ch, ledger), ledger, name, nid, title, desc)
+
+
+def _board_thumbnail(ledger: Ledger, rid: str, text: str, at: float, status: dict) -> dict:
+    """The board's 'Нова миниатюра': a classroom film gets the frame at `at` with `text`; a Short gets the usual
+    title card with `text` (or its own title). The video and its proofs are untouched."""
+    from . import classroom
+
+    r = ledger.get_render(rid)
+    if r is None:
+        raise ValueError(f"unknown render {rid}")
+    work, video = Path(r["video_path"]).parent, Path(r["video_path"])
+    status.update(now=f"миниатюра: {rid}")
+    if json.loads(r["receipt_json"]).get("path") == "classroom":
+        classroom.thumbnail(video, at, work / "thumbnail.jpg", text)
+        return {"ok": True, "file": "thumbnail.jpg", "at": at, "text": text}
+    title = text or json.loads((work / "expanded.json").read_text(encoding="utf-8"))["surfaces"]["title"]
+    info = _make_thumbnail(work, video, title)
+    if info["file"] is None:
+        raise RuntimeError(info.get("error") or "thumbnail not made")
+    return {"ok": True, **info}
+
+
 def cmd_thumbnail(a: argparse.Namespace) -> int:
     """Remake a render's thumbnail (a new title) without a re-render; --upload sends it to the render's video."""
     ch, ledger = channel(a.channel), Ledger()
@@ -1219,6 +1256,21 @@ def cmd_thumbnail(a: argparse.Namespace) -> int:
             res.update(publish.set_render_thumbnail(a.channel, ch, ledger, a.render))
         except publish.Refused as exc:
             return _out({**res, "ok": False, "refused": str(exc)})
+    return _out(res)
+
+
+def cmd_classroom_import(a: argparse.Namespace) -> int:
+    """A finished classroom film becomes a render: QC (16:9 profile) and every number on screen proven by its quote."""
+    from . import classroom, sources
+
+    ch, ledger = channel(a.channel), Ledger()
+    claims = json.loads(Path(a.claims).read_text(encoding="utf-8"))
+    res = classroom.import_film(
+        ledger, a.channel, video=Path(a.video), source=Path(a.source),
+        claims_doc={"facts": claims["facts"], "claims": claims["claims"]}, surfaces=claims["surfaces"],
+        topic_key=a.topic, renders_dir=DATA / "renders",
+        fetch=lambda url: sources.fetch_page(ledger, url, allowed_domains=ch.source_domains),
+        thumb_at=a.thumb_at, thumb_text=a.thumb_text)
     return _out(res)
 
 
@@ -1397,6 +1449,31 @@ def _render_contest(ledger: Ledger, ch_name: str, contest_id: str, *, allow_repe
     return doc
 
 
+def _render_contest_proc(ledger: Ledger, ch_name: str, contest_id: str, status: dict) -> dict:
+    """The board's render of an accepted contest: `studio render` as its own process, so the page sees its progress
+    and can stop it (`proc.kill_tree` on status["pid"]). Same contest bookkeeping as `_render_contest`."""
+    from datetime import datetime, timezone
+    from . import contest, proc
+
+    c = contest.load(ledger, contest_id)
+    if c["status"] != "accepted" or not c["script_path"]:
+        return {"ok": False, "problems": [f"contest {contest_id} is {c['status']}, not accepted"]}
+    log_base = DATA / "board_jobs" / f"render-{contest_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    p = proc.spawn(proc.python_cmd("render", "--channel", ch_name, "--script", str(c["script_path"])),
+                   cwd=TOOLS, log_base=log_base)
+    status.update(pid=p.pid, log=log_base.with_suffix(".err").name, now="рендер: старт")
+    rc = proc.follow(p, log_base.with_suffix(".err"), status)
+    try:
+        doc = json.loads(log_base.with_suffix(".out").read_text(encoding="utf-8") or "{}")
+    except (OSError, ValueError):
+        doc = {}
+    if status.get("stopped"):
+        return {"ok": False, "stopped": True, "problems": ["stopped by the operator"], "log": status["log"]}
+    if rc == 0 and doc.get("ok") and doc.get("render_id"):
+        contest._save(ledger, contest_id, status="rendered", render_id=doc["render_id"])
+    return doc or {"ok": False, "problems": [f"render exited with code {rc} and no result; see {status['log']}"]}
+
+
 def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, render) -> tuple[dict | None, dict]:
     """The contest step of `studio auto`: (a render to publish, or None; the report). It never waits in-process and
     never starts a contest: only the operator does, from the board or `studio contest` (operator, 2026-12-17: "no
@@ -1465,6 +1542,7 @@ def cmd_board(a: argparse.Namespace) -> int:
 
     from . import board, contest, hound, hound_store
     from .publish import publish_render
+    from .youtube import ChannelAPI
 
     ch = channel(a.channel)
     led = Ledger()
@@ -1488,14 +1566,20 @@ def cmd_board(a: argparse.Namespace) -> int:
     jobs = {
         "contest": run_contest,
         "contest_act": contest_act,
-        "render": lambda status, cid: _render_contest(led, a.channel, cid),
+        "render": lambda status, cid: _render_contest_proc(led, a.channel, cid, status),
         "hound": run_hound,
         "dig": lambda status, cid: hound.dig(led, runner(), cid, domains=domains, status=status),
         "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
-        "upload": lambda status, rid: publish_render(a.channel, ch, led, rid, log=lambda m: status.update(now=str(m)[:300])),
+        "upload": lambda status, rid, surfaces=None, hold=False, force=False: publish_render(
+            a.channel, ch, led, rid, log=lambda m: status.update(now=str(m)[:300]), surfaces=surfaces, hold=hold,
+            force=force),
+        "thumb": lambda status, rid, text, at: _board_thumbnail(led, rid, text, at, status),
+        "verify": lambda status: {"channel_id": ChannelAPI(a.channel, ch, led).verify()},
+        "telemetry": lambda status: _board_telemetry(a.channel, ch, led, status),
+        "metadata": lambda status, nid, title, desc: _board_metadata(a.channel, ch, led, nid, title, desc, status),
     }
     token = board.stable_token(DATA / ".board_token")  # same link after a restart; git-ignored
-    b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs)
+    b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs, ch=ch)
     srv = board.make_server(int(a.port), b)
     print(f"studio board: http://127.0.0.1:{srv.server_address[1]}/?t={token}  (Ctrl+C stops it)", flush=True)
     try:
@@ -1503,6 +1587,7 @@ def cmd_board(a: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        b.shutdown()  # a render it started is a child process: it stops with the board
         srv.server_close()
     return 0
 
@@ -1901,6 +1986,15 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--hold", action="store_true",
                     help="keep it private: no scheduled publish time, and the sweep never makes it public")
     pu.set_defaults(fn=cmd_publish)
+    ci = sub.add_parser("classroom-import", help="make a render of a finished 16:9 classroom film (QC + every number proven)")
+    ci.add_argument("--channel", required=True)
+    ci.add_argument("--video", required=True, help="the finished film (.mp4)")
+    ci.add_argument("--source", required=True, help="the engine folder that rendered it (timeline.py, film.py)")
+    ci.add_argument("--claims", required=True, help="JSON: facts (url + exact quote), claims, surfaces (title, description, tags)")
+    ci.add_argument("--topic", required=True, help="topic key, e.g. zoom-out-classroom")
+    ci.add_argument("--thumb-at", type=float, default=0.0, help="second of the film the thumbnail is taken from")
+    ci.add_argument("--thumb-text", default="", help="words set large on the thumbnail (optional)")
+    ci.set_defaults(fn=cmd_classroom_import)
     th = sub.add_parser("thumbnail", help="remake a render's thumbnail.jpg (no re-render); --upload sends it to its video")
     th.add_argument("--channel", default="mode_b")
     th.add_argument("--render", required=True)
