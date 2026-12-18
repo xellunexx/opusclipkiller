@@ -1,0 +1,936 @@
+{
+ "shipped": {
+  "cues": [
+   [
+    "sfx_sub_drop",
+    0.02,
+    -8.0,
+    "hook"
+   ],
+   [
+    "sfx_ladder_note_1",
+    4.2,
+    -12.0,
+    "magnitude 1: THOUSAND"
+   ],
+   [
+    "sfx_whoosh_fast",
+    4.438,
+    -14.0,
+    "zoom 1 starts"
+   ],
+   [
+    "sfx_ladder_riser_1",
+    4.5,
+    -10.0,
+    "build-up into jump 1"
+   ],
+   [
+    "sfx_sub_drop",
+    5.6,
+    -11.0,
+    "hit of jump 1"
+   ],
+   [
+    "sfx_text_pop",
+    6.3,
+    -12.0,
+    "number: 11x EARTH"
+   ],
+   [
+    "sfx_ladder_riser_2",
+    7.45,
+    -9.17,
+    "build-up into jump 2"
+   ],
+   [
+    "sfx_whoosh_fast",
+    7.6,
+    -14.0,
+    "zoom 2 starts"
+   ],
+   [
+    "sfx_sub_drop",
+    8.75,
+    -10.25,
+    "hit of jump 2"
+   ],
+   [
+    "sfx_ladder_note_2",
+    9.1,
+    -11.1,
+    "magnitude 2: MILLION"
+   ],
+   [
+    "sfx_ladder_count",
+    11.35,
+    -15.0,
+    "the count runs up"
+   ],
+   [
+    "sfx_text_pop",
+    12.95,
+    -12.0,
+    "number: 1.3 MILLION EARTHS"
+   ],
+   [
+    "sfx_whoosh_fast",
+    15.946,
+    -14.0,
+    "zoom 3 starts"
+   ],
+   [
+    "sfx_ladder_riser_3",
+    16.0,
+    -8.33,
+    "build-up into jump 3"
+   ],
+   [
+    "sfx_sub_drop",
+    17.5,
+    -9.5,
+    "hit of jump 3"
+   ],
+   [
+    "sfx_ladder_riser_4",
+    18.35,
+    -7.5,
+    "build-up into jump 4"
+   ],
+   [
+    "sfx_whoosh_fast",
+    18.657,
+    -14.0,
+    "zoom 4 starts"
+   ],
+   [
+    "sfx_ladder_note_3",
+    19.95,
+    -10.2,
+    "magnitude 3: BILLION"
+   ],
+   [
+    "sfx_sub_drop",
+    19.95,
+    -8.75,
+    "hit of jump 4"
+   ],
+   [
+    "sfx_heartbeat_thump",
+    21.663,
+    -13.0,
+    "before the new unit"
+   ],
+   [
+    "sfx_glitch_snap",
+    22.313,
+    -11.0,
+    "the unit breaks"
+   ],
+   [
+    "sfx_heartbeat_thump",
+    22.563,
+    -13.0,
+    "before the new unit"
+   ],
+   [
+    "sfx_glitch_snap",
+    22.643,
+    -13.0,
+    "the unit breaks"
+   ],
+   [
+    "sfx_ladder_riser_5",
+    22.95,
+    -6.67,
+    "build-up into jump 5"
+   ],
+   [
+    "sfx_whoosh_fast",
+    23.113,
+    -14.0,
+    "zoom 5 starts"
+   ],
+   [
+    "sfx_ladder_note_4",
+    24.85,
+    -9.3,
+    "magnitude 4: TRILLION"
+   ],
+   [
+    "sfx_sub_drop",
+    24.85,
+    -8.0,
+    "hit of jump 5"
+   ],
+   [
+    "sfx_ladder_riser_6",
+    26.85,
+    -5.83,
+    "build-up into jump 6"
+   ],
+   [
+    "sfx_whoosh_fast",
+    27.939,
+    -14.0,
+    "zoom 6 starts"
+   ],
+   [
+    "sfx_ladder_note_5",
+    29.05,
+    -8.4,
+    "magnitude 5: LIGHT-YEARS"
+   ],
+   [
+    "sfx_sub_drop",
+    29.05,
+    -7.25,
+    "hit of jump 6"
+   ],
+   [
+    "sfx_ladder_riser_7",
+    32.75,
+    -5.0,
+    "build-up into jump 7"
+   ],
+   [
+    "sfx_whoosh_fast",
+    33.275,
+    -14.0,
+    "zoom 7 starts"
+   ],
+   [
+    "sfx_ladder_note_6",
+    35.35,
+    -7.5,
+    "the last rung"
+   ],
+   [
+    "sfx_sub_drop",
+    35.35,
+    -6.5,
+    "hit of jump 7"
+   ],
+   [
+    "sfx_heartbeat_thump",
+    38.03,
+    -11.0,
+    "you are here"
+   ],
+   [
+    "sfx_whoosh_fast",
+    38.33,
+    -11.0,
+    "the snap back (loop)"
+   ]
+  ],
+  "place": {
+   "au": [
+    135946168.0554975,
+    -63392739.26110492
+   ],
+   "galaxy": [
+    1.9463865614086032e+17,
+    -1.520683844054376e+17
+   ],
+   "neptune": [
+    -4078385041.664925,
+    -1901782177.8331468
+   ],
+   "proxima": [
+    32995444343960.59,
+    -23103658856220.137
+   ]
+  },
+  "problems": [],
+  "timeline": {
+   "back": [
+    38.38,
+    38.81
+   ],
+   "chips": [
+    "THOUSAND",
+    "MILLION",
+    "BILLION",
+    "TRILLION",
+    "LIGHT-YEARS"
+   ],
+   "end": 38.88,
+   "fills": [
+    {
+     "count": 1300000.0,
+     "end": 12.95,
+     "host": "sun",
+     "id": "pour",
+     "label": "EARTHS",
+     "next": 15.996,
+     "note": "TO FILL THE SUN",
+     "start": 11.35
+    }
+   ],
+   "frames": 1166,
+   "glitches": [
+    [
+     22.313,
+     23.063
+    ]
+   ],
+   "here_at": 38.08,
+   "hits": [
+    5.6,
+    8.75,
+    17.5,
+    19.95,
+    24.85,
+    29.05,
+    35.35
+   ],
+   "levels": [
+    {
+     "level": 0,
+     "t": 4.2
+    },
+    {
+     "level": 1,
+     "t": 9.1
+    },
+    {
+     "level": 2,
+     "t": 19.95
+    },
+    {
+     "level": 3,
+     "t": 24.85
+    },
+    {
+     "level": 4,
+     "t": 29.05
+    }
+   ],
+   "moves": [
+    {
+     "end": 5.6,
+     "id": "jupiter",
+     "start": 4.488,
+     "step": 1
+    },
+    {
+     "end": 8.75,
+     "id": "sun",
+     "start": 7.65,
+     "step": 2
+    },
+    {
+     "end": 17.5,
+     "id": "au",
+     "start": 15.996,
+     "step": 3
+    },
+    {
+     "end": 19.95,
+     "id": "neptune",
+     "start": 18.707,
+     "step": 4
+    },
+    {
+     "end": 24.85,
+     "id": "lightyear",
+     "start": 23.163,
+     "step": 5
+    },
+    {
+     "end": 29.05,
+     "id": "proxima",
+     "start": 27.989,
+     "step": 6
+    },
+    {
+     "end": 35.35,
+     "id": "galaxy",
+     "start": 33.325,
+     "step": 7
+    }
+   ],
+   "numbers": [
+    {
+     "id": "earth",
+     "level": 0,
+     "note": "EARTH, EDGE TO EDGE",
+     "t": 4.2,
+     "text": "12,756 KM"
+    },
+    {
+     "id": "jupiter",
+     "level": 0,
+     "note": "JUPITER IS THIS MUCH WIDER",
+     "t": 6.3,
+     "text": "11x EARTH"
+    },
+    {
+     "id": "sun",
+     "level": 1,
+     "note": "THE SUN, EDGE TO EDGE",
+     "t": 9.1,
+     "text": "1.4 MILLION KM"
+    },
+    {
+     "id": "pour",
+     "level": 1,
+     "note": "TO FILL THE SUN",
+     "t": 12.95,
+     "text": "1.3 MILLION EARTHS"
+    },
+    {
+     "id": "au",
+     "level": 1,
+     "note": "FROM EARTH TO THE SUN",
+     "t": 17.5,
+     "text": "150 MILLION KM"
+    },
+    {
+     "id": "neptune",
+     "level": 2,
+     "note": "FROM THE SUN TO NEPTUNE",
+     "t": 19.95,
+     "text": "4.5 BILLION KM"
+    },
+    {
+     "id": "lightyear",
+     "level": 3,
+     "note": "A LIGHT-YEAR",
+     "t": 24.85,
+     "text": "9.5 TRILLION KM"
+    },
+    {
+     "id": "proxima",
+     "level": 4,
+     "note": "TO THE NEAREST STAR",
+     "t": 29.05,
+     "text": "4.24 LIGHT-YEARS"
+    },
+    {
+     "id": "galaxy",
+     "level": 4,
+     "note": "ACROSS OUR GALAXY",
+     "t": 35.35,
+     "text": "100,000 LIGHT-YEARS"
+    }
+   ],
+   "picture_events": [
+    0.0,
+    4.2,
+    4.488,
+    5.6,
+    6.3,
+    7.65,
+    8.75,
+    9.1,
+    11.35,
+    12.95,
+    15.996,
+    17.5,
+    18.707,
+    19.95,
+    23.163,
+    24.85,
+    27.989,
+    29.05,
+    33.325,
+    35.35,
+    38.38,
+    38.88
+   ],
+   "top_at": 35.35
+  },
+  "tl_problems": [],
+  "views": {
+   "au": [
+    540000000.0,
+    0.0,
+    0.0
+   ],
+   "earth": [
+    22220.129032258064,
+    -1123950.88,
+    0.0
+   ],
+   "galaxy": [
+    1.3153846153846154e+18,
+    1.9463865614086032e+17,
+    -1.520683844054376e+17
+   ],
+   "jupiter": [
+    244421.4193548387,
+    -1035736.9677419355,
+    0.0
+   ],
+   "lightyear": [
+    14657142857142.857,
+    4750000000000.0,
+    0.0
+   ],
+   "neptune": [
+    16200000000.0,
+    0.0,
+    0.0
+   ],
+   "proxima": [
+    108756000000000.0,
+    0.0,
+    0.0
+   ],
+   "sun": [
+    2438709.677419355,
+    -135483.87096774194,
+    0.0
+   ]
+  },
+  "x": {
+   "earth": -1123950.88,
+   "jupiter": -1022158.0,
+   "sun": 0.0
+  }
+ },
+ "voyager": {
+  "cues": [
+   [
+    "sfx_sub_drop",
+    0.02,
+    -8.0,
+    "hook"
+   ],
+   [
+    "sfx_ladder_note_1",
+    5.95,
+    -12.0,
+    "magnitude 1: THOUSAND"
+   ],
+   [
+    "sfx_ladder_riser_1",
+    7.3,
+    -10.0,
+    "build-up into jump 1"
+   ],
+   [
+    "sfx_whoosh_fast",
+    7.487,
+    -14.0,
+    "zoom 1 starts"
+   ],
+   [
+    "sfx_sub_drop",
+    8.4,
+    -11.0,
+    "hit of jump 1"
+   ],
+   [
+    "sfx_whoosh_fast",
+    9.861,
+    -14.0,
+    "zoom 2 starts"
+   ],
+   [
+    "sfx_ladder_riser_2",
+    9.9,
+    -9.17,
+    "build-up into jump 2"
+   ],
+   [
+    "sfx_sub_drop",
+    11.2,
+    -10.25,
+    "hit of jump 2"
+   ],
+   [
+    "sfx_ladder_riser_3",
+    12.85,
+    -8.33,
+    "build-up into jump 3"
+   ],
+   [
+    "sfx_whoosh_fast",
+    13.254,
+    -14.0,
+    "zoom 3 starts"
+   ],
+   [
+    "sfx_sub_drop",
+    14.35,
+    -9.5,
+    "hit of jump 3"
+   ],
+   [
+    "sfx_whoosh_fast",
+    18.001,
+    -14.0,
+    "zoom 4 starts"
+   ],
+   [
+    "sfx_ladder_riser_4",
+    18.7,
+    -7.5,
+    "build-up into jump 4"
+   ],
+   [
+    "sfx_ladder_note_2",
+    20.3,
+    -11.1,
+    "magnitude 2: BILLION"
+   ],
+   [
+    "sfx_sub_drop",
+    20.3,
+    -8.75,
+    "hit of jump 4"
+   ],
+   [
+    "sfx_heartbeat_thump",
+    22.942,
+    -13.0,
+    "before the new unit"
+   ],
+   [
+    "sfx_glitch_snap",
+    23.592,
+    -11.0,
+    "the unit breaks"
+   ],
+   [
+    "sfx_heartbeat_thump",
+    23.842,
+    -13.0,
+    "before the new unit"
+   ],
+   [
+    "sfx_glitch_snap",
+    23.922,
+    -13.0,
+    "the unit breaks"
+   ],
+   [
+    "sfx_ladder_riser_5",
+    24.0,
+    -6.67,
+    "build-up into jump 5"
+   ],
+   [
+    "sfx_whoosh_fast",
+    24.392,
+    -14.0,
+    "zoom 5 starts"
+   ],
+   [
+    "sfx_ladder_riser_6",
+    25.45,
+    -5.83,
+    "build-up into jump 6"
+   ],
+   [
+    "sfx_ladder_note_3",
+    25.9,
+    -10.2,
+    "magnitude 3: TRILLION"
+   ],
+   [
+    "sfx_sub_drop",
+    25.9,
+    -8.0,
+    "hit of jump 5"
+   ],
+   [
+    "sfx_whoosh_fast",
+    26.246,
+    -14.0,
+    "zoom 6 starts"
+   ],
+   [
+    "sfx_sub_drop",
+    27.65,
+    -7.25,
+    "hit of jump 6"
+   ],
+   [
+    "sfx_ladder_riser_7",
+    29.6,
+    -5.0,
+    "build-up into jump 7"
+   ],
+   [
+    "sfx_ladder_note_4",
+    29.75,
+    -9.3,
+    "magnitude 4: LIGHT-YEARS"
+   ],
+   [
+    "sfx_whoosh_fast",
+    30.315,
+    -14.0,
+    "zoom 7 starts"
+   ],
+   [
+    "sfx_ladder_note_5",
+    32.2,
+    -8.4,
+    "the last rung"
+   ],
+   [
+    "sfx_sub_drop",
+    32.2,
+    -6.5,
+    "hit of jump 7"
+   ],
+   [
+    "sfx_heartbeat_thump",
+    36.98,
+    -11.0,
+    "you are here"
+   ],
+   [
+    "sfx_whoosh_fast",
+    37.28,
+    -11.0,
+    "the snap back (loop)"
+   ]
+  ],
+  "place": {
+   "andromeda": [
+    4.264020749056405e+17,
+    -3.331418122364176e+17
+   ],
+   "moon_dist": [
+    348384.71333688824,
+    -162454.45981312488
+   ],
+   "trappist": [
+    309967133558954.5,
+    -217041323515235.8
+   ],
+   "voyager_wall": [
+    -23475184299.82331,
+    -10946658215.607594
+   ]
+  },
+  "problems": [],
+  "timeline": {
+   "back": [
+    37.33,
+    37.76
+   ],
+   "chips": [
+    "THOUSAND",
+    "BILLION",
+    "TRILLION",
+    "LIGHT-YEARS"
+   ],
+   "end": 37.83,
+   "fills": [],
+   "frames": 1135,
+   "glitches": [
+    [
+     23.592,
+     24.342
+    ]
+   ],
+   "here_at": 37.03,
+   "hits": [
+    8.4,
+    11.2,
+    14.35,
+    20.3,
+    25.9,
+    27.65,
+    32.2
+   ],
+   "levels": [
+    {
+     "level": 0,
+     "t": 5.95
+    },
+    {
+     "level": 1,
+     "t": 20.3
+    },
+    {
+     "level": 2,
+     "t": 25.9
+    },
+    {
+     "level": 3,
+     "t": 29.75
+    }
+   ],
+   "moves": [
+    {
+     "end": 8.4,
+     "id": "pluto",
+     "start": 7.537,
+     "step": 1
+    },
+    {
+     "end": 11.2,
+     "id": "saturn",
+     "start": 9.911,
+     "step": 2
+    },
+    {
+     "end": 14.35,
+     "id": "moon_dist",
+     "start": 13.304,
+     "step": 3
+    },
+    {
+     "end": 20.3,
+     "id": "voyager_wall",
+     "start": 18.051,
+     "step": 4
+    },
+    {
+     "end": 25.9,
+     "id": "light_year",
+     "start": 24.442,
+     "step": 5
+    },
+    {
+     "end": 27.65,
+     "id": "trappist",
+     "start": 26.296,
+     "step": 6
+    },
+    {
+     "end": 32.2,
+     "id": "andromeda",
+     "start": 30.365,
+     "step": 7
+    }
+   ],
+   "numbers": [
+    {
+     "id": "moon",
+     "level": 0,
+     "note": "ROCKY NEIGHBOR IN SPACE",
+     "t": 5.95,
+     "text": "1,740 KM"
+    },
+    {
+     "id": "pluto",
+     "level": 0,
+     "note": "ICY DISTANT FRONTIER",
+     "t": 8.4,
+     "text": "2,377 KM"
+    },
+    {
+     "id": "saturn",
+     "level": 0,
+     "note": "WIDE GOLDEN GAS SPHERE",
+     "t": 11.2,
+     "text": "120,500 KM"
+    },
+    {
+     "id": "moon_dist",
+     "level": 0,
+     "note": "CLOSEST RADIO BOUNCE",
+     "t": 14.35,
+     "text": "384,400 KM"
+    },
+    {
+     "id": "voyager_wall",
+     "level": 1,
+     "note": "FULL DAY BY RADIO",
+     "t": 20.3,
+     "text": "25.902 BILLION KM"
+    },
+    {
+     "id": "light_year",
+     "level": 2,
+     "note": "YEAR OF STARLIGHT",
+     "t": 25.9,
+     "text": "9.46 TRILLION KM"
+    },
+    {
+     "id": "trappist",
+     "level": 3,
+     "note": "RED DWARF PLANETARY HOST",
+     "t": 29.75,
+     "text": "40 LIGHT-YEARS"
+    },
+    {
+     "id": "andromeda",
+     "level": 3,
+     "note": "NEIGHBORING SPIRAL GIANT",
+     "t": 32.2,
+     "text": "220,000 LIGHT-YEARS"
+    }
+   ],
+   "picture_events": [
+    0.0,
+    5.95,
+    7.537,
+    8.4,
+    9.911,
+    11.2,
+    13.304,
+    14.35,
+    18.051,
+    20.3,
+    24.442,
+    25.9,
+    26.296,
+    27.65,
+    29.75,
+    30.365,
+    32.2,
+    37.33,
+    37.83
+   ],
+   "top_at": 32.2
+  },
+  "tl_problems": [],
+  "views": {
+   "andromeda": [
+    2.8816615384615383e+18,
+    4.264020749056405e+17,
+    -3.331418122364176e+17
+   ],
+   "light_year": [
+    14595428571428.572,
+    4730000000000.0,
+    0.0
+   ],
+   "moon": [
+    3030.967741935484,
+    -85614.86,
+    0.0
+   ],
+   "moon_dist": [
+    1383840.0,
+    0.0,
+    0.0
+   ],
+   "pluto": [
+    4908.4488,
+    -84212.43,
+    0.0
+   ],
+   "saturn": [
+    209903.22580645164,
+    -11661.290322580646,
+    0.0
+   ],
+   "trappist": [
+    1021680000000000.0,
+    0.0,
+    0.0
+   ],
+   "voyager_wall": [
+    93247200000.0,
+    0.0,
+    0.0
+   ]
+  },
+  "x": {
+   "moon": -85614.86,
+   "pluto": -83128.5,
+   "saturn": 0.0
+  }
+ }
+}

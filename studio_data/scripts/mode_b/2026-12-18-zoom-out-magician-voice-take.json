@@ -1,0 +1,191 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "topic_key": "zoom-out-magician-voice-take",
+  "title": "Let's Make Earth Vanish 🎩🌍",
+  "hook_text": "Let's vanish the whole Earth 🎩",
+  "beats": [
+    {
+      "role": "hook",
+      "text": "{p:houdini|Houdini vanished an elephant}. Copperfield? {p:copper|The Statue of Liberty}. Let's vanish the whole Earth. No mirrors, no curtain, just the magic of distance.",
+      "footage": "earth from space"
+    },
+    {
+      "role": "setup",
+      "text": "Earth is {q:earth|12,756 kilometers} wide. But Jupiter? {p:jup|11 times wider}.",
+      "footage": "jupiter"
+    },
+    {
+      "role": "twist",
+      "text": "And the Sun? {q:sunw|1.4 million kilometers}. Start pouring Earths in, and {p:fill|it would take 1.3 million Earths to fill it}.",
+      "footage": "sun full disk"
+    },
+    {
+      "role": "mechanism",
+      "text": "Keep going. The Sun sits {q:au|150 million kilometers} from us. Neptune? {q:nep|4.5 billion kilometers} out.",
+      "footage": "neptune"
+    },
+    {
+      "role": "payoff",
+      "text": "Then? Then, kilometers stop working. And the rabbit hole goes deeper. So we switch to the light-year. {q:ly|9.5 trillion kilometers}. Each. Our nearest neighbor, the red dwarf {p:prox|Proxima Centauri, is 4.24 light-years away}.",
+      "footage": "stars"
+    },
+    {
+      "role": "loop",
+      "text": "And our galaxy? A spiral of stars. {p:mw|More than 100,000 light-years} across. Somewhere in there is Earth. Gone. Ta-da! No rabbits found, as far as science can tell.",
+      "footage": "milky way galaxy"
+    }
+  ],
+  "facts": [
+    {
+      "id": "earth",
+      "quote": "With an equatorial diameter of 7,926 miles (12,756 kilometers), Earth is the biggest of the terrestrial planets and the fifth largest planet in our solar system.",
+      "source_url": "https://science.nasa.gov/earth/facts/"
+    },
+    {
+      "id": "jup",
+      "quote": "With a radius of 43,440.7 miles (69,911 kilometers), Jupiter is 11 times wider than Earth.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-facts/"
+    },
+    {
+      "id": "sunw",
+      "quote": "Its diameter is about 865,000 miles (1.4 million kilometers).",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "fill",
+      "quote": "Many stars are much larger – but the Sun is far more massive than our home planet: it would take more than 330,000 Earths to match the mass of the Sun, and it would take 1.3 million Earths to fill the Sun's volume.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "au",
+      "quote": "It’s about 93 million miles (150 million kilometers) from Earth and it’s our solar system’s only star.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "nep",
+      "quote": "From an average distance of 2.8 billion miles (4.5 billion kilometers), Neptune is 30 astronomical units away from the Sun.",
+      "source_url": "https://science.nasa.gov/neptune/neptune-facts/"
+    },
+    {
+      "id": "ly",
+      "quote": "A light-year is the distance light travels in one year, which equals about 6 trillion miles (9.5 trillion kilometers).",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "prox",
+      "quote": "Its nearest stellar neighbor is the Alpha Centauri triple star system: red dwarf star Proxima Centauri is 4.24 light-years away, and Alpha Centauri A and B – two sunlike stars orbiting each other – are 4.37 light-years away.",
+      "source_url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "mw",
+      "quote": "It’s a spiral galaxy with a disk of stars spanning more than 100,000 light-years.",
+      "source_url": "https://science.nasa.gov/universe/galaxies/"
+    },
+    {
+      "id": "houdini",
+      "source_url": "https://culturenow.org/site/houdini-and-jennie-the-elephant",
+      "quote": "Others might vanish rabbits, but in 1918, on the brightly-lit stage of the Hippodrome in New York City, Houdini made a 10,000-pound elephant disappear."
+    },
+    {
+      "id": "copper",
+      "source_url": "https://gothamist.com/arts-entertainment/video-how-david-copperfield-made-the-statue-of-liberty-disappear-in-the-80s",
+      "quote": "A curtain went up, and when it was pulled away (after Copperfield massages his temples) Lady Liberty was a goner."
+    }
+  ],
+  "description": "From Earth to the edge of the Milky Way in a single zoom-out, with every size and distance taken from NASA's own fact pages.",
+  "tags": [
+    "space",
+    "scale",
+    "universe",
+    "astronomy",
+    "earth"
+  ],
+  "ladder": {
+    "rungs": [
+      {
+        "id": "earth",
+        "kind": "body",
+        "label": "Earth",
+        "fact": "earth",
+        "figure": "12,756 kilometers",
+        "note": "Earth, edge to edge",
+        "picture": "GSFC_20171208_Archive_e001788"
+      },
+      {
+        "id": "jupiter",
+        "kind": "body",
+        "label": "Jupiter",
+        "fact": "jup",
+        "figure": "11 times",
+        "of": "earth",
+        "on": "Jupiter",
+        "note": "Jupiter is this much wider",
+        "draw": "banded",
+        "tint": "tan"
+      },
+      {
+        "id": "sun",
+        "kind": "body",
+        "label": "The Sun",
+        "fact": "sunw",
+        "figure": "1.4 million kilometers",
+        "on": "Sun?",
+        "note": "The Sun, edge to edge",
+        "picture": "GSFC_20171208_Archive_e002069"
+      },
+      {
+        "id": "pour",
+        "kind": "fill",
+        "label": "Earths",
+        "fact": "fill",
+        "figure": "1.3 million Earths",
+        "of": "earth",
+        "note": "to fill the Sun"
+      },
+      {
+        "id": "au",
+        "kind": "orbit",
+        "label": "Earth",
+        "fact": "au",
+        "figure": "150 million kilometers",
+        "note": "from Earth to the Sun"
+      },
+      {
+        "id": "neptune",
+        "kind": "orbit",
+        "label": "Neptune",
+        "fact": "nep",
+        "figure": "4.5 billion kilometers",
+        "note": "from the Sun to Neptune"
+      },
+      {
+        "id": "lightyear",
+        "kind": "ruler",
+        "label": "A light-year",
+        "fact": "ly",
+        "figure": "9.5 trillion kilometers",
+        "note": "a light-year",
+        "defines": "light-year"
+      },
+      {
+        "id": "proxima",
+        "kind": "star",
+        "label": "Proxima Centauri",
+        "fact": "prox",
+        "figure": "4.24 light-years",
+        "note": "to the nearest star"
+      },
+      {
+        "id": "galaxy",
+        "kind": "galaxy",
+        "label": "Milky Way",
+        "fact": "mw",
+        "figure": "100,000 light-years",
+        "note": "across our galaxy"
+      }
+    ],
+    "opening": "drift"
+  },
+  "voice_take": "studio_data/voice_takes/zoom-out-magician-take-15-1.mp3"
+}

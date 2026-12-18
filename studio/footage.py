@@ -42,6 +42,39 @@ class Pick:
     provenance_badge: str = ""  # optional subtle top-left badge: "CAMERA" or "VISUALIZATION"
 
 
+CLIP_BADGE = "ILLUSTRATION"  # the operator's own clips are made, not filmed (2026-12-17)
+
+
+class ClipRefused(RuntimeError):
+    """The operator's clip failed the frame safety gate, or cannot be shown full-frame: the render stops with why."""
+
+
+def pick_clip(path: str, start: float, dur: float, *, line: str, ledger: Ledger | None = None) -> Pick | None:
+    """The operator's own clip for a beat (beat.clip), from `start` for `dur` seconds; None once the clip has run
+    out, so the beat's footage query takes over. Same safety gate as NASA footage; fit to the line is only shown."""
+    info = media.probe(path)
+    v = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), None)
+    if v is None:
+        raise ClipRefused(f"CLIP_REFUSED:{Path(path).name}: no video stream")
+    w, h, length = int(v["width"]), int(v["height"]), float(info["format"]["duration"])
+    if h <= w:
+        raise ClipRefused(f"CLIP_REFUSED:{Path(path).name}: {w}x{h} is not vertical (the badge needs full frame)")
+    if start + dur > length + 0.05:
+        return None
+    sha = media.sha256_file(Path(path))
+    key = f"clip:{sha[:16]}"
+    status, checks, _ = _frames_ok(path, start, dur, line=line, ledger=ledger, asset_key=key)
+    if status == "refused":
+        why = sorted({f for c in checks for f in vision.FLAGS if c.get(f)})
+        why += [str(c["error"])[:80] for c in checks if c.get("error")]
+        if any(c.get("fit", {}).get("fallback_ok") is False for c in checks):
+            why.append("hardware")
+        raise ClipRefused(f"CLIP_REFUSED:{Path(path).name}@{start:.1f}s: {', '.join(why) or 'no answer'}")
+    return Pick(asset_key=key, media_type="video", url=path, start=start, dur=dur, title=Path(path).name,
+                record_sha256=sha, frame_checks=checks, local_path=path, src_w=w, src_h=h, fit=status,
+                provenance_badge=CLIP_BADGE)
+
+
 # A NASA call that fails for network reasons (name lookup, connection, timeout) is tried again after these waits.
 # 2026-12-04 20:55: one failed lookup of images-api.nasa.gov ended a 20-minute render at its first search. Any other
 # error, and an outage that outlasts the waits, still fails as before.
@@ -219,20 +252,42 @@ def frame_flags(g: "Any") -> dict[str, float | bool]:
             "flash": mean >= FLASH_MEAN or clipped >= FLASH_CLIPPED, "speck_hits": specks >= SPECK_FRACTION}
 
 
-def opening_start(src: str, lo: float, hi: float, dur: float, n: int = OPENING_CANDIDATES
-                  ) -> tuple[float, list[dict[str, Any]]]:
+def opening_start(src: str, lo: float, hi: float, dur: float, n: int = OPENING_CANDIDATES,
+                  cache_dir: Path | None = None) -> tuple[float, list[dict[str, Any]]]:
     """(start, scores) for the opening shot: the best-scoring candidate start in [lo, hi - dur] whose frames show no
     flash and no particle hits. When every candidate is rejected, the best-scoring one is still returned (its frames
-    then face the usual frame gate)."""
+    then face the usual frame gate). The n x 3 frames are fetched GRAB_WORKERS at a time; with `cache_dir` the scores
+    of a clip are kept, so another render of it fetches nothing (2026-12-18: 27 remote seeks per clip, every render)."""
+    import hashlib
+    memo = None
+    if cache_dir is not None:
+        key = hashlib.sha256(f"{src}|{lo:.3f}|{hi:.3f}|{dur:.3f}|{n}".encode("utf-8")).hexdigest()[:24]
+        memo = Path(cache_dir) / "opening_scores" / f"{key}.json"
+        if memo.is_file():
+            scores = json.loads(memo.read_text(encoding="utf-8"))
+            ranked = sorted(scores, key=lambda x: (x["rejected"], -x["score"], x["start"]))
+            return float(ranked[0]["start"]), scores
     last = max(lo, hi - dur)
     starts = [lo + (last - lo) * k / (n - 1) for k in range(n)] if n > 1 else [lo]
-    scores = []
-    for s in starts:
-        times = [s + 0.05, s + dur / 2, s + max(0.1, dur - 0.05)]
+    per = [[s + 0.05, s + dur / 2, s + max(0.1, dur - 0.05)] for s in starts]
+
+    def grab(t):
         try:
-            frames = [_gray_frame(src, t) for t in times]
-        except Exception as exc:  # fail closed for this candidate
-            scores.append({"start": round(s, 3), "rejected": True, "score": float("-inf"), "error": str(exc)[:120]})
+            return _gray_frame(src, t)
+        except Exception as exc:
+            return exc
+
+    flat_times = [t for ts in per for t in ts]
+    with ThreadPoolExecutor(max(1, GRAB_WORKERS)) as pool:
+        got = list(pool.map(grab, flat_times))
+    STATS["fetched"] += len(flat_times)
+    scores = []
+    for k, s in enumerate(starts):
+        frames = got[3 * k:3 * k + 3]
+        bad = next((f for f in frames if isinstance(f, Exception)), None)
+        if bad is not None:  # fail closed for this candidate
+            exc = bad
+            scores.append({"start": round(s, 3), "rejected": True, "score": -1e9, "error": str(exc)[:120]})
             continue
         flags = [frame_flags(g) for g in frames]
         motion = sum(float(abs(a - b).mean()) for a, b in zip(frames, frames[1:])) / (len(frames) - 1)
@@ -245,6 +300,9 @@ def opening_start(src: str, lo: float, hi: float, dur: float, n: int = OPENING_C
                        "rejected": rejected, "score": MOTION_WEIGHT * motion + CONTRAST_WEIGHT * contrast
                        + BRIGHT_WEIGHT * min(bright, BRIGHT_CAP)})
     ranked = sorted(scores, key=lambda x: (x["rejected"], -x["score"], x["start"]))
+    if memo is not None and not any("error" in s for s in scores):   # a failed fetch is not remembered
+        memo.parent.mkdir(parents=True, exist_ok=True)
+        memo.write_text(json.dumps(scores), encoding="utf-8")
     return float(ranked[0]["start"]), scores
 
 
@@ -326,7 +384,7 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                   log, line: str | None = None, previous: Any = None, picked: set[str] | None = None,
                   opening: bool = False, sources: list[str] | tuple[str, ...] | None = None,
                   seen_hashes: list[int] | None = None, allow_no_match: bool = True,
-                  shown: set[str] | frozenset[str] = frozenset()) -> Pick:
+                  shown: set[str] | frozenset[str] = frozenset(), stop=None, reserve: dict | None = None) -> Pick:
     """The first cleared shot for `query` whose frames pass the safety gate and fit `line`. A shot that looks like
     the previous one (`previous`: its look features) is skipped, so one picture never runs on under another id.
     When no shot fits the line, the first safe shot without unwanted hardware that still shows the query's subject is
@@ -334,8 +392,11 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
     `picked`: assets already picked earlier in this render; never returned, whatever `used` allows (shorts v2: one
     asset at most once per Short). `opening`: the first shot of beat 1, whose start is opening_start()'s scored
     choice instead of a random one. When `sources` includes `nasa_svs`, SVS (native vertical -> 16:9) is searched
-    first before `nasa_images`."""
+    first before `nasa_images`.
+    `stop()` true: judge no more frames, settle with what was judged. `reserve`: when no shot fit and this pass may
+    not settle for a safe one, the safe one is kept there ({"fb", "q"}) for the caller to use when its time is up."""
     STATS["passes"] += 1
+    halted = (lambda: False) if stop is None else stop
     topic = query if line else None
     picked = picked if picked is not None else set()
     active_sources = list(sources) if sources is not None else ["nasa_images"]
@@ -354,6 +415,8 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
         svs_items = shown_last(_retry(svs.search, query, vertical_first=True, limit=MAX_RECORDS_PER_QUERY),
                                shown, lambda it: it["asset_key"])
         for item in svs_items:
+            if halted():
+                break
             rec = item["record"]
             key = item["asset_key"]
             if key in used or key in picked:
@@ -377,13 +440,19 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                 continue
             dim = False
             if opening:
-                best, scores = opening_start(url, lo, hi, dur)
+                st0, ck0, _ = _frames_ok(url, (lo + hi - dur) / 2, dur, line, topic, ledger=ledger, asset_key=key)
+                if st0 == "refused":
+                    log(f"  probe refused SVS {rec.get('svs_id')}: {ck0[-1]}")
+                    continue
+                best, scores = opening_start(url, lo, hi, dur, cache_dir=cache)
                 ranked = [s["start"] for s in sorted(scores, key=lambda x: (x["rejected"], -x["score"], x["start"]))]
                 starts = ([best] + [s for s in ranked if s != best])[:SEGMENT_TRIES]
                 dim = dim_skips < OPENING_DIM_SKIPS and opening_is_dim(scores)
             else:
                 starts = (rng.uniform(lo, hi - dur) for _ in range(SEGMENT_TRIES))
             for start in starts:
+                if halted():
+                    break
                 status, checks, bands = _frames_ok(url, start, dur, line, topic, ledger=ledger, asset_key=key)
                 if status == "refused":
                     log(f"  frame gate refused SVS {rec.get('svs_id')} @{start:.1f}s: {checks[-1]}")
@@ -408,9 +477,13 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                     break
 
     for media_type in (("video", "image") if "nasa_images" in active_sources else ()):
+        if halted():
+            break
         items = shown_last(_retry(nasa.search, query, media_type), shown,
                            lambda it: f"nasa_images:{it['record'].get('nasa_id')}")[:MAX_RECORDS_PER_QUERY]
         for item in items:
+            if halted():
+                break
             rec = item["record"]
             key = f"nasa_images:{rec.get('nasa_id')}"
             if key in used or key in picked:
@@ -440,8 +513,12 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                     log(f"  skip {rec.get('nasa_id')}: too short ({clip_len:.1f}s) for {dur:.1f}s")
                     continue
                 dim = False
-                if opening:
-                    best, scores = opening_start(url, lo, hi, dur)
+                if opening:   # 2026-12-18: probe the clip's middle first; a refused clip is never scored (27 seeks)
+                    st0, ck0, _ = _frames_ok(url, (lo + hi - dur) / 2, dur, line, topic, ledger=ledger, asset_key=key)
+                    if st0 == "refused":
+                        log(f"  probe refused {rec.get('nasa_id')}: {ck0[-1]}")
+                        continue
+                    best, scores = opening_start(url, lo, hi, dur, cache_dir=cache)
                     dim = dim_skips < OPENING_DIM_SKIPS and opening_is_dim(scores)
                     log(f"  opening start for {rec.get('nasa_id')}: {best:.2f}s "
                         f"(scored {len(scores)} candidates, {sum(s['rejected'] for s in scores)} rejected)")
@@ -451,6 +528,8 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
                 else:
                     starts = (rng.uniform(lo, hi - dur) for _ in range(SEGMENT_TRIES))  # lazy: draws as before
                 for start in starts:
+                    if halted():
+                        break
                     status, checks, bands = _frames_ok(url, start, dur, line, topic, ledger=ledger, asset_key=key)
                     if status == "refused":
                         log(f"  frame gate refused {rec.get('nasa_id')} @{start:.1f}s: {checks[-1]}")
@@ -516,7 +595,44 @@ def pick_for_beat(query: str, dur: float, *, ledger: Ledger, used: set[str], cac
             log(f"  NO MATCH for the line among {query!r} results: using {rec.get('nasa_id') or rec.get('svs_id')} "
                 f"(safe, shows {query!r}, no hardware)")
             return take(pick, rec, verdict, pick.url, local, sha, source=src_name)
+        if reserve is not None and "fb" not in reserve:
+            reserve.update(fb=fallback, q=query)
     raise LookupError(f"no cleared footage for query {query!r}")
+
+
+# 2026-12-18: a render spent 2 h on beats whose queries had 0-2 cleared records ('Venera 13', 'HD 189733b'): every
+# candidate is downloaded and its frames judged before the next one. Below this many, `studio check` advises.
+SCARCE_PICTURES = 4
+
+
+def picture_supply(query: str, sources: list[str] | tuple[str, ...]) -> int:
+    """Cleared records the render could start from for `query`: rights metadata only, no download, no frame check
+    (an upper bound: the frame gate refuses more)."""
+    n = 0
+    if "nasa_svs" in sources:
+        n += sum(assess_svs_record(it["record"]).cleared
+                 for it in _retry(svs.search, query, vertical_first=True, limit=MAX_RECORDS_PER_QUERY))
+    if "nasa_images" in sources:
+        for media_type in ("video", "image"):
+            n += sum(assess_nasa_record(it["record"]).cleared
+                     for it in _retry(nasa.search, query, media_type)[:MAX_RECORDS_PER_QUERY])
+    return n
+
+
+def scarcity_advice(queries: list[str], sources: list[str] | tuple[str, ...], *, supply=picture_supply) -> list[str]:
+    """Advice (never a refusal) for each footage query with fewer than SCARCE_PICTURES cleared records."""
+    out = []
+    for q in dict.fromkeys(q for q in queries if q):
+        try:
+            n = supply(q, sources)
+        except Exception as exc:  # offline or the archive is down: say so, never guess
+            out.append(f"PICTURES_NOT_MEASURED:footage {q!r}:{type(exc).__name__}: {str(exc)[:80]}")
+            continue
+        if n < SCARCE_PICTURES:
+            out.append(f"PICTURES_SCARCE:footage {q!r}:{n} cleared records (fewer than {SCARCE_PICTURES}) | fix: "
+                       "use a query the archive has more cleared pictures for; the render judges every frame and "
+                       "may search for hours")
+    return out
 
 
 def nearest_first(queries: list[str], i: int) -> list[str]:
@@ -541,7 +657,50 @@ def pick_shot(query: str, dur: float, *, log, **kw) -> tuple[Pick, str]:
             f"{d['passes']} passes, {time.monotonic() - t0:.1f}s")
 
 
-def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, used: set[str], cache: Path,
+# 2026-12-18: one shot of a "hostile worlds" beat ('Venus surface') took 5,315 s: 728 model questions over 23 search
+# passes, because when nothing fit the line the picker walked every other query of the Short before settling for the
+# safe shot it had judged in the first minute. Past SHOT_BUDGET_SEC, with such a safe shot in hand, it settles for it;
+# with none, the search ends at SHOT_HARD_CAP_SEC (the slowest good shot measured took 1,188 s: 93 frames fetched).
+SHOT_BUDGET_SEC = 240.0
+SHOT_HARD_CAP_SEC = 1800.0
+
+
+class _OutOfTime(Exception):
+    pass
+
+
+def _pick_shot(query: str, dur: float, *, ledger: Ledger, used: set[str], log, seen_hashes: list[int] | None = None,
+               asset_counts: dict[str, int] | None = None, clock=time.monotonic, **kw) -> tuple[Pick, str]:
+    """_cascade within a time budget (SHOT_BUDGET_SEC, SHOT_HARD_CAP_SEC)."""
+    t0, reserve = clock(), {}
+
+    def out_of_time() -> bool:
+        spent = clock() - t0
+        return spent > SHOT_HARD_CAP_SEC or ("fb" in reserve and spent > SHOT_BUDGET_SEC)
+
+    def attempt(q, d, **a):
+        if out_of_time():
+            raise _OutOfTime
+        return pick_for_beat(q, d, stop=out_of_time, reserve=reserve, **a)
+
+    try:
+        return _cascade(query, dur, attempt=attempt, ledger=ledger, used=used, log=log, seen_hashes=seen_hashes,
+                        asset_counts=asset_counts, **kw)
+    except _OutOfTime:
+        if "fb" not in reserve:
+            raise LookupError(f"no cleared footage for query {query!r} within {SHOT_HARD_CAP_SEC:.0f}s") from None
+    pick, rec, verdict, local, sha, src = reserve["fb"]
+    q = reserve["q"]
+    log(f"  out of time ({clock() - t0:.0f}s): NO MATCH for the line, using the safe shot "
+        f"{rec.get('nasa_id') or rec.get('svs_id')} from {q!r}")
+    _remember(ledger, rec, verdict, pick.url, local, sha, source=src)
+    used.add(pick.asset_key)
+    if asset_counts is not None:
+        asset_counts[pick.asset_key] = asset_counts.get(pick.asset_key, 0) + 1
+    return pick, q
+
+
+def _cascade(query: str, dur: float, *, attempt, others: list[str], ledger: Ledger, used: set[str], cache: Path,
                rng: random.Random, log, line: str | None = None, previous: Any = None,
                opening: bool = False, sources: list[str] | tuple[str, ...] | None = None,
                seen_hashes: list[int] | None = None, max_asset_uses: int = 1,
@@ -569,7 +728,7 @@ def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, use
     # 1. Strictly prefer true `fit == "match"` shots first: own query unused -> own query 2nd non-adjacent use ->
     #    sibling queries unused -> sibling queries 2nd non-adjacent use.
     try:
-        p = pick_for_beat(query, dur, ledger=ledger, used=used, cache=cache, rng=rng, log=log, line=line,
+        p = attempt(query, dur, ledger=ledger, used=used, cache=cache, rng=rng, log=log, line=line,
                           previous=previous, picked=used, opening=opening, sources=sources,
                           seen_hashes=seen_hashes, shown=shown, allow_no_match=False)
         return _record_pick(p, query)
@@ -579,7 +738,7 @@ def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, use
     if max_asset_uses > 1 and asset_counts is not None:
         ex = _exhausted_set()
         try:
-            p = pick_for_beat(query, dur, ledger=ledger, used=ex, cache=cache, rng=rng, log=log, line=line,
+            p = attempt(query, dur, ledger=ledger, used=ex, cache=cache, rng=rng, log=log, line=line,
                               previous=previous, picked=ex, opening=opening, sources=sources,
                               seen_hashes=seen_hashes, shown=shown, allow_no_match=False)
             return _record_pick(p, query, second_use=True)
@@ -588,7 +747,7 @@ def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, use
 
     for q in others:
         try:
-            p = pick_for_beat(q, dur, ledger=ledger, used=used, cache=cache, rng=rng, log=log, line=line,
+            p = attempt(q, dur, ledger=ledger, used=used, cache=cache, rng=rng, log=log, line=line,
                               previous=previous, picked=used, opening=opening, sources=sources,
                               seen_hashes=seen_hashes, shown=shown, allow_no_match=False)
             return _record_pick(p, q, borrowed=True)
@@ -599,7 +758,7 @@ def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, use
         for q in others:
             ex = _exhausted_set()
             try:
-                p = pick_for_beat(q, dur, ledger=ledger, used=ex, cache=cache, rng=rng, log=log, line=line,
+                p = attempt(q, dur, ledger=ledger, used=ex, cache=cache, rng=rng, log=log, line=line,
                                   previous=previous, picked=ex, opening=opening, sources=sources,
                                   seen_hashes=seen_hashes, shown=shown, allow_no_match=False)
                 return _record_pick(p, q, borrowed=True, second_use=True)
@@ -610,7 +769,7 @@ def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, use
     tries = [query] + list(others)
     for n, q in enumerate(tries):
         try:
-            p = pick_for_beat(q, dur, ledger=ledger, used=used, cache=cache, rng=rng, log=log, line=line,
+            p = attempt(q, dur, ledger=ledger, used=used, cache=cache, rng=rng, log=log, line=line,
                               previous=previous, picked=used, opening=opening, sources=sources,
                               seen_hashes=seen_hashes, shown=shown, allow_no_match=True)
             return _record_pick(p, q, borrowed=(n > 0))
@@ -620,7 +779,7 @@ def _pick_shot(query: str, dur: float, *, others: list[str], ledger: Ledger, use
         for q in tries:
             ex = _exhausted_set()
             try:
-                p = pick_for_beat(q, dur, ledger=ledger, used=ex, cache=cache, rng=rng, log=log, line=line,
+                p = attempt(q, dur, ledger=ledger, used=ex, cache=cache, rng=rng, log=log, line=line,
                                   previous=previous, picked=ex, opening=opening, sources=sources,
                                   seen_hashes=seen_hashes, shown=shown, allow_no_match=True)
                 return _record_pick(p, q, second_use=True)

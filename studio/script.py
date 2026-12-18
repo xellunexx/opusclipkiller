@@ -130,6 +130,8 @@ class Beat(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=3, max_length=1200)
     footage: str | None = Field(default=None, min_length=2, description="footage search query (mode_b)")
+    clip: str | None = Field(default=None, description="the operator's own vertical video file for this beat; the "
+                                                         "footage query covers what the clip does not (mode_b)")
     visual: Visual | None = Field(default=None, description="code-drawn visual (original channel)")
     # What the beat does in the story. Optional on standard scripts; deep_70s requires two-wave twist + climax roles.
     role: BeatRole | None = None
@@ -145,6 +147,10 @@ class Beat(BaseModel):
     def _one_source(self):
         if (self.footage is None) == (self.visual is None):
             raise ValueError("each beat needs exactly one of footage or visual")
+        if self.clip is not None and self.footage is None:
+            raise ValueError("clip needs a footage query too: it covers the time the clip does not")
+        if self.clip is not None and not Path(self.clip).is_file():
+            raise ValueError(f"clip file not found: {self.clip}")
         return self
 
 
@@ -188,6 +194,9 @@ class Compare(BaseModel):
 PLAIN_WORDS_RE = re.compile(r"[A-Za-z][A-Za-z' ,-]*")
 
 
+SILHOUETTES = ("ant", "dog", "baby", "adult", "elephant", "truck", "whale", "ship")
+
+
 class Rung(BaseModel):
     """One rung of a zoom-out ladder (studio.ladder). The script types no size: `figure` is a piece of the fact's
     verbatim quote (a number and its unit, "1.4 million kilometers") that the voice also speaks, and the pipeline
@@ -199,11 +208,19 @@ class Rung(BaseModel):
       orbit   something `figure` away from the last body: a ring and a labelled dot.
       ruler   a length drawn as a ruler. `defines` names the unit it is ("light-year"), for later rungs in that unit.
       star    a labelled point `figure` away.
-      galaxy  a disc `figure` across with the last body inside it; always the last rung.
-    `on`: the spoken word the zoom arrives on (default: the figure's number)."""
+      galaxy  a disc `figure` across with the last body inside it; the last rung unless structures follow it.
+      structure  a length `figure` long drawn as a thin arc or wall (the Giant Arc); may follow a galaxy.
+    `on`: the spoken word the zoom arrives on (default: the figure's number). A figure the voice does not speak is
+    shown only, and then `on` is required.
+    `draw`: "cloud" draws a structure as a crowd of galaxy dots, not an arc (a group, a supercluster);
+    "grid" is the Planck-length card; a name in SILHOUETTES is a drawn side-view silhouette (ILLUSTRATION).
+    `inset`: a NASA Image and Video Library id shown as an inset during a structure's or galaxy's story.
+    `measure`: "radius" when the quoted figure is a body's radius: it is drawn twice as wide (the quote must say so).
+    `map`: a structure drawn from a real galaxy map shipped in studio/ladder_maps ("sdss_equatorial"): it stands where
+    the map puts it (a cloud centred on us, a wall at its measured distance) and its dots are real galaxies."""
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=ID_PATTERN)
-    kind: Literal["body", "fill", "orbit", "ruler", "star", "galaxy"]
+    kind: Literal["body", "fill", "orbit", "ruler", "star", "galaxy", "structure"]
     label: str = Field(min_length=2, max_length=24)
     fact: str = Field(pattern=ID_PATTERN)
     figure: str = Field(min_length=3, max_length=60)
@@ -211,9 +228,23 @@ class Rung(BaseModel):
     of: str | None = Field(default=None, pattern=ID_PATTERN)
     on: str | None = Field(default=None, min_length=1, max_length=24)
     picture: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,79}$")
-    draw: Literal["banded", "plain", "black_hole", "pulsar", "star", "ringed"] = "plain"
+    draw: Literal["banded", "plain", "black_hole", "pulsar", "star", "ringed", "grid",
+                  "ant", "dog", "baby", "adult", "elephant", "truck", "whale", "ship", "cloud"] = "plain"
     tint: Literal["tan", "blue", "red", "grey", "gold"] = "tan"
     defines: str | None = Field(default=None, min_length=2, max_length=20)
+    inset: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,79}$")
+    measure: Literal["across", "radius"] = "across"
+    map: str | None = Field(default=None, pattern=r"^[a-z0-9_]{2,40}$")
+
+    @model_validator(mode="after")
+    def _inset_on_giants(self):
+        if self.map is not None and self.kind != "structure":
+            raise ValueError("map: a real galaxy map belongs to a structure rung, not to a " + self.kind)
+        if self.inset is not None and self.kind not in ("structure", "galaxy"):
+            raise ValueError("an inset belongs to a structure or galaxy rung (its story), not to a " + self.kind)
+        if self.draw == "cloud" and self.kind != "structure":
+            raise ValueError("draw: cloud is a structure drawn as dots, not a " + self.kind)
+        return self
 
     @field_validator("label", "note", "defines")
     @classmethod
@@ -260,12 +291,29 @@ SceneInsert = Annotated[HfScaleInsert | HfCompareInsert | HfDiagramInsert, Field
 Beat.model_rebuild()
 
 
+class HomeStop(BaseModel):
+    """A rung the way home stops on: the camera lands on its view on the spoken word `on`."""
+    model_config = ConfigDict(extra="forbid")
+    rung: str = Field(pattern=ID_PATTERN)
+    on: str = Field(min_length=1, max_length=24)
+
+
 class Ladder(BaseModel):
     """mode_b zoom-out (the scale prototype of 2026-12-14): one continuous pull-back through the rungs, each drawn at
     its true size or distance. studio.ladder checks every figure against its fact and the narration, draws the
     picture, and plans the build-up and the hit of every jump."""
     model_config = ConfigDict(extra="forbid")
-    rungs: list[Rung] = Field(min_length=4, max_length=12)
+    rungs: list[Rung] = Field(min_length=4, max_length=20)
+    # "dive": the camera pushes in from frame 0 through a drawn atom (no size, not a rung) onto rung 1, the Planck grid
+    # card, landing on its `on` word; the climb starts at the next rung (operator O1(a), clinic round 8).
+    # "drift" (operator 2026-12-18): the camera pulls back from a close view of rung 1 from frame 0, landing on rung 1's
+    # usual framing as its number is spoken, so an opening that talks before the climb never shows a still picture
+    opening: Literal["dive", "drift"] | None = None
+    # the spoken word the camera starts home on: it turns back to YOU ARE HERE, then descends through the whole ladder
+    # to the first frame, so the loop closes on the hook (operator, 2026-12-18); without it, a 0.5 s snap back
+    home_on: str | None = Field(default=None, min_length=1, max_length=24)
+    # the rungs the descent stops on, smallest last, each landing on its spoken word (the voice names what is shown)
+    home_stops: list[HomeStop] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="after")
     def _unique(self):
@@ -273,6 +321,10 @@ class Ladder(BaseModel):
         dup = sorted({x for x in ids if ids.count(x) > 1})
         if dup:
             raise ValueError(f"rung ids must be unique: {dup}")
+        if self.home_stops and not self.home_on:
+            raise ValueError("home_stops are stops on the way home: set home_on, the word the camera turns home on")
+        if self.opening == "dive" and (self.rungs[0].draw != "grid" or not self.rungs[0].on):
+            raise ValueError("opening 'dive' lands on rung 1: it must be the grid card (draw 'grid') with an `on` word")
         return self
 
 
@@ -343,12 +395,24 @@ class Script(BaseModel):
     channel: str
     duration_mode: Literal["standard", "deep_70s"] = "standard"
     ending_arm: Literal["loop", "closed"] | None = None  # loop-ending experiment (studio/ending.py)
+    # operator 2026-12-18: no voice is heard (music, effects and the picture's own text); the narration is still
+    # synthesized, as the clock the pictures run on (narration.txt keeps it)
+    silent: bool = False
+    # operator 2026-12-18: the mood of the music bed, chosen for the story; None = the channel's music_mood
+    music_mood: Literal["cosmic", "mystery", "tension", "wonder"] | None = None
+    # operator 2026-12-18: a script may name its own narrator (e.g. a female version); None = the channel voice
+    voice: str | None = None
+    # operator 2026-12-18: a recorded narration (a path) the render uses as it is, instead of synthesizing one
+    voice_take: str | None = None
     blueprint_id: BlueprintId | None = None
     topic_key: str
     title: str = Field(min_length=10, max_length=300)
     hook_text: str = Field(min_length=2, max_length=120, description="on-screen text for the first seconds")
+    # operator 2026-12-18: a question with two real next topics, on screen for the last seconds, the description's
+    # first line and the channel's first comment: it turns a watcher into a voter
+    ask: str | None = Field(default=None, min_length=2, max_length=120)
     beats: list[Beat] = Field(min_length=4, max_length=14)
-    facts: list[Fact] = Field(default_factory=list, max_length=16)
+    facts: list[Fact] = Field(default_factory=list, max_length=24)
     description: str = Field(min_length=20, max_length=4500)
     tags: list[str] = Field(default_factory=list, max_length=15)
     compare: Compare | None = Field(default=None, description="scale picture drawn by the pipeline (mode_b only)")
@@ -363,10 +427,10 @@ class Script(BaseModel):
             raise ValueError("topic_key must be kebab-case a-z0-9")
         return v
 
-    @field_validator("title", "hook_text", "description")
+    @field_validator("title", "hook_text", "description", "ask")
     @classmethod
-    def _text(cls, v: str) -> str:
-        return _words(v, "text")
+    def _text(cls, v: str | None) -> str | None:
+        return v if v is None else _words(v, "text")
 
     @model_validator(mode="after")
     def _ids(self):

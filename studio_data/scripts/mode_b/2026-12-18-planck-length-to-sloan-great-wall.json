@@ -1,0 +1,358 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "duration_mode": "deep_70s",
+ "ending_arm": "closed",
+ "topic_key": "planck-length-to-sloan-great-wall",
+ "title": "From the Planck Length to a Wall of Galaxies",
+ "hook_text": "Smaller than an atom?",
+ "beats": [
+  {
+   "role": "hook",
+   "text": "You'd think an atom is as small as things get. Not even close.",
+   "footage": "scale ladder"
+  },
+  {
+   "role": "setup",
+   "text": "{q:max_planck|Max Planck made many contributions to theoretical physics}. Among them is a length so small that tested physics stops there. At this floor, parts of quantum theory {q:foam|predict that space-time would not be smooth}. It might churn like foam. Nobody has ever seen it.",
+   "footage": "scale ladder"
+  },
+  {
+   "role": "mechanism",
+   "text": "Now climb. A proton. A helium atom. The tiniest bacteria. A tardigrade. An elephant. A blue whale. The largest cargo ship ever to visit the United States.",
+   "footage": "scale ladder"
+  },
+  {
+   "role": "escalation",
+   "text": "Then Earth, our whole world. Then the star that lights it, the Sun. Betelgeuse, an aging giant star. Then a giant black hole.",
+   "footage": "scale ladder"
+  },
+  {
+   "role": "climax",
+   "text": "Now distance. The light-year. The nearest star. Our galaxy. Then the Laniakea supercluster, our cosmic home.",
+   "footage": "scale ladder"
+  },
+  {
+   "role": "twist",
+   "text": "And then the Sloan Great Wall. {q:sloan|The wall is nearly 1.5 billion light years in length and is located approximately one billion light years from Earth}. No photograph shows it. It only appears on a map. {q:sloan_map|Each galaxy is shown as a single point}, and the points crowd into a wall.",
+   "footage": "scale ladder"
+  },
+  {
+   "role": "payoff",
+   "text": "And on that map, at its tip, is us. Down through our galaxy, a star, a world, atoms. And under them, the floor.",
+   "footage": "scale ladder"
+  }
+ ],
+ "facts": [
+  {
+   "id": "planck",
+   "source_url": "https://ned.ipac.caltech.edu/level5/Glossary/Essay_plancklt.html",
+   "quote": "The Planck length is simply this multiplied by the speed of light, c, and is consequently around 10⁻³³ cm."
+  },
+  {
+   "id": "max_planck",
+   "source_url": "https://www.cosmos.esa.int/web/planck/max-planck",
+   "quote": "Max Planck made many contributions to theoretical physics, but his fame rests primarily on his role as originator of the quantum theory."
+  },
+  {
+   "id": "foam",
+   "source_url": "https://chandra.harvard.edu/press/15_releases/press_052815.html",
+   "quote": "However, certain aspects of quantum mechanics, the highly successful theory scientists have developed to explain the physics of atoms and subatomic particles, predict that space-time would not be smooth."
+  },
+  {
+   "id": "proton",
+   "source_url": "https://arxiv.org/html/2501.11195v1",
+   "quote": "[2], have consistently found a smaller proton radius of about 0.84 femtometers, in line with muonic hydrogen measurements [3], but discrepancies with earlier electron-proton scattering and atomic hydrogen spectroscopy persist."
+  },
+  {
+   "id": "helium",
+   "source_url": "https://science.nasa.gov/universe/glossary/",
+   "quote": "It is often used to express dimensions on an atomic scale, such as the diameter of a helium atom (0.06 nm), and to specify the wavelength of visible light, which ranges from 400 to 700 nm."
+  },
+  {
+   "id": "bacteria",
+   "source_url": "https://astrobiology.nasa.gov/news/how-small-can-life-be/",
+   "quote": "While the tiniest bacteria measure 200 nanometers across, nanobes are even smaller."
+  },
+  {
+   "id": "tardigrade",
+   "source_url": "https://www.cfa.harvard.edu/news/last-survivors-earth",
+   "quote": "The water-dwelling micro animal can live for up to 60 years, and grow to a maximum size of 0.5mm, best seen under a microscope."
+  },
+  {
+   "id": "elephant",
+   "source_url": "https://arxiv.org/html/0909.1516",
+   "quote": "World recorded bulls are as close to or even exceeding 4 m in standing shoulder height, and estimated body masses of 10−12 tons (Wood 1976; McFarlan 1992), whereas Asian elephants are estimated at 3.3−3.4 m in shoulder height and around 8 tons (Pilla 1941; Wood 1976; Blashford-Snell & Lenska 1996)."
+  },
+  {
+   "id": "whale",
+   "source_url": "https://sanctuaries.noaa.gov/pgallery/pgchannel/living/living_5.html",
+   "quote": "This is the largest species ever to exist (even bigger than dinosaurs!) measuring up to 31 meters (102 feet)."
+  },
+  {
+   "id": "ship",
+   "source_url": "https://response.restoration.noaa.gov/about/media/how-much-oil-ship.html",
+   "quote": "It was the largest cargo vessel to visit the United States, measuring 1,310 feet in length, or longer than the height of two Space Needles."
+  },
+  {
+   "id": "earth",
+   "source_url": "https://science.nasa.gov/earth/facts/",
+   "quote": "With an equatorial diameter of 7,926 miles (12,756 kilometers), Earth is the biggest of the terrestrial planets and the fifth largest planet in our solar system."
+  },
+  {
+   "id": "sun",
+   "source_url": "https://science.nasa.gov/sun/facts/",
+   "quote": "Its diameter is about 865,000 miles (1.4 million kilometers)."
+  },
+  {
+   "id": "betelgeuse",
+   "source_url": "https://www.stsci.edu/contents/news-releases/2022/news-2022-037",
+   "quote": "This aging star is classified as a supergiant because it has swelled up to an astonishing diameter of approximately 1 billion miles."
+  },
+  {
+   "id": "m87",
+   "source_url": "https://www.eso.org/public/news/eso1907/",
+   "quote": "The black hole’s boundary — the event horizon from which the EHT takes its name — is around 2.5 times smaller than the shadow it casts and measures just under 40 billion km across."
+  },
+  {
+   "id": "light_year",
+   "source_url": "https://science.nasa.gov/mission/voyager/voyager-1/voyager-1-what-is-a-light-day/",
+   "quote": "It’s about 5.88 trillion miles (9.46 trillion kilometers)."
+  },
+  {
+   "id": "proxima",
+   "source_url": "https://science.nasa.gov/mission/voyager/voyager-1/voyager-1-what-is-a-light-day/",
+   "quote": "The closest neighboring solar system to our own, the star Proxima Centauri and its one or more planets, is about 4.24 light-years away (or, about 24.95 trillion miles, or 40.15 trillion kilometers)."
+  },
+  {
+   "id": "mw",
+   "source_url": "https://science.nasa.gov/universe/stories/quick-reads/how-big-is-our-galaxy-the-milky-way/",
+   "quote": "Our galaxy contains 100 to 400 billion stars and is about 100,000 light-years across!"
+  },
+  {
+   "id": "laniakea",
+   "source_url": "https://public.nrao.edu/news/supercluster-gbt/",
+   "quote": "This so-called Laniakea Supercluster is 500 million light-years in diameter and contains the mass of one hundred million billion Suns spread across 100,000 galaxies."
+  },
+  {
+   "id": "sloan",
+   "source_url": "https://imagine.gsfc.nasa.gov/features/cosmic/sheets_voids_info.html",
+   "quote": "The wall is nearly 1.5 billion light years in length and is located approximately one billion light years from Earth."
+  },
+  {
+   "id": "sloan_map",
+   "source_url": "https://imagine.gsfc.nasa.gov/features/cosmic/sheets_voids_info.html",
+   "quote": "Each galaxy is shown as a single point, and the color represents its luminosity."
+  }
+ ],
+ "ladder": {
+  "opening": "dive",
+  "rungs": [
+   {
+    "id": "planck",
+    "kind": "body",
+    "label": "Planck length",
+    "fact": "planck",
+    "figure": "10⁻³³ cm",
+    "note": "Planck length",
+    "on": "floor,",
+    "draw": "grid",
+    "tint": "gold"
+   },
+   {
+    "id": "proton",
+    "kind": "body",
+    "label": "Proton",
+    "fact": "proton",
+    "figure": "0.84 femtometers",
+    "note": "a proton's radius",
+    "on": "proton.",
+    "tint": "red",
+    "measure": "radius"
+   },
+   {
+    "id": "helium",
+    "kind": "body",
+    "label": "Helium atom",
+    "fact": "helium",
+    "figure": "0.06 nm",
+    "note": "Helium atom",
+    "on": "atom.",
+    "tint": "blue"
+   },
+   {
+    "id": "bacteria",
+    "kind": "body",
+    "label": "Tiniest bacteria",
+    "fact": "bacteria",
+    "figure": "200 nanometers",
+    "note": "Tiniest bacteria",
+    "on": "bacteria.",
+    "tint": "gold"
+   },
+   {
+    "id": "tardigrade",
+    "kind": "body",
+    "label": "Tardigrade",
+    "fact": "tardigrade",
+    "figure": "0.5mm",
+    "note": "Tardigrade, at its largest",
+    "on": "tardigrade.",
+    "tint": "tan"
+   },
+   {
+    "id": "elephant",
+    "kind": "body",
+    "label": "Elephant",
+    "fact": "elephant",
+    "figure": "4 m",
+    "note": "a record bull, at the shoulder",
+    "on": "elephant.",
+    "draw": "elephant",
+    "tint": "grey"
+   },
+   {
+    "id": "whale",
+    "kind": "body",
+    "label": "Blue whale",
+    "fact": "whale",
+    "figure": "31 meters",
+    "note": "Blue whale",
+    "on": "whale.",
+    "draw": "whale",
+    "tint": "blue"
+   },
+   {
+    "id": "ship",
+    "kind": "body",
+    "label": "Cargo ship",
+    "fact": "ship",
+    "figure": "1,310 feet",
+    "note": "Cargo ship",
+    "on": "ship",
+    "draw": "ship",
+    "tint": "grey"
+   },
+   {
+    "id": "earth",
+    "kind": "body",
+    "label": "Earth",
+    "fact": "earth",
+    "figure": "12,756 kilometers",
+    "note": "Earth",
+    "on": "Earth,",
+    "picture": "GSFC_20171208_Archive_e001788"
+   },
+   {
+    "id": "sun",
+    "kind": "body",
+    "label": "The Sun",
+    "fact": "sun",
+    "figure": "1.4 million kilometers",
+    "note": "The Sun",
+    "on": "Sun.",
+    "picture": "GSFC_20171208_Archive_e002069"
+   },
+   {
+    "id": "betelgeuse",
+    "kind": "body",
+    "label": "Betelgeuse",
+    "fact": "betelgeuse",
+    "figure": "1 billion miles",
+    "note": "a red supergiant",
+    "on": "Betelgeuse,",
+    "draw": "star",
+    "tint": "red"
+   },
+   {
+    "id": "m87",
+    "kind": "body",
+    "label": "Giant black hole",
+    "fact": "m87",
+    "figure": "40 billion km",
+    "note": "its event horizon",
+    "on": "hole.",
+    "draw": "black_hole",
+    "tint": "gold"
+   },
+   {
+    "id": "light_year",
+    "kind": "ruler",
+    "label": "Light-year",
+    "fact": "light_year",
+    "figure": "9.46 trillion kilometers",
+    "note": "Light-year",
+    "on": "light-year.",
+    "defines": "light-year"
+   },
+   {
+    "id": "proxima",
+    "kind": "star",
+    "label": "Proxima Centauri",
+    "fact": "proxima",
+    "figure": "4.24 light-years",
+    "note": "the nearest star",
+    "on": "star."
+   },
+   {
+    "id": "galaxy",
+    "kind": "galaxy",
+    "label": "Milky Way",
+    "fact": "mw",
+    "figure": "100,000 light-years",
+    "note": "Milky Way",
+    "on": "galaxy."
+   },
+   {
+    "id": "laniakea",
+    "kind": "structure",
+    "label": "Laniakea",
+    "fact": "laniakea",
+    "figure": "500 million light-years",
+    "note": "our supercluster",
+    "on": "supercluster,",
+    "draw": "cloud",
+    "map": "sdss_equatorial"
+   },
+   {
+    "id": "sloan",
+    "kind": "structure",
+    "label": "Sloan Great Wall",
+    "fact": "sloan",
+    "figure": "1.5 billion light years",
+    "note": "Sloan Great Wall",
+    "on": "Wall.",
+    "map": "sdss_equatorial"
+   }
+  ],
+  "home_on": "us.",
+  "home_stops": [
+   {
+    "rung": "galaxy",
+    "on": "galaxy,"
+   },
+   {
+    "rung": "sun",
+    "on": "star,"
+   },
+   {
+    "rung": "earth",
+    "on": "world,"
+   },
+   {
+    "rung": "helium",
+    "on": "atoms."
+   }
+  ]
+ },
+ "description": "Planck length to Sloan Great Wall. The Planck cell, atom and silhouettes are illustrations; the galaxy map is real.",
+ "tags": [
+  "space",
+  "scale",
+  "planck length",
+  "great wall",
+  "laniakea",
+  "astronomy",
+  "size comparison"
+ ]
+}

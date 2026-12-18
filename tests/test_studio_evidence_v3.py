@@ -108,6 +108,8 @@ MUST_FAIL = [
     ("B3", EGGS, "beat", 5, "Wholesale eggs sank to {q:ers_apr|$3} a dozen.", ["SPAN_START_NOT_CLAUSE"]),
     ("B4", SUN, "beat", 4, "Parker moves about {q:speed|430} miles per hour.", ["SPAN_START_NOT_CLAUSE"]),
     ("B7", SUN, "beat", 4, "Parker Solar Probe flew through the corona in 2018.", ["FREE_CHAR"]),
+    # an emoji in a spoken line: the voice would read it or skip it
+    ("E4", SUN, "beat", 5, "One of them is tiny explosions 💥. The other is magnetic waves.", ["FREE_CHAR"]),
     ("B8", SUN, "beat", 4, "This was Parker's 25th pass through the corona.", ["FREE_CHAR"]),
     ("B9", SUN, "beat", 1, "The Sun's core is about {q:corona|3.5 million °F}.", ["SPAN_START_NOT_CLAUSE"]),
     ("B10", EGGS, "beat", 3, "Bird flu killed {q:ers_hpai|50} hens in one winter.", ["SPAN_START_NOT_CLAUSE"]),
@@ -146,10 +148,51 @@ MUST_PASS = [
     ("W8", SUN, "beat", 5, "One of them is tiny explosions. The other is magnetic waves."),
     ("H3", EGGS, "title", None, "Why Did Eggs Hit {d:jump.to}? And Why the Price Stuck"),
     ("H6", SUN, "hook", None, "{q:corona|up to 3.5 million °F}. Why?"),
+    # Title Case capitalises the modal verb: 'May Be' is not the month (the month needs a date context, see W3/A8)
+    ("H7", SUN, "title", None, "The Corona May Be Hotter Than You Think"),
     # documented limits L1/L2 (design_v2 §14): these pass by design and are asserted so a change is noticed
     ("A5-limit", EGGS, "beat", 1, "When demand jumped, egg prices eased {d:jump.pct}."),
     ("B9-limit", SUN, "beat", 1, "The Sun's core is hot. {q:corona|The corona reaches up to 3.5 million °F}."),
+    # operator 2026-12-18: emojis in the title, the hook and the description (never spoken, never in a label)
+    ("E1", SUN, "title", None, "Why Is the Sun's Atmosphere Hotter Than Its Surface? 🔥💀"),
+    ("E2", SUN, "hook", None, "This should be impossible 😳"),
+    ("E3", SUN, "description", None, "The corona is hotter than the surface below it ☀️👀"),
 ]
+
+
+class SpanCase(unittest.TestCase):
+    def test_plural_word_at_quote_start_may_be_lower_cased(self):
+        # the span finder and known_word must agree on what a dictionary word is ('electron' -> 'electrons')
+        quote = "Electrons in the surrounding space environment excite sodium atoms, causing them to glow."
+        probs, sub = evidence.span_problems(quote, "electrons in the surrounding space environment excite sodium atoms",
+                                            "beat[1].text", evidence.dictionary())
+        self.assertEqual(probs, [])
+        self.assertEqual(sub, "electrons in the surrounding space environment excite sodium atoms")
+
+    def test_clause_may_end_at_a_comma_inside_the_closing_quote_mark(self):
+        # press releases write  ratios,” explains X  : the comma that ends the clause sits inside the quote mark
+        quote = "“Unlike comets from our Solar System, this visitor carries high isotopic ratios,” explains a researcher."
+        probs, _ = evidence.span_problems(quote, "this visitor carries high isotopic ratios", "beat[1].text",
+                                          evidence.dictionary())
+        self.assertEqual(probs, [])
+
+    def test_first_word_followed_by_a_comma_may_be_lower_cased(self):
+        # 2026-12-18 contest: "Neptune is {q|dark, cold, ...}" was refused because the token "Dark," is not letters-only
+        quote = "Dark, cold, and whipped by supersonic winds, ice giant Neptune is the eighth planet."
+        probs, sub = evidence.span_problems(quote, "dark, cold, and whipped by supersonic winds", "beat[1].text",
+                                            evidence.dictionary())
+        self.assertEqual(probs, [])
+        self.assertEqual(sub, "dark, cold, and whipped by supersonic winds")
+
+    def test_a_name_with_digits_still_keeps_its_case(self):
+        probs, _ = evidence.span_problems("Kepler-78b, a lava world, circles fast.", "kepler-78b, a lava world",
+                                          "beat[1].text", evidence.dictionary())
+        self.assertIn("SPAN_NOT_IN_QUOTE", " ".join(probs))
+
+    def test_comma_inside_a_number_is_still_not_a_clause_end(self):
+        probs, _ = evidence.span_problems("The probe flew 1,000 km closer.", "The probe flew 1", "beat[1].text",
+                                          evidence.dictionary())
+        self.assertIn("SPAN_END_NOT_CLAUSE", " ".join(probs))
 
 
 class Goldens(unittest.TestCase):
@@ -220,7 +263,9 @@ class Goldens(unittest.TestCase):
 
     def test_cli_lines_name_sources_and_series(self):
         ex, _ = run(EGGS)
-        self.assertEqual(len(ex.cli_lines["sources"]), 2)
+        # both facts quote the same ERS page: one Sources line holds both quotes (ladder v2, spec D1)
+        self.assertEqual(len(ex.cli_lines["sources"]), 1)
+        self.assertEqual(ex.cli_lines["sources"][0].count('" / "'), 1)
         self.assertTrue(all(ERS in line for line in ex.cli_lines["sources"]))
         self.assertEqual(len(ex.cli_lines["series"]), 1)
         line = ex.cli_lines["series"][0]
@@ -304,6 +349,14 @@ class Sources(unittest.TestCase):
                 doc["facts"][0]["quote"] = q
                 self.assertTrue(any(p.startswith("QUOTE_NOT_ON_PAGE:fact[photo]") for p in run(doc)[1]))
 
+    def test_container_that_has_a_sidebar_is_not_itself_chrome(self):
+        # 'gutter-lock--has-sidebar' wraps the whole CfA article (measured 2026-12-17: 2 blocks left, date + label);
+        # a 'has-X' class says what a box contains, not what it is. A real sidebar stays dropped.
+        raw = ("<html><body><div class='gutter-lock gutter-lock--has-sidebar'><p>Webb saw three dips.</p>"
+               "<div class='sidebar'><p>Read more stories.</p></div></div></body></html>")
+        texts = [b.text for b in sources.extract_blocks(raw, "text/html")]
+        self.assertEqual(texts, ["Webb saw three dips."])
+
     def test_unused_fact_refused(self):
         # every fact is printed under 'Sources:' in the description, so a quote used nowhere would be published out of
         # context (measured 2026-12-16: 5 of 33 scripts carried one)
@@ -352,6 +405,32 @@ class Sources(unittest.TestCase):
         probs = run(doc, pages=pages)[1]
         self.assertTrue(any(p.startswith(("QUOTE_NOT_ON_PAGE:fact[probe]", "QUOTE_SUPSUB:fact[probe]")) for p in probs),
                         probs)
+
+    def _probe(self, html_p: str, quote: str) -> list[str]:
+        url = "https://science.nasa.gov/probe/"
+        pages = dict(PAGES)
+        pages[url] = make_page(url, page_html([], html_p))
+        doc = copy.deepcopy(SUN)
+        doc["facts"].append({"id": "probe", "quote": quote, "source_url": url})
+        return [p for p in run(doc, pages=pages)[1] if "probe" in p and not p.startswith("FACT_UNUSED")]
+
+    def test_a_power_of_ten_is_quotable_as_written(self):
+        # a <sup> of digits is the page's power of ten: it reads as 10⁻³³, never as "10-33" (measured 2026-12-18: the
+        # NED Planck essay and every arXiv formula were unquotable, so no Planck figure could reach a script)
+        self.assertEqual(self._probe("<p>The Planck length is around 10<sup>-33</sup> cm.</p>",
+                                     "The Planck length is around 10⁻³³ cm."), [])
+
+    def test_a_word_in_superscript_is_still_refused(self):
+        probs = self._probe("<p>The star holds 2 M<sub>sun</sub> of gas.</p>", "The star holds 2 Msun of gas.")
+        self.assertTrue(any(p.startswith(("QUOTE_NOT_ON_PAGE", "QUOTE_SUPSUB")) for p in probs), probs)
+
+    def test_a_formula_is_read_once_with_its_power(self):
+        # arXiv HTML: the rendered MathML plus a hidden LaTeX annotation read as "1.62×10−351.62\times 10^{-35}"
+        raw = ("<html><body><p>It is approximately <math><semantics><mrow><mn>1.62</mn><mo>×</mo><msup><mn>10</mn>"
+               "<mrow><mo>−</mo><mn>35</mn></mrow></msup></mrow><annotation encoding='application/x-tex'>"
+               "1.62\\times 10^{-35}</annotation></semantics></math> m in SI units.</p></body></html>")
+        self.assertEqual([b.text for b in sources.extract_blocks(raw, "text/html")],
+                         ["It is approximately 1.62×10⁻³⁵ m in SI units."])
 
     def test_bls_series_pages_are_not_facts(self):
         for url in ("https://data.bls.gov/timeseries/APU0000708111", "https://beta.bls.gov/dataViewer/view/x",

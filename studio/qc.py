@@ -110,6 +110,7 @@ def hero_frame_score(final: Path) -> dict[str, Any]:
             "edge_energy": round(grad, 4)}
 
 MAX_SEC = 63.0
+SHORTS_PLATFORM_MAX_SEC = 180.0   # YouTube's own Shorts limit
 MIN_SEC = 15.0
 LUFS_RANGE = (-16.5, -11.5)
 # Audio must run with the video: no timestamp jump longer than this, and both streams the same length within
@@ -370,8 +371,12 @@ def voice_word_audit(
         blocks_db.append(round(float(20.0 * np.log10(max(rms, 1e-9))), 2))
 
     silent_words: list[dict[str, Any]] = []
-    for w in words:
+    for k, w in enumerate(words):
         s0, s1 = float(w.get("start", 0.0)), float(w.get("end", 0.0))
+        if s1 - s0 < 0.06:   # a forced aligner's placeholder span, no measurement: hear the room the word can take
+            lo = float(words[k - 1].get("end", s0)) if k else 0.0
+            hi = float(words[k + 1].get("start", s1)) if k + 1 < len(words) else len(mono) / sr
+            s0, s1 = min(lo, s0), max(hi, s1)
         i0 = max(0, int(s0 * sr))
         i1 = min(len(mono), max(i0 + 1, int(s1 * sr)))
         seg = mono[i0:i1]

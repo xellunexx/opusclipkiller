@@ -117,6 +117,7 @@ class Resolve(unittest.TestCase):
     def test_a_figure_the_voice_never_says_is_refused(self):
         def change(d):
             d["beats"][2]["text"] = d["beats"][2]["text"].replace("{q:sunw|1.4 million kilometers}", "It is huge")
+            rung(d, "sun").pop("on")    # with an `on` word an unspoken figure is shown only (ladder v2)
         self.problem(change, "LADDER_FIGURE_NOT_SPOKEN")
 
     def test_rungs_out_of_spoken_order_are_refused(self):
@@ -126,7 +127,14 @@ class Resolve(unittest.TestCase):
         self.problem(change, "LADDER_FIGURE_NOT_SPOKEN_IN_ORDER")
 
     def test_a_unit_no_ruler_defined_is_refused(self):
-        self.problem(lambda d: rung(d, "lightyear").pop("defines"), "LADDER_UNIT_UNDEFINED")
+        # light-years are in ladder.UNIT_KM since v2, so this takes a unit outside the table
+        def change(d):
+            rung(d, "lightyear").pop("defines")
+            for part in d["facts"] + d["beats"] + d["ladder"]["rungs"]:
+                for k in ("quote", "text", "figure"):
+                    if k in part:
+                        part[k] = part[k].replace("light-years", "furlongs")
+        self.problem(change, "LADDER_UNIT_UNDEFINED")
 
     def test_a_number_word_in_a_note_is_refused(self):
         self.problem(lambda d: rung(d, "lightyear").update(note="one light-year"), "LADDER_NUMBER_WORD")
@@ -452,7 +460,8 @@ class Sound(unittest.TestCase):
         for k in range(1, sfxsynth.LADDER_STEPS + 1):
             self.assertAlmostEqual(len(sfxsynth.render(sfxsynth.ladder_riser_id(k))) / sfxsynth.SR,
                                    sfxsynth.LADDER_RISER_SEC[k - 1], places=3)
-        self.assertEqual(list(sfxsynth.LADDER_RISER_SEC), sorted(sfxsynth.LADDER_RISER_SEC))
+        for part in (sfxsynth.LADDER_RISER_SEC[:8], sfxsynth.LADDER_RISER_SEC[8:]):   # v2 climb restarts short
+            self.assertEqual(list(part), sorted(part))
         self.assertEqual(list(sfxsynth.LADDER_SCALE), sorted(set(sfxsynth.LADDER_SCALE)))
         self.assertAlmostEqual(len(sfxsynth.render("sfx_ladder_count")) / sfxsynth.SR, sfxsynth.LADDER_COUNT_SEC,
                                places=3)
@@ -473,7 +482,7 @@ class Sound(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def test_the_render_command_uses_the_ladder_and_its_own_gate(self):
         src = (ROOT / "studio" / "cli.py").read_text(encoding="utf-8")
-        for piece in ("ladder.resolve(script, ex)", "ladder.build_timeline(scene, cap_words, audio_len)",
+        for piece in ("ladder.resolve(script, ex)", "ladder.build_timeline(scene, cap_words, audio_len",
                       "ladder.plan_cues(timeline) if rungs", "qc.ladder_checks(work, final, timeline.frames",
                       'receipt["ladder"] = ladder_info', "problems += ladder.problems(script, ex)"):
             self.assertIn(piece, src)

@@ -1,0 +1,183 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "ending_arm": "closed",
+  "topic_key": "hostile-worlds-ranked-v90f",
+  "title": "Why Is Earth on the Nastiest Planets List? 👽🌍",
+  "hook_text": "Worst planets, ranked 👽",
+  "music_mood": "tension",
+  "idea": {
+    "lens": "swap",
+    "levers": [
+      "prediction_error",
+      "threat",
+      "human_scale"
+    ],
+    "viewer": "curious adults who like funny space facts",
+    "promise": "the nastiest planets we know, ranked, and why the worst might save us from aliens",
+    "payoff": "the worst world for an alien is Earth: every body carries trillions of microbes NASA cannot fully remove, so our defense is a toddler with a cold (a War of the Worlds what-if)",
+    "openings": [
+      {
+        "lens": "swap",
+        "text": "Let's rank the nastiest planets. The worst might save us from aliens."
+      },
+      {
+        "lens": "detective",
+        "text": "Which planet would an alien fear the most? The answer is close to home."
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "You'd think Venus is the worst planet. It's not even close."
+      },
+      {
+        "lens": "your_body",
+        "text": "Your body might be an alien's worst nightmare."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "Right now, tiny passengers on your skin might be guarding the whole planet."
+      }
+    ],
+    "chosen": 0
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "solar system planets",
+      "text": "Let's rank the nastiest planets. The worst might save us from aliens."
+    },
+    {
+      "role": "setup",
+      "footage": "Uranus Voyager",
+      "text": "Easy start. {q:f_ura_cold|Uranus revealed itself to be the coldest planet known in our solar system}. No, I'm not making the joke. You already did."
+    },
+    {
+      "role": "escalation",
+      "footage": "Great Dark Spot",
+      "text": "Worse: on Neptune, winds top {q:f_nep_wind|2,000 kilometers per hour}. Cold, distant, always storming off? Ladies, we've all dated Neptune."
+    },
+    {
+      "role": "escalation",
+      "footage": "super-Earth",
+      "text": "Worse still: NASA calls this super-Earth a Hulk. {q:f_hulk_weight|You’d be about three times your weight on Earth}. Finally, weight gain that's not my fault."
+    },
+    {
+      "role": "escalation",
+      "footage": "Venus surface",
+      "text": "Much worse: Venus. It's hot enough to melt lead, {q:f_ven_acid|with dense clouds composed of sulfuric acid}. Even hell would leave it a bad review."
+    },
+    {
+      "role": "escalation",
+      "footage": "hot Jupiter",
+      "text": "Way worse: a gorgeous blue planet. {q:f_glass|This scorching alien world possibly rains glass—sideways—in its howling winds}. Imagine the car insurance."
+    },
+    {
+      "role": "escalation",
+      "footage": "lava planet",
+      "text": "Worst yet: {q:f_k78|Kepler-78b whizzes around its host star every 8.5 hours}. That's its whole year. You'd blow out candles at breakfast, and again at dinner. Grandma would go broke on birthday cards."
+    },
+    {
+      "role": "payoff",
+      "footage": "Venus clouds",
+      "text": "Oh, and did I mention? You couldn't breathe on any of them. Minor detail. Now guess the worst of all. Ready?"
+    },
+    {
+      "role": "twist",
+      "footage": "Blue Marble",
+      "text": "The worst of all, for aliens? It's this one."
+    },
+    {
+      "role": "mechanism",
+      "footage": "bacteria ISS",
+      "text": "{q:f_microbes|Each human body is home to trillions of microbes}. Go on, say hi."
+    },
+    {
+      "role": "mechanism",
+      "footage": "Viking lander",
+      "text": "{q:f_hmr|For the Viking missions to Mars}, NASA baked the whole spacecraft. Their verdict? {q:f_nasa_imp|It’s impossible to eliminate microbes completely}."
+    },
+    {
+      "role": "climax",
+      "footage": "astronaut spacewalk Earth",
+      "text": "To an alien, you are the glass rain: a walking, sneezing cloud of germs."
+    },
+    {
+      "role": "payoff",
+      "footage": "Earthrise",
+      "text": "Our best defense against aliens? A toddler with a cold."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_ura_cold",
+      "source_url": "https://www.nasa.gov/solar-system/voyager-mission-celebrates-30-years-since-uranus/",
+      "quote": "Uranus revealed itself to be the coldest planet known in our solar system, even though it’s not the farthest from the sun."
+    },
+    {
+      "id": "f_nep_wind",
+      "source_url": "https://science.nasa.gov/neptune/facts/",
+      "quote": "These winds whip clouds of frozen methane across the planet at speeds of more than 1,200 miles per hour (2,000 kilometers per hour)."
+    },
+    {
+      "id": "f_hulk_weight",
+      "source_url": "https://science.nasa.gov/universe/exoplanets/discovery-alert-massive-planet-is-a-hulk-among-super-earths/",
+      "quote": "You’d be about three times your weight on Earth."
+    },
+    {
+      "id": "f_ven_acid",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "quote": "The atmosphere is mostly carbon dioxide — the same gas drives the greenhouse effect on both Venus and Earth — with dense clouds composed of sulfuric acid."
+    },
+    {
+      "id": "f_glass",
+      "source_url": "https://www.nasa.gov/image-article/rains-of-terror-exoplanet-hd-189733b/",
+      "quote": "This scorching alien world possibly rains glass—sideways—in its howling winds."
+    },
+    {
+      "id": "f_k78",
+      "source_url": "https://science.nasa.gov/resource/kepler-78b/",
+      "quote": "Kepler-78b whizzes around its host star every 8.5 hours, making it a blazing inferno and not suitable for life as we know it."
+    },
+    {
+      "id": "f_microbes",
+      "source_url": "https://magazine.hms.harvard.edu/articles/decoding-chemistry-microbiome",
+      "quote": "Each human body is home to trillions of microbes, whose combined cells may outnumber human cells."
+    },
+    {
+      "id": "f_hmr",
+      "source_url": "https://www.nasa.gov/centers-and-facilities/marshall/nasas-planetary-protection-team-conducts-vital-research-for-deep-space-missions/",
+      "quote": "For the Viking missions to Mars, NASA employed a total spacecraft “heat microbial reduction” (HMR) process, a prolonged exposure to high temperatures to kill off or minimize microbes."
+    },
+    {
+      "id": "f_nasa_imp",
+      "source_url": "https://www.nasa.gov/centers-and-facilities/marshall/nasas-planetary-protection-team-conducts-vital-research-for-deep-space-missions/",
+      "quote": "“It’s impossible to eliminate microbes completely,” Cassily said."
+    },
+    {
+      "id": "f_iron",
+      "source_url": "https://science.nasa.gov/missions/hubble/no-blue-skies-for-super-hot-planet-wasp-79b/",
+      "quote": "The weather forecast for the giant, super-hot, Jupiter-size planet WASP-79b is steamy humidity, scattered clouds, iron rain and yellow skies."
+    },
+    {
+      "id": "f_coal",
+      "source_url": "https://science.nasa.gov/exoplanets/immersive/galaxy-of-horrors/",
+      "quote": "The darkest planet ever discovered orbiting a star, this alien world is less reflective than coal, with a burning atmosphere — the air is as hot as lava."
+    }
+  ],
+  "description": "We ranked the nastiest planets we know 👽 It starts with the coldest and windiest worlds in our solar system and climbs to a blue planet that possibly rains glass sideways. The worst of all, for an alien, is ours: {q:f_microbes|Each human body is home to trillions of microbes}. Whether alien life could survive our germs is a what-if from Wells' novel The War of the Worlds, not a scientific result. Pictures of Uranus, Neptune, Venus, Earth and the Viking lander are real; planets around other stars are artist illustrations.",
+  "tags": [
+    "space",
+    "planets",
+    "exoplanets",
+    "Uranus",
+    "Neptune",
+    "Venus",
+    "alien invasion",
+    "microbes",
+    "astronomy",
+    "funny science"
+  ],
+  "voice": "af_heart",
+  "ask": "Next: {p:f_iron|iron rain} or {p:f_coal|black as coal}? 👇"
+}

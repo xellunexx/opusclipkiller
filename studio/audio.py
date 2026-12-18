@@ -142,7 +142,7 @@ def select_track(mood: str | None, *, policy_path: Path = MUSIC_FILE, seed: str 
         for raw in (policy.get("tracks") or [])
         if isinstance(raw, dict)
         and str(raw.get("kind") or "music").strip().lower() == "music"
-        and str(raw.get("mood") or "").strip().casefold() == want
+        and want in {str(m).strip().casefold() for m in [raw.get("mood") or "", *(raw.get("also") or [])]}
     ]
     if not matches:
         return None

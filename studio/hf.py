@@ -87,7 +87,8 @@ def _plain(v: Any) -> Any:
     if isinstance(v, float):
         if not math.isfinite(v):
             raise HyperframesError("HYPERFRAMES_STATE:a frame holds a value that is not a number")
-        return round(v, 3) if abs(v) < 1e6 else float(f"{v:.7g}")
+        # a pixel needs 3 decimals; a size in km (the view, down to a Planck length) keeps 7 significant digits
+        return round(v, 3) if 1e-3 <= abs(v) < 1e6 or v == 0.0 else float(f"{v:.7g}")
     if isinstance(v, dict):
         return {k: _plain(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -171,11 +172,14 @@ def meta(
     ay: int | None = None,
     scene_type: str = "ladder",
     audio_env: dict[str, list[float]] | None = None,
+    insets: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """What does not change from frame to frame. textures: photo body id -> (file, share of it the disc fills)."""
     sc = painter.scene
     bodies = []
     for b in sc.bodies:
+        if b.draw in ladder.SILHOUETTE_SOURCE or b.draw == "grid":
+            continue        # drawn as shapes (state's drawing steps), not as spheres
         sp = painter.sprites[b.id]
         light, dark = ladder.TINTS[b.tint]
         kind = "photo" if b.id in textures else b.draw
@@ -191,6 +195,16 @@ def meta(
                   zip(painter.field_l, painter.field_t, painter.field_b)] if painter.has_field else [],
         "fill_pts": [[x, y] for x, y in painter.fill_pts] if painter.tl.fills else [],
     }
+    if painter.map_pts:
+        out["map_pts"] = [list(q) for q in painter.map_pts]
+    if painter.real_maps:     # real galaxy maps in Mpc from us, screen axes (y down), nearest first
+        out["maps"] = {k: [[round(d * math.cos(th), 1), round(-d * math.sin(th), 1), w] for th, d, w in m["points"]]
+                       for k, m in painter.real_maps.items()}
+    sil = sorted({s.draw for s in sc.steps if s.kind == "body" and s.draw in ladder.SILHOUETTE_SOURCE})
+    if sil:
+        out["silhouettes"] = {name: f"assets/sil_{name}.svg" for name in sil}
+    if insets:
+        out["insets"] = dict(insets)
     if audio_env:
         out["audio_env"] = audio_env
     return out
@@ -231,7 +245,12 @@ def export(
         shutil.copyfile(src, proj / "assets" / "fonts" / f"{name}.ttf")
 
     textures: dict[str, tuple[str, float]] = {}
+    insets: dict[str, str] = {}
     for k, ph in enumerate(photos):
+        if ph.get("inset"):        # a story picture is shown as it is (scene.js "img"), not cut to a disc
+            insets[ph["rung"]] = f"assets/inset_{k}.jpg"
+            shutil.copyfile(ph["path"], proj / insets[ph["rung"]])
+            continue
         im, fill, _ = ladder.photo_sprite(Path(ph["path"]), size=TEX_PX)
         textures[ph["rung"]] = (f"assets/photo_{k}.png", float(fill))
         im.save(proj / textures[ph["rung"]][0])
@@ -241,12 +260,15 @@ def export(
         gal_im = painter.sprites[painter.galaxy.id].get("image") or ladder.galaxy_sprite()
         gal_im.save(proj / galaxy_tex)
 
+    for s in painter.scene.steps:
+        if s.kind == "body" and s.draw in ladder.SILHOUETTE_SOURCE:
+            shutil.copyfile(ladder.SILHOUETTE_DIR / f"{s.draw}.svg", proj / "assets" / f"sil_{s.draw}.svg")
     ax_use = AX if (width, height) == (W_PX, H_PX) else width // 2
     ay_use = AY if (width, height) == (W_PX, H_PX) else height // 2
     env = _extract_audio_env(vo_wav, n, FPS) if vo_wav is not None else None
     data = {
         "meta": _plain(meta(painter, textures, galaxy_tex, width=width, height=height, ax=ax_use, ay=ay_use,
-                            scene_type=scene_type, audio_env=env)),
+                            scene_type=scene_type, audio_env=env, insets=insets)),
         "frames": [_plain(painter.state(k / FPS)) for k in range(n)],
     }
     body = json.dumps(data, separators=(",", ":"), allow_nan=False, ensure_ascii=True)

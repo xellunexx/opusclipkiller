@@ -13,7 +13,8 @@ allowed_licenses:
 # Each track entry:
 #   - id: unique_slug
 #     kind: music | sfx            (default music; only music is picked by a channel's music_mood)
-#     mood: cosmic | mystery | focus | tension | neutral | sfx
+#     mood: cosmic | mystery | focus | tension | wonder | neutral | sfx
+#     also: [other moods this bed also serves]  (optional; a script's music_mood may pick it by these too)
 #     path: relative/to/studio_data/audio/track.wav (or absolute path)
 #     sha256: "<64-char lowercase hex>"
 #     license: YT_AUDIO_LIBRARY | CC0
@@ -24,6 +25,8 @@ tracks:
 - id: cosmic_tension_pulse
   kind: music
   mood: cosmic
+  also:
+  - tension
   path: cosmic_tension_pulse.wav
   sha256: 29037e0e4cd625a98a042af9408d90a99fc68a63b9e7ea4617af547271b998f8
   license: CC0
@@ -33,6 +36,8 @@ tracks:
 - id: cosmic_wonder_drift
   kind: music
   mood: cosmic
+  also:
+  - wonder
   path: cosmic_wonder_drift.wav
   sha256: d1693ac2f424e125933f0852bc135964d0f180ef4bddd85a88cb4c64bacf9af4
   license: CC0
@@ -228,6 +233,78 @@ tracks:
   license_url: https://creativecommons.org/publicdomain/zero/1.0/
   title: Ladder Riser 8
   artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_9
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_9.wav
+  sha256: 8a34091863e9a2dcc289bf893b08c310d7f449aafe43a008002ae89ab91d26f2
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 9
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_10
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_10.wav
+  sha256: fd38d9df5a4c5f7d4ca8e0d6b4d5cbf31a8ec6e3033e0126a9f5092e2e43173e
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 10
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_11
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_11.wav
+  sha256: 33d339b35daeaf91086ea1b92d213c9f9290b0479c31bfcf68917ef9c41a671c
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 11
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_12
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_12.wav
+  sha256: 454ff62ba49d9c969721d49aef152a37ebfdd616751d4eac53d31d767b8c5543
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 12
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_13
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_13.wav
+  sha256: 8f5bda5ec40d70c050b15df67821f13fd22b7de4374de59e7ef184e722b486eb
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 13
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_14
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_14.wav
+  sha256: 4803733920cb41efbc6781f68f1639f370596d53d1cfb54834368e79b818e3ca
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 14
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_15
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_15.wav
+  sha256: 54f8e74f729f7f16a0d37854090c5ee50bbb00aa3b2e59fa187ff361eb249438
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 15
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_riser_16
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_riser_16.wav
+  sha256: dc1e730b5befae69e7d5f992c27901a76f96a4dea9065c1fe997696b5c344679
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Riser 16
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
 - id: sfx_ladder_note_1
   kind: sfx
   mood: sfx
@@ -299,6 +376,78 @@ tracks:
   license: CC0
   license_url: https://creativecommons.org/publicdomain/zero/1.0/
   title: Ladder Note 8
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_9
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_9.wav
+  sha256: f46de57babec61c510bc9eaa89b61662f34c1b184c0ac5d0205500a5a1716675
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 9
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_10
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_10.wav
+  sha256: 2b7b283568e3d15db5378fef147f480fb3e9aad7ca2691c441d703c2b2687c8c
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 10
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_11
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_11.wav
+  sha256: eab99a7348a82b54f246ed27a3e50541b48ee133cb7c8631ab6c4e74d5e1c92d
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 11
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_12
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_12.wav
+  sha256: 51892514ba8ba4eb8188c13870efae1c0f42a1e9357c1bd76959daf54bba9b4e
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 12
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_13
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_13.wav
+  sha256: a36a19b1e98e493a35215a49f4feb43535dd724611cc6b842b2dbd510ccebc67
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 13
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_14
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_14.wav
+  sha256: 390e8e3bc7f47586868e960b07899bc5d8b70fa5f1d97f589b8ac5d9d6638166
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 14
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_15
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_15.wav
+  sha256: 3f3dc338ed258ba59d48c5ae659b31dfb4a07a933edd7ae03a480758e5ccf99f
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 15
+  artist: creator-tools studio (synthesized by studio/sfxsynth.py)
+- id: sfx_ladder_note_16
+  kind: sfx
+  mood: sfx
+  path: sfx_ladder_note_16.wav
+  sha256: 3fbf84d35ccc0c3c9d6474f90f30337ee237d8b8255fc0594821ad15fa0595e4
+  license: CC0
+  license_url: https://creativecommons.org/publicdomain/zero/1.0/
+  title: Ladder Note 16
   artist: creator-tools studio (synthesized by studio/sfxsynth.py)
 - id: sfx_pulse_train_716
   kind: sfx

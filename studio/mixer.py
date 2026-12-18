@@ -30,6 +30,11 @@ VO_LUFS = -16.0        # the mastered voice stem; the finished mix is brought to
 BED_DB = -8.5          # unobtrusive cosmic bed under documentary baritone (~-28.5 dBFS in pauses, +22 dB speech SNR)
 DUCK = "sidechaincompress=threshold=0.015:ratio=8:attack=10:release=200:mix=0.6"
 MIX_HEADROOM_DB = -4.0
+# operator 2026-12-18: the music carries the mood where the voice is silent (before the first word, in gaps of
+# LIFT_MIN_GAP_SEC or more); under the voice it ducks as before, so the speech margin is unchanged
+LIFT_DB = 6.0
+LIFT_MIN_GAP_SEC = 0.6
+LIFT_FADE_SEC = 0.15
 RISER_SEC = 1.8        # length of sfx_riser_tension: ends BEFORE the silent pre-twist dropout window
 CLIMAX_RISER_SEC = 2.2 # length of sfx_riser_dissonant: ends BEFORE the silent pre-climax blackout
 WHOOSH_LEAD_SEC = 0.19
@@ -153,15 +158,33 @@ def master_voice(voice_wav: Path, out_wav: Path, *, chain: bool = True) -> dict[
     return {"chain": VO_CHAIN if chain else "", "lufs_before_gain": before, "gain_db": gain, "target_lufs": VO_LUFS}
 
 
+def lift_spans(words: list[dict[str, Any]], total: float, *, min_gap: float = LIFT_MIN_GAP_SEC
+               ) -> list[tuple[float, float]]:
+    """The silent stretches where the bed rises: before the first word (when it is long enough to hear) and every
+    gap between words of `min_gap` seconds or more. `words`: [{"start", "end"}] in seconds."""
+    if not words:
+        return []
+    out = []
+    first = float(words[0]["start"])
+    if first >= 2 * LIFT_FADE_SEC:
+        out.append((0.0, round(min(first, total), 3)))
+    for a, b in zip(words, words[1:]):
+        if float(b["start"]) - float(a["end"]) >= min_gap:
+            out.append((round(float(a["end"]), 3), round(float(b["start"]), 3)))
+    return out
+
+
 def master_mix(voice_wav: Path, out_wav: Path, *, bed: audio.AudioTrack | None, cues: list[Cue],
                chain: bool = True, policy_path: Path | None = None, stems: bool = True,
                twist_at: float | None = None, climax_at: float | None = None,
-               breathing_spans: list[tuple[float, float]] | None = None) -> dict[str, Any]:
+               breathing_spans: list[tuple[float, float]] | None = None,
+               mute_voice: bool = False, lift_spans: list[tuple[float, float]] | None = None) -> dict[str, Any]:
     """Mix the mastered voice, the ducked bed and the cue sheet into out_wav (48 kHz stereo, exactly as long as the
     voice, so the hard loop cut is kept). Returns {"inputs": provenance entries for the receipt and QC (music and
     effects; the caller adds the voice), "voice": the vocal-chain record, "stems": {name: path}}.
     With `stems`, the ducked bed and the effects are also written on their own (stem_bed.wav, stem_sfx.wav): QC
-    measures the bed's level and its ducking on them."""
+    measures the bed's level and its ducking on them.
+    With `mute_voice` the voice keeps its length but is silent, so it neither sounds nor ducks the bed (a silent Short)."""
     pol = audio.MUSIC_FILE if policy_path is None else policy_path
     # verify first: no ffmpeg call is made for a sound the library does not list (fail closed)
     verified_bed = audio.verify_track(bed, policy_path=pol) if bed is not None else None
@@ -173,11 +196,13 @@ def master_mix(voice_wav: Path, out_wav: Path, *, bed: audio.AudioTrack | None, 
     work = out_wav.parent
     vo = work / "vo_master.wav"
     voice_info = master_voice(voice_wav, vo, chain=chain)
+    if mute_voice:
+        voice_info = {**voice_info, "muted": True}
     dur = media.duration(vo)
     trim = f"atrim=start=0:end={dur:.6f},asetpts=PTS-STARTPTS"
 
     args = ["ffmpeg", "-y", "-v", "error", "-i", str(vo)]
-    fc = ["[0:a]aformat=channel_layouts=stereo,asplit=2[vo][key]"]
+    fc = [f"[0:a]aformat=channel_layouts=stereo{',volume=0' if mute_voice else ''},asplit=2[vo][key]"]
     mix_in, n_in = ["[vo]"], 1
     outputs: list[tuple[str, Path]] = []
     twist_dropout: list[float] | None = None
@@ -208,7 +233,15 @@ def master_mix(voice_wav: Path, out_wav: Path, *, bed: audio.AudioTrack | None, 
             merged_mutes.append((s0, s1))
     if verified_bed is not None:
         args += ["-stream_loop", "-1", "-i", str(verified_bed.path)]
-        fc.append(f"[{n_in}:a]aresample=48000,aformat=channel_layouts=stereo,volume={BED_DB:.2f}dB[bedraw]")
+        lifts = []
+        gain = 10 ** (LIFT_DB / 20) - 1.0
+        for s0, s1 in lift_spans or []:
+            fade = min(LIFT_FADE_SEC, 0.5 * (s1 - s0))
+            if fade > 0.001:
+                env = f"max(0,min(1,min((t-{s0:.4f})/{fade:.4f},({s1:.4f}-t)/{fade:.4f})))"
+                lifts.append(f"volume='1+{gain:.4f}*{env}':eval=frame")
+        lift = (",asetnsamples=n=120:p=0," + ",".join(lifts)) if lifts else ""
+        fc.append(f"[{n_in}:a]aresample=48000,aformat=channel_layouts=stereo,volume={BED_DB:.2f}dB{lift}[bedraw]")
         dropout_filters = []
         for s0, s1 in merged_mutes:
             fade = min(TWIST_DROPOUT_FADE_SEC, 0.25 * (s1 - s0))

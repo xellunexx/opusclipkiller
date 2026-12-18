@@ -1,0 +1,173 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "ending_arm": "closed",
+  "topic_key": "hostile-worlds-tour-earth-worst-for-aliens",
+  "title": "Worst Homes in Space, and Aliens Fear Ours 👽",
+  "hook_text": "Worst homes in space 👽",
+  "music_mood": "wonder",
+  "idea": {
+    "lens": "swap",
+    "levers": [
+      "prediction_error",
+      "curiosity_gap",
+      "strong_end"
+    ],
+    "viewer": "curious adults who like space and a dry joke",
+    "promise": "a cheerful tour of the worst places to live, and why the last stop might save us from an alien invasion",
+    "payoff": "the last stop is Earth: our microbes might make it the deadliest stop for aliens, so humanity's secret weapon is the mold in your office fridge",
+    "openings": [
+      {
+        "lens": "swap",
+        "text": "Welcome to the worst real estate in space."
+      },
+      {
+        "lens": "detective",
+        "text": "Which planet would alien invaders fear most? Ours."
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "You think Earth is safe? For aliens, it might not be."
+      },
+      {
+        "lens": "your_body",
+        "text": "Your body carries an army of microbes."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "Right now, glass may be raining sideways on a faraway planet."
+      }
+    ],
+    "chosen": 0
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "Venus Magellan radar",
+      "text": "Welcome to the worst real estate in space."
+    },
+    {
+      "role": "setup",
+      "footage": "exoplanet illustration",
+      "text": "The last stop might save us from an alien invasion."
+    },
+    {
+      "role": "escalation",
+      "footage": "hot Jupiter",
+      "text": "First stop: a planet around another star. {q:f_glass|This scorching alien world possibly rains glass—sideways—in its howling winds}. The bright side? No glass ceiling. Just glass, sideways."
+    },
+    {
+      "role": "escalation",
+      "footage": "Neptune Voyager",
+      "text": "Next stop: {q:f_neptune|Neptune is our solar system's windiest world}. The bright side? I've dated windier."
+    },
+    {
+      "role": "escalation",
+      "footage": "super Earth",
+      "text": "Next stop: a planet much heavier than Earth. {q:f_hulk|You’d be about three times your weight on Earth}. The bright side? For once, it's not the cake."
+    },
+    {
+      "role": "escalation",
+      "footage": "Uranus Voyager",
+      "text": "Next stop: {q:f_uranus|Uranus revealed itself to be the coldest planet known in our solar system}. NASA's words, not mine. Stop giggling."
+    },
+    {
+      "role": "escalation",
+      "footage": "Venus clouds",
+      "text": "Next stop: Venus, {q:f_venus|with dense clouds composed of sulfuric acid}. The bright side? A free chemical peel on the way down."
+    },
+    {
+      "role": "escalation",
+      "footage": "lava planet",
+      "text": "Almost home. Next stop: a world on fire. {q:f_kepler|Kepler-78b whizzes around its host star every 8.5 hours}. That's its whole year. You'd get a birthday at breakfast, another before dinner, another after midnight. And the candles light themselves. So, where are you moving? Pick a stop."
+    },
+    {
+      "role": "twist",
+      "footage": "solar system planets",
+      "text": "Oh, did I mention? None of them has air you could breathe."
+    },
+    {
+      "role": "climax",
+      "footage": "Blue Marble",
+      "text": "Only our last stop does: Earth. For aliens, it might be the deadliest."
+    },
+    {
+      "role": "mechanism",
+      "footage": "microbes",
+      "text": "{q:f_microbes|Each human body is home to trillions of microbes}. Even NASA can't scrub spacecraft fully clean. {q:f_clean|It’s impossible to eliminate microbes completely}, a NASA expert admits."
+    },
+    {
+      "role": "payoff",
+      "footage": "petri dish",
+      "text": "The bright side? If they invade, our germs might fight back. Humanity's secret weapon? The mold in your office fridge."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_glass",
+      "source_url": "https://www.nasa.gov/image-article/rains-of-terror-exoplanet-hd-189733b/",
+      "quote": "This scorching alien world possibly rains glass—sideways—in its howling winds."
+    },
+    {
+      "id": "f_neptune",
+      "source_url": "https://science.nasa.gov/neptune/facts/",
+      "quote": "Neptune is our solar system's windiest world."
+    },
+    {
+      "id": "f_hulk",
+      "source_url": "https://science.nasa.gov/universe/exoplanets/discovery-alert-massive-planet-is-a-hulk-among-super-earths/",
+      "quote": "You’d be about three times your weight on Earth."
+    },
+    {
+      "id": "f_uranus",
+      "source_url": "https://www.nasa.gov/solar-system/voyager-mission-celebrates-30-years-since-uranus/",
+      "quote": "Uranus revealed itself to be the coldest planet known in our solar system, even though it’s not the farthest from the sun."
+    },
+    {
+      "id": "f_venus",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "quote": "The atmosphere is mostly carbon dioxide — the same gas drives the greenhouse effect on both Venus and Earth — with dense clouds composed of sulfuric acid."
+    },
+    {
+      "id": "f_kepler",
+      "source_url": "https://science.nasa.gov/resource/kepler-78b/",
+      "quote": "Kepler-78b whizzes around its host star every 8.5 hours, making it a blazing inferno and not suitable for life as we know it."
+    },
+    {
+      "id": "f_microbes",
+      "source_url": "https://magazine.hms.harvard.edu/articles/decoding-chemistry-microbiome",
+      "quote": "Each human body is home to trillions of microbes, whose combined cells may outnumber human cells."
+    },
+    {
+      "id": "f_clean",
+      "source_url": "https://www.nasa.gov/centers-and-facilities/marshall/nasas-planetary-protection-team-conducts-vital-research-for-deep-space-missions/",
+      "quote": "“It’s impossible to eliminate microbes completely,” Cassily said."
+    },
+    {
+      "id": "f_iron",
+      "source_url": "https://science.nasa.gov/missions/hubble/no-blue-skies-for-super-hot-planet-wasp-79b/",
+      "quote": "The weather forecast for the giant, super-hot, Jupiter-size planet WASP-79b is steamy humidity, scattered clouds, iron rain and yellow skies."
+    },
+    {
+      "id": "f_coal",
+      "source_url": "https://science.nasa.gov/exoplanets/immersive/galaxy-of-horrors/",
+      "quote": "The darkest planet ever discovered orbiting a star, this alien world is less reflective than coal, with a burning atmosphere — the air is as hot as lava."
+    }
+  ],
+  "description": "A cheerful tour of the worst real estate in space, with a bright side at every stop: glass that may rain sideways, the windiest planet in our solar system, a planet that piles on your weight, the coldest planet in our solar system, acid clouds over Venus, and a world on fire with a very short year. The last stop is home. For alien visitors it might be the deadliest of all, because of our microbes. That part is a playful what if, with a nod to The War of the Worlds by Wells. The NASA line about microbes was said about cleaning spacecraft. Pictures of planets around other stars are artist illustrations; Neptune, Uranus, Venus and Earth are real photos.",
+  "tags": [
+    "space",
+    "planets",
+    "exoplanet",
+    "Neptune",
+    "Venus",
+    "Uranus",
+    "alien invasion",
+    "microbes",
+    "astronomy",
+    "funny science"
+  ],
+  "voice": "af_heart",
+  "ask": "Next: {p:f_iron|iron rain} or {p:f_coal|black as coal}? 👇"
+}

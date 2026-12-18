@@ -1,0 +1,36 @@
+# The sky hound's questions to the SDSS archive (studio/sky_hound.py). Edit freely.
+# trust: voted    = people classified these objects by eye (Galaxy Zoo): the label is trustworthy.
+#        pipeline = the archive's automatic fit: its extremes are often fitting errors (measured 2026-12-18:
+#                   "fastest stars" were brown dwarfs with a wrong fit; z~7 "quasars" sat in one patch of sky).
+# Removed 2026-12-18: Galaxy Zoo 'don't know' (p_dk) finds camera glare around bright stars, not strange galaxies.
+# Every query returns ra, dec and an id; `top` objects not carded before become cards.
+- id: galaxy_mergers
+  question: "What happens when two galaxies crash into each other?"
+  trust: voted
+  note: "classified as merging by Galaxy Zoo volunteers"
+  top: 2
+  sql: "SELECT TOP 40 objid, ra, dec, p_mg, nvote_tot FROM zooVotes WHERE p_mg > 0.9 AND nvote_tot >= 30 AND objid > 0 ORDER BY NEWID()"
+- id: edge_on_disks
+  question: "What does a galaxy look like from the side?"
+  trust: voted
+  note: "classified as edge-on by Galaxy Zoo volunteers"
+  top: 1
+  sql: "SELECT TOP 40 objid, ra, dec, p_edge, nvote_tot FROM zooVotes WHERE p_edge > 0.95 AND nvote_tot >= 30 AND objid > 0 ORDER BY NEWID()"
+- id: carbon_stars
+  question: "Why are some stars red as soot?"
+  trust: pipeline
+  note: ""
+  top: 1
+  sql: "SELECT TOP 40 specobjid, ra, dec, subclass, snMedian FROM SpecObj WHERE class = 'STAR' AND subclass LIKE 'Carbon%' AND zWarning = 0 AND snMedian > 20 ORDER BY NEWID()"
+- id: white_dwarfs
+  question: "What is left when a star like the Sun dies?"
+  trust: pipeline
+  note: ""
+  top: 1
+  sql: "SELECT TOP 40 specobjid, ra, dec, subclass, snMedian FROM SpecObj WHERE class = 'STAR' AND subclass LIKE 'WD%' AND zWarning = 0 AND snMedian > 30 ORDER BY NEWID()"
+- id: early_quasars
+  question: "What was shining when the universe was a baby?"
+  trust: pipeline
+  note: ""
+  top: 1
+  sql: "SELECT TOP 40 specobjid, ra, dec, z, zErr, snMedian FROM SpecObj WHERE class = 'QSO' AND zWarning = 0 AND z BETWEEN 5.7 AND 6.5 AND snMedian > 3 ORDER BY NEWID()"

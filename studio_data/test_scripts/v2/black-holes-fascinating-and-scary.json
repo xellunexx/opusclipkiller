@@ -82,7 +82,8 @@
         "fact": "sgr_h",
         "figure": "12.5 million kilometers",
         "draw": "black_hole",
-        "tint": "gold"
+        "tint": "gold",
+        "measure": "radius"
       },
       {
         "id": "outer_disk",

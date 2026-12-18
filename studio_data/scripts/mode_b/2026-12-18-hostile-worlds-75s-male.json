@@ -1,0 +1,161 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "ending_arm": "closed",
+  "topic_key": "hostile-worlds-p1-v75-m",
+  "title": "Worst Planets to Live On… Why Is Earth Here? 👽",
+  "hook_text": "Planets that hate us 👽",
+  "music_mood": "wonder",
+  "idea": {
+    "lens": "your_body",
+    "levers": [
+      "curiosity_gap",
+      "human_scale",
+      "share_value"
+    ],
+    "viewer": "adults who like funny space facts they can send to a friend",
+    "promise": "a tour of the worst worlds we have found, and which planet could stop an alien invasion",
+    "payoff": "Earth: each human body carries trillions of microbes, so the joke defence plan is to send the guy at work who never washes his hands",
+    "openings": [
+      {
+        "lens": "swap",
+        "text": "Picture trading Earth for the worst planets we have ever found."
+      },
+      {
+        "lens": "detective",
+        "text": "Which planet would an alien invader fear most?"
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "You'd think aliens would beat us without breaking a sweat."
+      },
+      {
+        "lens": "your_body",
+        "text": "The last planet on this list could stop an alien invasion. You carry the weapon."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "Right now, your body is carrying a tiny army it never asked for."
+      }
+    ],
+    "chosen": 3
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "Solar System",
+      "text": "The last planet on this list could stop an alien invasion. You carry the weapon."
+    },
+    {
+      "role": "escalation",
+      "footage": "Neptune Voyager",
+      "text": "Neptune is {q:nep_s|dark, cold, and whipped by supersonic winds}. Lose your hat there, and it breaks the sound barrier."
+    },
+    {
+      "role": "escalation",
+      "footage": "hot Jupiter",
+      "text": "{q:glass_t|This scorching alien world possibly rains glass—sideways—in its howling winds}. The forecast is cloudy, with a chance of windows."
+    },
+    {
+      "role": "escalation",
+      "footage": "Venus surface",
+      "text": "Venus comes {q:v_acid|with dense clouds composed of sulfuric acid}, heat that melts lead, and crushing air. It's a spa: acid peel, hot stones, and a very firm massage."
+    },
+    {
+      "role": "escalation",
+      "footage": "lava planet",
+      "text": "{q:k78|Kepler-78b whizzes around its host star every 8.5 hours}. That's its whole year. You'd have birthday cake at every meal. And the floor is lava."
+    },
+    {
+      "role": "escalation",
+      "footage": "super Earth",
+      "text": "NASA calls the next planet a Hulk. {q:hulk|You’d be about three times your weight on Earth}. Standing up counts as leg day."
+    },
+    {
+      "role": "climax",
+      "footage": "Uranus Voyager",
+      "text": "{q:ur|Uranus revealed itself to be the coldest planet known in our solar system}. No, I won't make the joke. The comments will. Quick: pick the planet you'd survive. Locked in?"
+    },
+    {
+      "role": "twist",
+      "footage": "Earth atmosphere",
+      "text": "Did I mention? None of them has air you could breathe."
+    },
+    {
+      "role": "twist",
+      "footage": "Blue Marble",
+      "text": "Earth does. Aliens might find it the scariest of all."
+    },
+    {
+      "role": "mechanism",
+      "footage": "bacteria",
+      "text": "{q:mic|Each human body is home to trillions of microbes}. That's your weapon. For aliens, a handshake could be fatal."
+    },
+    {
+      "role": "payoff",
+      "footage": "Earthrise",
+      "text": "Forget the army. Send the guy at work who never washes his hands."
+    }
+  ],
+  "facts": [
+    {
+      "id": "nep_s",
+      "source_url": "https://science.nasa.gov/neptune/facts/",
+      "quote": "Dark, cold, and whipped by supersonic winds, ice giant Neptune is more than 30 times as far from the Sun as Earth."
+    },
+    {
+      "id": "glass_t",
+      "source_url": "https://www.nasa.gov/image-article/rains-of-terror-exoplanet-hd-189733b/",
+      "quote": "This scorching alien world possibly rains glass—sideways—in its howling winds."
+    },
+    {
+      "id": "v_acid",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "quote": "The atmosphere is mostly carbon dioxide — the same gas drives the greenhouse effect on both Venus and Earth — with dense clouds composed of sulfuric acid."
+    },
+    {
+      "id": "k78",
+      "source_url": "https://science.nasa.gov/resource/kepler-78b/",
+      "quote": "Kepler-78b whizzes around its host star every 8.5 hours, making it a blazing inferno and not suitable for life as we know it."
+    },
+    {
+      "id": "hulk",
+      "source_url": "https://science.nasa.gov/universe/exoplanets/discovery-alert-massive-planet-is-a-hulk-among-super-earths/",
+      "quote": "You’d be about three times your weight on Earth."
+    },
+    {
+      "id": "ur",
+      "source_url": "https://www.nasa.gov/solar-system/voyager-mission-celebrates-30-years-since-uranus/",
+      "quote": "Uranus revealed itself to be the coldest planet known in our solar system, even though it’s not the farthest from the sun."
+    },
+    {
+      "id": "mic",
+      "source_url": "https://magazine.hms.harvard.edu/articles/decoding-chemistry-microbiome",
+      "quote": "Each human body is home to trillions of microbes, whose combined cells may outnumber human cells."
+    },
+    {
+      "id": "f_iron",
+      "source_url": "https://science.nasa.gov/missions/hubble/no-blue-skies-for-super-hot-planet-wasp-79b/",
+      "quote": "The weather forecast for the giant, super-hot, Jupiter-size planet WASP-79b is steamy humidity, scattered clouds, iron rain and yellow skies."
+    },
+    {
+      "id": "f_coal",
+      "source_url": "https://science.nasa.gov/exoplanets/immersive/galaxy-of-horrors/",
+      "quote": "The darkest planet ever discovered orbiting a star, this alien world is less reflective than coal, with a burning atmosphere — the air is as hot as lava."
+    }
+  ],
+  "description": "A tour of the most hostile worlds we have found: supersonic winds on Neptune, a planet where it possibly rains glass, acid clouds on Venus, a lava world with a very short year, a planet NASA calls a Hulk, and frozen Uranus. Then the twist: for aliens, Earth might be the scariest planet of all 👽. Real photos: Neptune and Uranus by Voyager, the surface of Venus by a Soviet lander. The glass, lava and Hulk planets have never been photographed, so those pictures are artist illustrations. The microbe ending is a playful what-if borrowed from H. G. Wells' The War of the Worlds, not a scientific finding.",
+  "tags": [
+    "space",
+    "planets",
+    "exoplanets",
+    "Neptune",
+    "Venus",
+    "Uranus",
+    "aliens",
+    "funny space facts",
+    "astronomy"
+  ],
+  "ask": "Next: {p:f_iron|iron rain} or {p:f_coal|black as coal}? 👇"
+}

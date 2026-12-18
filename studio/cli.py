@@ -11,8 +11,9 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import assemble, craft, diversity, gate, flight, hf, hook_audit, ideas, ladder, look, media, publish, qc, scale, sheet, voice
+from . import assemble, craft, diversity, gate, flight, hf, hook_audit, ideas, ladder, look, media, publish, qc, scale, sheet, thumbnail, voice
 from .config import DATA, MUSIC_FILE, channel, load_channels
+from . import footage
 from .footage import nearest_first, pick_shot
 from .ledger import Ledger, utc_now
 from .script import beat_holds, duration_bounds, load_script, measured_length_problems, total_estimated_seconds, validate, word_count
@@ -189,6 +190,9 @@ def _preflight(xs, ex, ch, series: dict) -> list[str]:
     hook_kind = "original_v2" if (ch.kind == "original" and ch.original_v2_hook) else ch.kind
     with tempfile.TemporaryDirectory(prefix="studio_hook_") as tmp:
         problems += assemble.hook_problems(ex.display["hook_text"], Path(tmp), kind=hook_kind)
+        if ex.display.get("ask"):   # the ask is drawn in the hook's band: the same fit
+            problems += [p.replace("HOOK_", "ASK_", 1)
+                         for p in assemble.hook_problems(ex.display["ask"], Path(tmp), kind=hook_kind)]
     for i, b in enumerate(xs.beats, 1):
         v = b.visual
         if v is None:
@@ -341,7 +345,7 @@ def cmd_check(a: argparse.Namespace) -> int:
     if script is None:
         return _out({"ok": False, "stage": "schema", "problems": problems})
     xs, ex, series, problems = _prepare(script, ch, ledger)
-    problems, advice = gate.split(problems)  # taste is advice, never a refusal
+    problems, advice = gate.split(problems, test=getattr(a, "test", False))  # taste is advice, never a refusal
     if xs is not None and not problems:
         problems += _preflight(xs, ex, ch, series)
         if ch.kind == "mode_b":
@@ -352,8 +356,10 @@ def cmd_check(a: argparse.Namespace) -> int:
             problems += flight.problems(script, ex)
     if ch.idea_gate and not getattr(a, "no_idea_gate", False):
         problems += ideas.problems(script, ledger, a.channel)
-    problems, adv = gate.split(problems)
+    problems, adv = gate.split(problems, test=getattr(a, "test", False))
     advice += adv
+    if xs is not None and {"nasa_images", "nasa_svs"} & set(ch.sources):  # before the render's hours of frame checks
+        advice += footage.scarcity_advice([b.footage for b in script.beats], ch.sources)
     preview = ex.surfaces if ex is not None else {}
     pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
                        deep_70s=(script.duration_mode == "deep_70s") if script is not None else False)
@@ -364,7 +370,7 @@ def cmd_check(a: argparse.Namespace) -> int:
             problems += craft.bible_problems(score["script"], raw_beats=[b.text for b in script.beats],
                                              duration_mode=script.duration_mode)
         advice += craft.floor_problems(score, ch.craft_min_score)
-        problems, adv = gate.split(problems)
+        problems, adv = gate.split(problems, test=getattr(a, "test", False))
         advice += adv
     title_lint = publish.lint_title(ex.surfaces["title"]) if ex is not None else None
     measured = None
@@ -372,7 +378,7 @@ def cmd_check(a: argparse.Namespace) -> int:
         # the render's own voice step on a scratch folder; the take is cached and the render reuses it
         (DATA / "cache").mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=DATA / "cache") as d:
-            vs = _voice_step(ch, xs, Path(d))
+            vs = _voice_step(ch, xs, Path(d), test=getattr(a, "test", False))
         problems += vs["problems"]
         measured = {"seconds": round(vs["audio_len"], 2), "cached": vs["cached"], "key": vs["key"],
                     "voice": vs["active_voice"], "engine": ch.tts_engine, "speed": ch.speed,
@@ -392,11 +398,16 @@ VOICE_FIXES = {
 }
 
 
-def _voice_step(ch, xs, work: Path) -> dict:
+def script_voice(ch, xs) -> str:
+    """The script's own narrator when it names one, else the channel's voice (rotated over its pool)."""
+    return getattr(xs, "voice", None) or voice.select_voice(ch.voice, ch.voice_pool, xs.topic_key)
+
+
+def _voice_step(ch, xs, work: Path, test: bool = False) -> dict:
     """Make the narration exactly as the render speaks it (or reuse that very take, voice.cached_voice) and judge it:
     the real length, then the voice audit. `studio check --voice` and `studio render` both run this, so a check
     measures the take the render will use."""
-    active_voice = voice.select_voice(ch.voice, ch.voice_pool, xs.topic_key)
+    active_voice = script_voice(ch, xs)
     is_deep70s = xs.duration_mode == "deep_70s"
     twist = craft.twist_index(xs)
     climax = craft.climax_index(xs) if is_deep70s else None
@@ -404,7 +415,20 @@ def _voice_step(ch, xs, work: Path) -> dict:
     spoken_beats, pron_plans = voice.apply_pronunciation([b.text for b in xs.beats])
     tts = dict(voice=active_voice, speed=ch.speed, engine=ch.tts_engine, model=ch.tts_model, instruct=ch.tts_instruct,
                stability=ch.tts_stability, similarity=ch.tts_similarity)
-    if ch.vo_chain:  # beat by beat, dead air cut, gaps chosen (voice.make_voice_beats)
+    take = getattr(xs, "voice_take", None)
+    if take:   # operator 2026-12-18: a recorded take is used as it is; its pauses are the performance
+        if not Path(take).is_file():
+            return {"wav": work / "vo.wav", "vo_info": None, "key": None, "cached": False, "audio_len": 0.0,
+                    "audit": None, "problems": [f"VOICE_TAKE_MISSING:voice_take:{take} | fix: give the path of the "
+                                                f"recorded narration"], "active_voice": "voice_take",
+                    "spoken_beats": spoken_beats, "pron_plans": pron_plans, "has_pron": False,
+                    "spoken_text": " ".join(spoken_beats), "is_deep70s": is_deep70s, "twist": twist,
+                    "climax": climax, "anchor_after": anchor_after, "bypassed": []}
+        media.run(["ffmpeg", "-y", "-v", "error", "-i", str(take), "-ac", "1", "-ar", "24000", str(work / "vo.wav")])
+        (work / "narration.txt").write_text(" ".join(spoken_beats), encoding="utf-8")   # the captions align to it
+        _log(f"  voice: the recorded take {take}")
+        vo_info, key, cached, active_voice = None, "take:" + media.sha256_file(Path(take)), False, "voice_take"
+    elif ch.vo_chain:  # beat by beat, dead air cut, gaps chosen (voice.make_voice_beats)
         chain = dict(twist=twist, climax=climax, anchor_after=anchor_after, roles=[b.role for b in xs.beats],
                      deep_70s=is_deep70s)
         if any(beat_holds(xs)):   # only then: every other script keeps its cached voice key
@@ -419,8 +443,9 @@ def _voice_step(ch, xs, work: Path) -> dict:
             voice.make_voice(" ".join(spoken_beats), work, **tts)
             return None
 
-    vo_info, key, cached = voice.cached_voice(make, work, DATA / "cache" / "voice",
-                                              {"beats": spoken_beats, "chain": bool(ch.vo_chain), **tts, **chain})
+    if not take:
+        vo_info, key, cached = voice.cached_voice(make, work, DATA / "cache" / "voice",
+                                                  {"beats": spoken_beats, "chain": bool(ch.vo_chain), **tts, **chain})
     wav = work / "vo.wav"
     if cached:
         _log(f"  voice reused from cache {key[:12]} (same text, voice and settings as an earlier check or render)")
@@ -430,7 +455,7 @@ def _voice_step(ch, xs, work: Path) -> dict:
         voice.trim_trailing_silence(wav, voice.LOOP_SEAM_TAIL_SEC)
     audio_len = media.duration(wav)
     min_s, max_s = duration_bounds(xs, ch)
-    problems = measured_length_problems(audio_len, min_sec=min_s, max_sec=max_s)  # the real length
+    problems, bypassed = gate.split(measured_length_problems(audio_len, min_sec=min_s, max_sec=max_s), test=test)
     spoken_text = " ".join(spoken_beats)
     audit = None
     if not problems:
@@ -438,14 +463,14 @@ def _voice_step(ch, xs, work: Path) -> dict:
                                       wpm_max=ch.wpm_max)
         _log(f"  voice audit: WPM={audit['wpm']}, silence={audit['silence_pct']}%, "
              f"presence={audit['presence_2_5k_pct']}%, passed={audit['passed']}")
-        if ch.enforce_voice_audit and not audit["passed"]:
+        if ch.enforce_voice_audit and not audit["passed"] and not getattr(xs, "silent", False):  # unheard: pace is moot
             problems = [f"{p} | fix: {VOICE_FIXES[p.split(':')[0]]}" if p.split(":")[0] in VOICE_FIXES else p
                         for p in audit["problems"]]
     return {"wav": wav, "vo_info": vo_info, "key": key, "cached": cached, "audio_len": audio_len, "audit": audit,
             "problems": problems, "active_voice": active_voice, "spoken_beats": spoken_beats,
             "pron_plans": pron_plans, "has_pron": any(p["written"] != p["spoken"] for p in pron_plans),
             "spoken_text": spoken_text, "is_deep70s": is_deep70s, "twist": twist, "climax": climax,
-            "anchor_after": anchor_after}
+            "anchor_after": anchor_after, "bypassed": [b for b in bypassed if b.startswith("TEST_BYPASS:")]}
 
 
 def _craft_measurements(*, work: Path, final: Path, wav: Path, picks: list[dict], moves: list[dict],
@@ -519,13 +544,13 @@ def cmd_render(a: argparse.Namespace) -> int:
         problems.append(f"TOPIC_ALREADY_USED:{script.topic_key}")
     if ch.idea_gate and not getattr(a, "no_idea_gate", False):
         problems += ideas.problems(script, ledger, a.channel)
-    problems, advice = gate.split(problems)  # taste is advice, never a refusal
+    problems, advice = gate.split(problems, test=getattr(a, "test", False))  # taste is advice, never a refusal
     accessed = f"{datetime.now(timezone.utc):%Y-%m-%d}"
     xs = ex = None
     series: dict = {}
     if not problems:  # every number is expanded and checked before anything is rendered
         xs, ex, series, problems = _prepare(script, ch, ledger, accessed=accessed)
-        problems, adv = gate.split(problems)
+        problems, adv = gate.split(problems, test=getattr(a, "test", False))
         advice += adv
     rungs: list = []
     route: list = []
@@ -537,7 +562,7 @@ def cmd_render(a: argparse.Namespace) -> int:
             problems += craft.bible_problems(pre_craft["script"], raw_beats=[b.text for b in script.beats],
                                              duration_mode=script.duration_mode)
         problems += craft.floor_problems(pre_craft, ch.craft_min_score)
-        problems, adv = gate.split(problems)
+        problems, adv = gate.split(problems, test=getattr(a, "test", False))
         advice += adv
     if not problems:
         problems += _preflight(xs, ex, ch, series)
@@ -551,7 +576,7 @@ def cmd_render(a: argparse.Namespace) -> int:
             problems += flight_problems
             if rungs and ch.ladder_renderer == "hyperframes":
                 problems += hf.problems()      # known before the voice is made, not after
-    problems, adv = gate.split(problems)
+    problems, adv = gate.split(problems, test=getattr(a, "test", False))
     advice += adv
     if problems:
         return _out({"ok": False, "stage": "script", "problems": problems, "advice": advice})
@@ -575,8 +600,8 @@ def cmd_render(a: argparse.Namespace) -> int:
     pace = script_pace(ch.speed, ch.vo_chain, tts_engine=ch.tts_engine,
                        deep_70s=(script.duration_mode == "deep_70s") if script is not None else False)
     _log(f"[1/5] voice ({word_count(xs.narration)} words, est {total_estimated_seconds(xs, pace):.1f}s, "
-         f"voice={voice.select_voice(ch.voice, ch.voice_pool, xs.topic_key)})")
-    vs = _voice_step(ch, xs, work)  # before any picture is drawn
+         f"voice={script_voice(ch, xs)})")
+    vs = _voice_step(ch, xs, work, test=getattr(a, "test", False))  # before any picture is drawn
     if vs["problems"]:
         if vs["audit"] is None:  # the real length is out of bounds
             return _out({"ok": False, "stage": "voice", "render_id": render_id, "problems": vs["problems"],
@@ -624,9 +649,10 @@ def cmd_render(a: argparse.Namespace) -> int:
             shown_at = scale.windows(xs.beats[-1].text, bwords[-1], spans[-1][0], audio_len)
             badges = [b for b in badges if all(b["end"] <= w0 or b["start"] >= w1 for w0, w1 in shown_at)]
     scene = timeline = None
+    silent = bool(getattr(script, "silent", False))   # no voice heard: no spoken-word captions, no caption track
     if rungs:  # a zoom-out ladder: one continuous drawn picture; its own numbers replace the stat badges
         scene = ladder.build_scene(rungs)
-        timeline, ladder_problems = ladder.build_timeline(scene, cap_words, audio_len)
+        timeline, ladder_problems = ladder.build_timeline(scene, cap_words, audio_len, long_count=silent)
         if ladder_problems:
             return _out({"ok": False, "stage": "ladder", "render_id": render_id, "problems": ladder_problems})
         badges = []
@@ -681,12 +707,17 @@ def cmd_render(a: argparse.Namespace) -> int:
             t0 = span[0]
             others = nearest_first([b.footage for b in xs.beats], i)
             for k, dur in enumerate(shots):
-                # own query; then reuse; then the Short's other queries, nearest beat first (footage.pick_shot)
                 prev_hash_len = len(seen_hashes)
-                pick, query = pick_shot(beat.footage, dur, others=others, ledger=ledger, used=used, cache=cache, rng=rng,
-                                        log=_log, line=lines[k], previous=previous_look, opening=(i == 0 and k == 0),
-                                        sources=ch.sources, seen_hashes=seen_hashes, max_asset_uses=max_asset_uses,
-                                        asset_counts=asset_counts, last_asset_key=last_asset_key, shown=shown)
+                # the operator's own clip first, for as long as it lasts (beat.clip, 2026-12-17)
+                pick = footage.pick_clip(beat.clip, t0 - span[0], dur, line=lines[k], ledger=ledger) if beat.clip else None
+                query = f"clip:{Path(beat.clip).name}" if pick else ""
+                if pick is None:
+                    # own query; then reuse; then the Short's other queries, nearest beat first (footage.pick_shot)
+                    pick, query = pick_shot(beat.footage, dur, others=others, ledger=ledger, used=used, cache=cache,
+                                            rng=rng, log=_log, line=lines[k], previous=previous_look,
+                                            opening=(i == 0 and k == 0), sources=ch.sources, seen_hashes=seen_hashes,
+                                            max_asset_uses=max_asset_uses, asset_counts=asset_counts,
+                                            last_asset_key=last_asset_key, shown=shown)
                 last_asset_key = pick.asset_key
                 previous_look = pick.last_look
                 if len(seen_hashes) > prev_hash_len:
@@ -714,7 +745,10 @@ def cmd_render(a: argparse.Namespace) -> int:
                 t0 += dur
 
     if footage_shots:
-        assemble.dispatch_segments(segment_plan, render_footage_fn=_render_footage_segment)
+        try:
+            assemble.dispatch_segments(segment_plan, render_footage_fn=_render_footage_segment)
+        except footage.ClipRefused as exc:
+            return _out({"ok": False, "stage": "clip", "render_id": render_id, "problems": [str(exc)]})
 
     ladder_info = flight_info = None
     video = work / "video_noaudio.mp4"
@@ -735,7 +769,10 @@ def cmd_render(a: argparse.Namespace) -> int:
             except hf.HyperframesError as exc:      # no other look takes its place: the render stops here
                 return _out({"ok": False, "stage": "ladder", "render_id": render_id, "problems": [str(exc)]})
         else:
-            ladder.render(painter, video, log=_log)
+            try:
+                ladder.render(painter, video, log=_log)
+            except ladder.LadderError as exc:      # a v2 ladder on the CPU painter: refused, never half drawn
+                return _out({"ok": False, "stage": "ladder", "render_id": render_id, "problems": [str(exc)]})
         picks = [{"beat": 1, "shot": n + 1, "span": [0.0, round(audio_len, 3)], "asset_key": ph["asset_key"],
                   "media_type": "image", "url": ph["url"], "start": 0.0, "title": ph["title"],
                   "record_sha256": ph["record_sha256"], "frame_checks": [], "segment_sha256": ph["file_sha256"],
@@ -743,7 +780,9 @@ def cmd_render(a: argparse.Namespace) -> int:
                  for n, ph in enumerate(photos)]
         ladder_info = {"rungs": [{"id": r.id, "kind": r.kind, "label": r.label, "number": r.number, "km": r.km}
                                  for r in rungs],
-                       "timeline": timeline.to_json(), "photos": photos, "drawn": drawn_objects, **drawn_by}
+                       "timeline": timeline.to_json(), "photos": photos,
+                       "silhouettes": ladder.silhouette_credits(scene), "maps": ladder.map_credits(scene),
+                       "drawn": drawn_objects, **drawn_by}
 
     elif route:
         _log(f" flight: {script.flight.craft}, {len(route)} scenes, {timeline.frames} frames")
@@ -766,12 +805,14 @@ def cmd_render(a: argparse.Namespace) -> int:
              for i, ln in listens]
     ass = work / "captions.ass"
     srt_path = work / "captions.srt"
-    assemble.write_srt(cap_words, srt_path)
-    burned_cap_words = assemble.signaling_words(cap_words) if ch.caption_mode == "signaling" else cap_words
+    if not silent:
+        assemble.write_srt(cap_words, srt_path)
+    burned_cap_words = ([] if silent else
+                        assemble.signaling_words(cap_words) if ch.caption_mode == "signaling" else cap_words)
     hook_kind = "original_v2" if (ch.kind == "original" and ch.original_v2_hook) else ch.kind
     assemble.build_ass(burned_cap_words, ex.display["hook_text"], until, kind=hook_kind, path=ass,
                        kinetic=ch.kinetic_captions, badges=badges + notes, twist_at=twist_at, climax_at=climax_at,
-                       deep_70s=is_deep70s)
+                       deep_70s=is_deep70s, ask=ex.display.get("ask"))
     shown = video
     if ch.kind == "mode_b" and script.compare is not None:
         png = scale.draw_compare(script.compare, scale.figure_text(script, ex), work / "compare.png")
@@ -785,7 +826,8 @@ def cmd_render(a: argparse.Namespace) -> int:
     else:
         engine_tag = "kokoro-82m"
     audio_inputs = [{"role": "voice", "path": str(wav), "sha256": media.sha256_file(wav), "engine": engine_tag,
-                     "voice": active_voice, "speed": ch.speed, "cache_key": vs["key"], "reused": vs["cached"]}]
+                     "voice": active_voice, "speed": ch.speed, "cache_key": vs["key"], "reused": vs["cached"],
+                     **({"muted": True} if silent else {})}]
     mux_wav = wav
     mix = None
     cues: list = []
@@ -814,10 +856,14 @@ def cmd_render(a: argparse.Namespace) -> int:
                     breathing_spans.append((s0, end_s))
                 if len(breathing_spans) >= (4 if is_deep70s else 2):
                     break
-    if ch.vo_chain or ch.sfx_enabled or ch.music_mood:
+    mood = getattr(script, "music_mood", None) or ch.music_mood
+    if ch.vo_chain or ch.sfx_enabled or mood or silent:
         # the mastered mix (studio.mixer): vocal chain, ducked bed, effects on the beats; one stereo file
         from . import audio, mixer
-        track = audio.select_track(ch.music_mood, seed=script.topic_key) if ch.music_mood else None
+        track = audio.select_track(mood, seed=script.topic_key) if mood else None
+        if track is None and mood and ch.music_mood and mood != ch.music_mood:
+            _log(f"  advice: the library has no '{mood}' bed; the channel's '{ch.music_mood}' plays")
+            track = audio.select_track(ch.music_mood, seed=script.topic_key)
         if ch.sfx_enabled:
             cues = ladder.plan_cues(timeline) if rungs else flight.plan_cues(timeline) if route else \
                 mixer.plan_cues(spans, twist=twist, climax=climax, pops=[b["start"] for b in badges],
@@ -826,7 +872,8 @@ def cmd_render(a: argparse.Namespace) -> int:
                                  "listen") for i, ln in listens]
         mux_wav = work / "mix.wav"
         mix = mixer.master_mix(wav, mux_wav, bed=track, cues=cues, chain=ch.vo_chain, twist_at=twist_at,
-                               climax_at=climax_at, breathing_spans=breathing_spans or None)
+                               climax_at=climax_at, breathing_spans=breathing_spans or None, mute_voice=silent,
+                               lift_spans=None if silent else mixer.lift_spans(words, audio_len))
         audio_inputs.extend(mix["inputs"])
         _log(f"  mix: bed={'-' if track is None else track.id}, {len(cues)} effect cue(s)")
     if mix is not None:
@@ -857,16 +904,18 @@ def cmd_render(a: argparse.Namespace) -> int:
     # plus pre-caption blackdetect & burned-caption word parity
     # Always verify burned-in captions against the FULL spoken script (`cap_words`, never `burned_cap_words`)
     qc_max_sec = (ch.deep_70s.max_sec + 2.0) if (is_deep70s and ch.deep_70s is not None) else qc.MAX_SEC
+    if getattr(a, "test", False):
+        qc_max_sec = qc.SHORTS_PLATFORM_MAX_SEC   # a test keeps only YouTube's own limit
     result = qc.check(final, expected_audio_inputs=len(audio_inputs), audio_inputs=audio_inputs,
                       policy_path=MUSIC_FILE, raw_video=shown, ass_path=ass,
-                      expected_words=[w["word"] for w in cap_words],
+                      expected_words=None if silent else [w["word"] for w in cap_words],
                       max_caption_gap=3.0, loudness=loudness, max_sec=qc_max_sec)
     flash_audit = qc.flash_safety_audit(final)
     result["flash_safety"] = flash_audit
     if not flash_audit["passed"]:
         result["passed"] = False
         result["problems"].append(f"WCAG_FLASH_VIOLATION:{flash_audit['max_flashes_in_1s']} flashes/s > 3")
-    vw_audit = qc.voice_word_audit(wav, words)
+    vw_audit = {"silent_word_count": 0, "skipped": "silent Short"} if silent else qc.voice_word_audit(wav, words)
     result["voice_word_audit"] = vw_audit
     if vw_audit["silent_word_count"] >= 3:
         result["passed"] = False
@@ -973,18 +1022,29 @@ def cmd_render(a: argparse.Namespace) -> int:
     (work / "hook_audit.json").write_text(json.dumps(ha_doc, indent=1, ensure_ascii=False), encoding="utf-8")
     xray_path = hook_audit.write_xray_html(ha_doc, video_name=final.name, out_path=work / "hook_xray.html")
     result["hook_audit"] = {"passed": ha_doc["passed"], "problems": ha_doc["problems"], "xray": xray_path.name}
+    if silent:   # nothing is spoken, so nothing can be masked
+        ha_doc = {**ha_doc, "problems": [p for p in ha_doc["problems"] if not p.startswith("HOOK_SPEECH_MASKED")]}
+        ha_doc["passed"] = not ha_doc["problems"]
     if not ha_doc["passed"]:
         result["passed"] = False
         result["problems"] = [*result.get("problems", []), *ha_doc["problems"]]
+    test_bypassed: list[str] = []
+    if getattr(a, "test", False):   # QC's feed guesses become advice; every other QC finding still fails it
+        kept, qc_adv = gate.split(result["problems"], test=True)
+        qc_bypassed = [x for x in qc_adv if x.startswith("TEST_BYPASS:")]
+        result = {**result, "problems": kept, "passed": not kept, "test_bypassed": qc_bypassed}
+        test_bypassed = [x for x in advice if x.startswith("TEST_BYPASS:")] + vs["bypassed"] + qc_bypassed
     video_sha = media.sha256_file(final)
+    thumb_info = _make_thumbnail(work, final, ex.surfaces["title"])
     receipt = {"schema": "studio.receipt.v1", "render_id": render_id, "channel": a.channel,
                "topic_key": script.topic_key, "script_sha256": script_sha, "audio_len": round(audio_len, 3),
-               "beats": picks, "audio_inputs": audio_inputs, "captions": ass.name, "srt": srt_path.name,
+               "beats": picks, "audio_inputs": audio_inputs, "captions": ass.name, "srt": None if silent else srt_path.name, "silent": silent,
                "caption_mode": ch.caption_mode, "hook_text": ex.display["hook_text"],
                "loudness": loudness, "video_sha256": video_sha, "created_at": utc_now(),
                "caption_source": "script_text_aligned_to_asr",
                "craft": {"score": score["score"], "verdict": score["verdict"]},
                "hook_xray": xray_path.name,
+               "thumbnail": thumb_info,
                "voice_audit": vo_audit,
                "voice": vo_info, "look": {"flashes": flashes, "badges": badges, "twist_at": twist_at,
                                           "climax_at": climax_at, "kinetic_captions": ch.kinetic_captions,
@@ -992,6 +1052,8 @@ def cmd_render(a: argparse.Namespace) -> int:
                                           "segments": [s.kind for s in segment_plan] if segment_plan else [],
                                           "mix": None if mix is None else {"voice": mix["voice"]}},
                "evidence": _receipt_evidence(ex, expanded_sha, drawn_sha, not draw_problems, series, ledger)}
+    if getattr(a, "test", False):
+        receipt["test"] = {"bypassed": test_bypassed}   # a test render: what it was allowed to break
     if ladder_info is not None:
         receipt["ladder"] = ladder_info
     if flight_info is not None:
@@ -1128,12 +1190,44 @@ def cmd_rotate_client(a: argparse.Namespace) -> int:
     return _out({"ok": True, "rotated": res})
 
 
+def _make_thumbnail(work: Path, final: Path, title: str) -> dict:
+    """thumbnail.jpg from the clean picture (no burned hook or captions) and the title; a failure is recorded, never fatal."""
+    clean = work / "video_noaudio.mp4"
+    try:
+        out = thumbnail.make(clean if clean.is_file() else final, title, work / "thumbnail.jpg")
+        return {"file": out.name, "title": title}
+    except thumbnail.ThumbnailError as exc:
+        _log(f"  thumbnail not made: {exc}")
+        return {"file": None, "error": str(exc)[:300]}
+
+
+def cmd_thumbnail(a: argparse.Namespace) -> int:
+    """Remake a render's thumbnail (a new title) without a re-render; --upload sends it to the render's video."""
+    ch, ledger = channel(a.channel), Ledger()
+    r = ledger.get_render(a.render)
+    if r is None:
+        return _out({"ok": False, "problems": [f"unknown render {a.render}"]})
+    work = Path(r["video_path"]).parent
+    title = a.title or json.loads((work / "expanded.json").read_text(encoding="utf-8"))["surfaces"]["title"]
+    info = _make_thumbnail(work, Path(r["video_path"]), title)
+    if info["file"] is None:
+        return _out({"ok": False, **info})
+    res = {"ok": True, "thumbnail": str(work / info["file"]), "title": title}
+    if a.upload:
+        try:
+            res.update(publish.set_render_thumbnail(a.channel, ch, ledger, a.render))
+        except publish.Refused as exc:
+            return _out({**res, "ok": False, "refused": str(exc)})
+    return _out(res)
+
+
 def cmd_publish(a: argparse.Namespace) -> int:
     from .publish import Refused, publish_render
 
     ch, ledger = channel(a.channel), Ledger()
     try:
-        res = publish_render(a.channel, ch, ledger, a.render, log=_log, force=bool(getattr(a, "force", False)))
+        res = publish_render(a.channel, ch, ledger, a.render, log=_log, force=bool(getattr(a, "force", False)),
+                             hold=bool(getattr(a, "hold", False)))
     except Refused as exc:
         return _out({"ok": False, "refused": str(exc)})
     return _out({"ok": True, **res})
@@ -1238,6 +1332,13 @@ def cmd_ideas(a: argparse.Namespace) -> int:
     """Read-only: free lenses, levers with their evidence, what to avoid, and each lens's result on this channel."""
     channel(a.channel)
     return _out({"ok": True, **ideas.brief(Ledger(), a.channel)})
+
+
+def cmd_sky_hound(a: argparse.Namespace) -> int:
+    """Ask the SDSS archive for strange real objects; each becomes an unconfirmed topic card with its real picture."""
+    from . import hound, sky_hound
+
+    return _out({"ok": True, **sky_hound.run(Ledger(), hound.default_runner(), status=lambda **k: print(k.get("now", ""), file=sys.stderr))})
 
 
 def cmd_radar(a: argparse.Namespace) -> int:
@@ -1775,7 +1876,7 @@ def cmd_uploads(a: argparse.Namespace) -> int:
     return _out({"ok": True, "uploads": rows})
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="studio")
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("bind", help="pin a channel (legacy uploads anchor, or one-time Google sign-in)")
@@ -1796,7 +1897,15 @@ def main(argv: list[str] | None = None) -> int:
     pu.add_argument("--channel", required=True)
     pu.add_argument("--render", required=True)
     pu.add_argument("--force", action="store_true", help="bypass daily_cap and min_gap_hours cadence checks")
+    pu.add_argument("--hold", action="store_true",
+                    help="keep it private: no scheduled publish time, and the sweep never makes it public")
     pu.set_defaults(fn=cmd_publish)
+    th = sub.add_parser("thumbnail", help="remake a render's thumbnail.jpg (no re-render); --upload sends it to its video")
+    th.add_argument("--channel", default="mode_b")
+    th.add_argument("--render", required=True)
+    th.add_argument("--title", help="text for the thumbnail (default: the render's own title)")
+    th.add_argument("--upload", action="store_true", help="set it on the video this render was uploaded as")
+    th.set_defaults(fn=cmd_thumbnail)
     sw = sub.add_parser("sweep", help="check soaked private uploads; publish clean ones, halt on hazards")
     sw.add_argument("--channel")
     sw.add_argument("--dry-run", action="store_true")
@@ -1864,6 +1973,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="re-render a topic already uploaded or pending on this channel")
     r.add_argument("--allow-repeat-cast", action="store_true", help="skip recent-upload diversity/anti-clone checks")
     r.add_argument("--no-idea-gate", action="store_true", help="operator only: render a script without an idea block")
+    r.add_argument("--test", action="store_true",
+                    help="test render: rules that are only a guess about the feed (length, ending, pacing) become advice; truth and fit still refuse; the receipt lists what was bypassed")
     r.set_defaults(fn=cmd_render)
     rk = sub.add_parser("recheck", help="run the evidence gate on an existing render and record the proof")
     rk.add_argument("--render", required=True)
@@ -1876,6 +1987,8 @@ def main(argv: list[str] | None = None) -> int:
                          "(cached: the render reuses this take; ElevenLabs bills it once)")
     ck.add_argument("--allow-repeat-cast", action="store_true", help="skip recent-upload diversity/anti-clone checks")
     ck.add_argument("--no-idea-gate", action="store_true", help="operator only: check a script without an idea block")
+    ck.add_argument("--test", action="store_true",
+                    help="test render: rules that are only a guess about the feed (length, ending, pacing) become advice; truth and fit still refuse; the receipt lists what was bypassed")
     ck.set_defaults(fn=cmd_check)
     ide = sub.add_parser("ideas", help="free lenses, psychology levers with sources, and what to avoid (read-only)")
     ide.add_argument("--channel", required=True)
@@ -1885,6 +1998,8 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--limit", type=int, default=12)
     rd.add_argument("--no-resolve", action="store_true", help="skip resolving Tier-2 scout links to primary URLs")
     rd.set_defaults(fn=cmd_radar)
+    sk = sub.add_parser("sky-hound", help="ask the SDSS archive for strange real objects -> unconfirmed topic cards")
+    sk.set_defaults(fn=cmd_sky_hound)
     bo = sub.add_parser("board", help="local page: the hound, topic cards, renders, hooks and pictures; choose and approve")
     bo.add_argument("--channel", default="mode_b")
     bo.add_argument("--port", type=int, default=8765)
@@ -1949,5 +2064,9 @@ def main(argv: list[str] | None = None) -> int:
     gc.set_defaults(fn=cmd_gc)
     s = sub.add_parser("status", help="channels, pins and halts")
     s.set_defaults(fn=cmd_status)
-    a = p.parse_args(argv)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = build_parser().parse_args(argv)
     return a.fn(a)

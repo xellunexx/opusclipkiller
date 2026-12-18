@@ -25,5 +25,33 @@ class TasteIsAdvice(unittest.TestCase):
         self.assertEqual(advice, ["IDEA_TOO_FEW:x"])
 
 
+class TestMode(unittest.TestCase):
+    """Operator, 2026-12-18: a test render may break every rule that is only our guess about the feed's sieve
+    (length, ending, pacing), so the guess itself can be tested on YouTube. Truth and fit still refuse."""
+    GUESSES = ["DURATION_MODE:x", "LOOP_FRAGMENT:x", "NARRATION_LENGTH:x", "NARRATION_MEASURED:x",
+               "VISUAL_HOLD:5.8s > 4.8s", "SHOT_TOO_LONG:x", "LADDER_HOLD:x", "LADDER_MOTION_FREEZE:x",
+               "LADDER_TOO_SHORT:2 jump(s)"]
+
+    def test_feed_guesses_become_advice_only_in_test_mode(self):
+        blocking, _ = gate.split(self.GUESSES)
+        self.assertEqual(blocking, self.GUESSES)
+        blocking, advice = gate.split(self.GUESSES, test=True)
+        self.assertEqual(blocking, [])
+        self.assertEqual(advice, [f"TEST_BYPASS:{g}" for g in self.GUESSES])
+
+    def test_truth_and_fit_still_refuse_in_test_mode(self):
+        hard = ["QUOTE_NOT_ON_PAGE:x", "INSERT_FIGURE_UNQUOTED:x", "SCRIPT_SCHEMA:x", "HUD_CLIP:x",
+                "WCAG_FLASH_VIOLATION:x", "FOOTAGE_NO_MATCH:x", "CAPTION_PARITY:x", "DURATION:200s"]
+        blocking, advice = gate.split(hard + ["IDEA_TOO_FEW:x"], test=True)
+        self.assertEqual(blocking, hard)
+        self.assertEqual(advice, ["IDEA_TOO_FEW:x"])
+
+    def test_render_and_check_take_the_flag(self):
+        from studio import cli
+        p = cli.build_parser()
+        self.assertTrue(p.parse_args(["render", "--channel", "mode_b", "--script", "x", "--test"]).test)
+        self.assertTrue(p.parse_args(["check", "--channel", "mode_b", "--script", "x", "--test"]).test)
+
+
 if __name__ == "__main__":
     unittest.main()

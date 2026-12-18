@@ -398,6 +398,10 @@ function build(tex) {
 
 // ---- drawing steps: lines, ovals, boxes, dots and text, exactly as the state lists them -------------------------
 const FONT = { big: '"Ladder Black"', label: '"Ladder Bold"' };
+const SIL = {};                                   // silhouette name -> its loaded SVG image (meta.silhouettes)
+const INSET = {};                                 // rung id -> its story picture (meta.insets)
+const silCv = document.createElement("canvas"); silCv.width = W; silCv.height = H;
+const silCtx = silCv.getContext("2d");
 const rgba = (c) => `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(4)})`;
 function drawOps(ctx, ops, boxes = null, layerName = "") {
   for (const o of ops) {
@@ -430,6 +434,39 @@ function drawOps(ctx, ops, boxes = null, layerName = "") {
       for (let i = 0; i < o.n; i++) { const x = o.xy[0] + M.fill_pts[i][0] * o.r, y = o.xy[1] + M.fill_pts[i][1] * o.r; ctx.moveTo(x + 3.0, y); ctx.arc(x, y, 3.0, 0, 6.283186); }
       ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.stroke();
       ctx.fillStyle = rgba(o.rgba); ctx.fill();
+    } else if (o.op === "map" && o.pts) {  // a real galaxy map (Mpc from us at o.c), drawn nearest first up to o.n
+      const P = M.maps[o.pts];
+      if (!P) throw new Error("galaxy map not in meta: " + o.pts);
+      for (let i = 0; i < o.n; i++) {
+        const [mx, my, onWall] = P[i], x = o.c[0] + mx * o.ppm, y = o.c[1] + my * o.ppm;
+        if (x < -4 || x > W + 4 || y < -4 || y > H + 4) continue;
+        const lit = onWall ? (o.lit || 0) : 0;
+        ctx.fillStyle = lit > 0 ? `rgb(${Math.round(200 + 55 * lit)},${Math.round(225 - 15 * lit)},${Math.round(255 - 175 * lit)})` : "rgb(200,225,255)";
+        ctx.globalAlpha = (o.a / 255) * Math.min(1, 0.7 + 0.3 * lit); ctx.beginPath(); ctx.arc(x, y, 2.6 + 0.6 * lit, 0, 6.283186); ctx.fill();
+      }
+    } else if (o.op === "map") {          // a structure's story (ladder v2): galaxies as dots, the wall is where they crowd
+      const n = Math.round(M.map_pts.length * o.shown), L = o.len;
+      for (let i = 0; i < n; i++) {
+        const [u, v, b, onWall] = M.map_pts[i], x = o.c[0] + u * L, y = o.c[1] + v * L;
+        if ((onWall && !o.wall) || x < -4 || x > W + 4 || y < -4 || y > H + 4) continue;
+        const lit = onWall ? (o.lit || 0) : 0;      // the wall's galaxies turn gold and grow as the voice names the wall
+        ctx.fillStyle = lit > 0 ? `rgb(${Math.round(200 + 55 * lit)},${Math.round(225 - 15 * lit)},${Math.round(255 - 175 * lit)})` : "rgb(200,225,255)";
+        ctx.globalAlpha = (o.a / 255) * Math.min(1, 0.45 + 0.55 * b + 0.4 * lit); ctx.beginPath(); ctx.arc(x, y, 3.2 + 2.6 * b + 2.4 * lit, 0, 6.283186); ctx.fill();
+      }
+    } else if (o.op === "img") {          // a giant's story picture (ladder v2 inset): fitted whole in its box, framed
+      const [x0, y0, x1, y1] = o.box, img = INSET[o.name];
+      if (!img) throw new Error("inset not loaded: " + o.name);
+      const k = Math.min((x1 - x0) / img.naturalWidth, (y1 - y0) / img.naturalHeight);
+      const w = img.naturalWidth * k, h = img.naturalHeight * k, x = (x0 + x1 - w) / 2, y = (y0 + y1 - h) / 2;
+      ctx.globalAlpha = o.a / 255; ctx.fillStyle = "#000"; ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
+      ctx.drawImage(img, x, y, w, h); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
+    } else if (o.op === "sil") {          // a silhouette (ladder v2): its SVG drawn into the box, tinted one colour
+      const [x0, y0, x1, y1] = o.box, img = SIL[o.name];
+      if (!img) throw new Error("silhouette not loaded: " + o.name);
+      silCtx.clearRect(0, 0, W, H); silCtx.globalCompositeOperation = "source-over";
+      silCtx.drawImage(img, x0, y0, x1 - x0, y1 - y0);
+      silCtx.globalCompositeOperation = "source-in"; silCtx.fillStyle = rgba(o.rgba); silCtx.fillRect(0, 0, W, H);
+      ctx.drawImage(silCv, 0, 0);
     } else throw new Error("unknown drawing step " + o.op);
     ctx.restore();
   }
@@ -528,6 +565,14 @@ let ready = false;
 window.__hf.buildReady["ladder"] = Promise.all([
   Promise.all(files.map((f) => loader.loadAsync(f).then((t) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return [f, t]; }))),
   document.fonts.load('40px "Ladder Black"'), document.fonts.load('40px "Ladder Bold"'),
+  Promise.all(Object.entries(M.silhouettes || {}).map(([name, f]) => new Promise((ok, bad) => {
+    const im = new Image(); im.onload = () => { SIL[name] = im; ok(); };
+    im.onerror = () => bad(new Error("silhouette failed to load: " + f)); im.src = f;
+  }))),
+  Promise.all(Object.entries(M.insets || {}).map(([id, f]) => new Promise((ok, bad) => {
+    const im = new Image(); im.onload = () => { INSET[id] = im; ok(); };
+    im.onerror = () => bad(new Error("inset failed to load: " + f)); im.src = f;
+  }))),
 ]).then(async ([loaded, fBig, fLbl]) => {
   if (!fBig.length || !fLbl.length) throw new Error("ladder fonts failed to load");
   build(Object.fromEntries(loaded));

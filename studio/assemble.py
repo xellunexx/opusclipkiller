@@ -554,19 +554,30 @@ def write_srt(words: list[dict], path: Path) -> Path:
     return path
 
 
+# a caption line stays on after its last word until the next line starts, for at most this long: the aligner can end
+# a word early ("COPPERFIELD?" showed 0.1 s, magician Zoom Out 2026-12-18), and a line needs time to be read
+CAPTION_HOLD_SEC = 0.8
+# Script.ask (operator 2026-12-18) is the top banner for the last seconds of the narration
+ASK_SEC = 4.0
+
+
 def build_ass(words: list[dict], hook_text: str, hook_until: float, path: Path,
               highlight: str = "&H0000FFFF&", kind: str = "mode_b", *, kinetic: bool = False,
               badges: list[dict] | None = None, twist_at: float | None = None,
               climax_at: float | None = None, deep_70s: bool = False,
-              show_stage_hud: bool = False) -> None:
+              show_stage_hud: bool = False, ask: str | None = None) -> None:
     """Word-highlighted captions (3 words per line) plus the top hook line, optional stat badges,
     and optional 3-Stage Goal-Gradient HUD progress indicator (`show_stage_hud=True`)."""
     from .values import guard
 
-    guard(hook_text, *[str(w.get("show", w["word"])) for w in words], *[b["text"] for b in badges or []])
+    guard(hook_text, ask, *[str(w.get("show", w["word"])) for w in words], *[b["text"] for b in badges or []])
     hook_tag = (HOOK_POP_DARK if deep_70s else HOOK_POP) if kinetic else ""
     events = [f"Dialogue: 1,{_ts(0)},{_ts(hook_until)},Hook,,0,0,0,,{hook_tag}"
               f"{_ass_escape(hook_text)}"]
+    if ask and words:
+        last = max(float(w["end"]) for w in words)
+        events.append(f"Dialogue: 1,{_ts(max(hook_until, last - ASK_SEC))},{_ts(last)},Hook,,0,0,0,,{hook_tag}"
+                      f"{_ass_escape(ask)}")
     events += _badge_events(badges or [], climax_at=climax_at)
     if deep_70s and kinetic and show_stage_hud:
         end_t = max(
@@ -574,10 +585,14 @@ def build_ass(words: list[dict], hook_text: str, hook_until: float, path: Path,
         )
         events += _progress_hud_events(end_t=end_t, twist_at=twist_at, climax_at=climax_at)
     caps: list[tuple[float, float, str]] = []
-    for line in caption_lines(merge_tokens(words), sentence_break=kinetic, single_line=kinetic):
+    lines = caption_lines(merge_tokens(words), sentence_break=kinetic, single_line=kinetic)
+    for k, line in enumerate(lines):
+        nxt = lines[k + 1][0]["start"] if k + 1 < len(lines) else None
         for i, w in enumerate(line):
             start = w["start"]
             end = line[i + 1]["start"] if i + 1 < len(line) else w["end"]
+            if i + 1 == len(line) and nxt is not None:   # an aligner-clipped last word stays readable
+                end = max(end, min(nxt, w["end"] + CAPTION_HOLD_SEC))
             end = max(end, start + 0.05)
             colour = (ORANGE if is_power_word(w) else GOLD) if kinetic else highlight
             # a power word also grows while it is spoken; not on a line's first event, whose pop-in owns the scale

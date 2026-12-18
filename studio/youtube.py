@@ -204,6 +204,22 @@ class ChannelAPI:
             self.svc.captions().insert(part="snippet", body=body, media_body=media),
         )
 
+    def set_thumbnail(self, video_id: str, jpg_path: Path | str) -> dict[str, Any]:
+        """Set a video's custom thumbnail (YouTube Data API thumbnails.set = 50 units; a JPEG under 2 MB)."""
+        from googleapiclient.http import MediaFileUpload
+
+        if self.verified_id is None:
+            raise WrongChannel("verify() must pass before setting a thumbnail")
+        media = MediaFileUpload(str(jpg_path), mimetype="image/jpeg", resumable=False)
+        return self._x("thumbnails.set", 50, self.svc.thumbnails().set(videoId=video_id, media_body=media))
+
+    def insert_comment(self, video_id: str, text: str) -> dict[str, Any]:
+        """Post a top-level comment as the channel (YouTube Data API commentThreads.insert = 50 units)."""
+        if self.verified_id is None:
+            raise WrongChannel("verify() must pass before commenting")
+        body = {"snippet": {"videoId": video_id, "topLevelComment": {"snippet": {"textOriginal": text}}}}
+        return self._x("commentThreads.insert", 50, self.svc.commentThreads().insert(part="snippet", body=body))
+
     def set_privacy(self, video_id: str, current_status: dict[str, Any], privacy: str) -> dict[str, Any]:
         if self.verified_id is None:
             raise WrongChannel("verify() must pass before an update")

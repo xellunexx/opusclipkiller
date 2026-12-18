@@ -222,7 +222,10 @@ def next_peak_publish_at(
 
 
 _TITLE_STOPWORDS = frozenset({"the", "a", "an", "in", "of", "on", "to", "for", "and", "or", "is", "are", "this", "that", "how", "why", "what"})
-_VAGUE_TITLE_WORDS = frozenset({"amazing", "incredible", "insane", "mindblowing", "mind-blowing", "unbelievable", "crazy", "ultimate", "shocking"})
+# "insane" and "crazy" left this list on 2026-12-18: the operator wants a little slang in titles
+_VAGUE_TITLE_WORDS = frozenset({"amazing", "incredible", "mindblowing", "mind-blowing", "unbelievable", "ultimate", "shocking"})
+_TITLE_DASH_RE = re.compile(r"[–—]|\s-\s")
+TITLE_LONG_WORD = 12        # letters; operator 2026-12-18: short, familiar words
 
 
 def lint_title(title: str) -> dict[str, Any]:
@@ -234,7 +237,19 @@ def lint_title(title: str) -> dict[str, Any]:
     front_loaded = bool(first3) and not all(w in _TITLE_STOPWORDS for w in first3)
     shouting = [w for w in words if len(w) > 2 and w.isupper()]
     vague = [w.lower() for w in words if w.lower() in _VAGUE_TITLE_WORDS]
+    from .evidence import is_emoji
+    emojis = sum(1 for c in clean if is_emoji(c) and c not in "‍️" and not 0x1F3FB <= ord(c) <= 0x1F3FF)
+    long_words = [w for w in words if len(w.strip("'-")) >= TITLE_LONG_WORD]
     warnings: list[str] = []
+    # operator 2026-12-18 style: advice only, never a refusal (taste is judged by people, not rules)
+    if _TITLE_DASH_RE.search(clean):
+        warnings.append("dash: drop the dash; two short sentences or a comma read faster")
+    if emojis == 0:
+        warnings.append("no_emoji: end on 1-2 emojis that carry the mood")
+    elif emojis > 2:
+        warnings.append(f"too_many_emoji: {emojis} (keep 1-2)")
+    if long_words:
+        warnings.append(f"long_words: {long_words} (short, familiar words)")
     if not front_loaded:
         warnings.append("front_load: first 3 words are all stopwords")
     if len(shouting) > 2:
@@ -264,7 +279,7 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
     title = g["title"]
     if not 10 <= len(title) <= 100:
         raise ValueError(f"TITLE_LEN:{len(title)}")
-    lines = [g["description"].strip()]
+    lines = ([g["ask"].strip(), ""] if g.get("ask") else []) + [g["description"].strip()]
     src = list(cl.get("sources") or []) + list(cl.get("series") or [])
     if src:
         lines += ["", "Sources:", *src]
@@ -296,8 +311,11 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
             lines += ["", "Footage: NASA Image and Video Library (U.S. government work, public domain): "
                       + "; ".join(footage) + "."]
         made = [str(x) for part in ("ladder", "flight") for x in ((receipt.get(part) or {}).get("drawn") or [])]
+        sil = [str(x) for x in ((receipt.get("ladder") or {}).get("silhouettes") or [])]
+        lines += [f"{x}." for x in ((receipt.get("ladder") or {}).get("maps") or [])]
         lines += [f"Narration: synthetic voice ({voice_label}). "
                   + (f"Illustrations drawn by this channel: {', '.join(made)}. " if made else "")
+                  + (f"Silhouettes (public domain, CC0): {', '.join(sil)}. " if sil else "")
                   + "Written and edited by this channel; not endorsed by NASA."]
     desc = "\n".join(lines)
     while len(desc.encode("utf-8")) > MAX_DESC_BYTES and footage:
@@ -318,7 +336,10 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
         rel_line = f"\n\nWatch the full breakdown: https://youtu.be/{ch.related_video_id}"
         if len((desc + rel_line).encode("utf-8")) <= MAX_DESC_BYTES:
             desc = desc + rel_line
-    tags = [g[k] for k in sorted((k for k in g if k.startswith("tag[")), key=lambda k: int(k[4:-1]))][:15]
+    tags = [g[k] for k in sorted((k for k in g if k.startswith("tag[")), key=lambda k: int(k[4:-1]))]
+    have = {x.lower() for x in tags}
+    extra = [x for x in ch.tags if x.lower() not in have]          # the channel's own tags always make the cut
+    tags = tags[:15 - len(extra)] + extra
     guard(title, desc, *tags)
     return {"title": title, "description": desc, "tags": tags, "categoryId": ch.category_id,
             "defaultLanguage": "en", "defaultAudioLanguage": "en"}
@@ -341,7 +362,10 @@ def next_slot(ledger: Ledger, name: str, ch: Channel, *, now: datetime | None = 
         return _slot(con, name, ch, now)
 
 
-def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, log=print, force: bool = False) -> dict[str, Any]:
+def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, log=print, force: bool = False,
+                   hold: bool = False) -> dict[str, Any]:
+    """hold=True: the operator keeps it private. No scheduled publish time, and status PRIVATE_HOLD, which the
+    sweep never publishes; only the operator makes it public (sync then reconciles it to PUBLIC_MANUAL)."""
     if ledger.get_halt(name):
         raise Refused(f"{name!r} is halted: {dict(ledger.get_halt(name))}")
     r = ledger.get_render(render_id)
@@ -371,10 +395,13 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
             raise Refused(f"{name!r} is halted")
         if con.execute("SELECT 1 FROM uploads WHERE render_id=?", (render_id,)).fetchone():
             raise Refused("this render already has an upload row")
+        # operator 2026-12-18: --hold --force may upload a new version of a topic whose earlier uploads are all still
+        # private (PRIVATE_HOLD); a topic seen in public, or any other publish, stays refused
+        allowed = ("RELEASED_BEFORE_UPLOAD", "PRIVATE_HOLD") if (force and hold) else ("RELEASED_BEFORE_UPLOAD",)
         if con.execute(
             "SELECT 1 FROM uploads u JOIN renders r2 ON r2.render_id=u.render_id "
-            "WHERE u.channel=? AND r2.topic_key=? AND u.status<>'RELEASED_BEFORE_UPLOAD'",
-            (name, r["topic_key"]),
+            f"WHERE u.channel=? AND r2.topic_key=? AND u.status NOT IN ({','.join('?' * len(allowed))})",
+            (name, r["topic_key"], *allowed),
         ).fetchone():
             raise Refused(f"TOPIC_ALREADY_UPLOADED:{r['topic_key']} already published or pending on {name!r}")
         if not force:
@@ -407,7 +434,7 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         _set("RELEASED_BEFORE_UPLOAD")
         raise
     publish_at: str | None = None
-    if ch.soak_mode == "scheduled_publish_at":
+    if ch.soak_mode == "scheduled_publish_at" and not hold:
         target_hour = 20 if ch.schedule_peak_hour_utc is None else ch.schedule_peak_hour_utc
         with ledger.connect() as con:
             occupied = [
@@ -441,7 +468,7 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         _set("WRONG_CHANNEL", video_id=vid, remote_channel_id=seen, uploaded_at=utc_now())
         ledger.halt(name, "WRONG_CHANNEL_UPLOADED", {"video_id": vid, "seen": seen, "expected": pinned})
         raise WrongChannel(f"uploaded to {seen}, expected {pinned}; video left private, channel halted")
-    _set("PRIVATE_SOAKING", video_id=vid, remote_channel_id=seen, uploaded_at=utc_now(),
+    _set("PRIVATE_HOLD" if hold else "PRIVATE_SOAKING", video_id=vid, remote_channel_id=seen, uploaded_at=utc_now(),
          **({"published_at": publish_at} if publish_at else {}))
     srt_path = work / "captions.srt"
     caption_id = None
@@ -453,6 +480,26 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         except Exception as exc:
             caption_error = f"{type(exc).__name__}: {str(exc)[:200]}"
             log(f"  caption upload failed: {caption_error}")
+    # operator 2026-12-18: every upload carries its own thumbnail; a refusal (Shorts, an unverified channel, any HTTP
+    # error) is reported and the upload stands
+    thumb_path, thumb_state, thumb_error = work / "thumbnail.jpg", None, None
+    if thumb_path.is_file():
+        try:
+            api.set_thumbnail(vid, thumb_path)
+            thumb_state = "set"
+        except Exception as exc:
+            thumb_error = f"{type(exc).__name__}: {str(exc)[:200]}"
+            log(f"  thumbnail refused: {thumb_error}")
+    # operator 2026-12-18: the Short's question is also the channel's first comment; pinning it stays by hand
+    ask_text = (expanded.get("surfaces") or {}).get("ask")
+    ask_state, ask_error = None, None
+    if ask_text:
+        try:
+            api.insert_comment(vid, ask_text)
+            ask_state = "posted"
+        except Exception as exc:
+            ask_error = f"{type(exc).__name__}: {str(exc)[:200]}"
+            log(f"  ask comment refused: {ask_error}")
     try:
         qc_doc = json.loads(r["qc_json"] or "{}")
         dur_v = float(qc_doc.get("duration") or receipt.get("audio_len") or 0.0)
@@ -503,6 +550,14 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         out["caption_id"] = caption_id
     if caption_error is not None:
         out["caption_error"] = caption_error
+    if thumb_state is not None:
+        out["thumbnail"] = thumb_state
+    if ask_state is not None:
+        out["ask_comment"] = ask_state
+    if ask_error is not None:
+        out["ask_comment_error"] = ask_error
+    if thumb_error is not None:
+        out["thumbnail_error"] = thumb_error
     if ch.related_video_id:
         out["related_video_id"] = ch.related_video_id
     if publish_at is not None:
@@ -535,6 +590,23 @@ def hazards(item: dict[str, Any] | None, pinned: str, *, allow_manual_public: bo
         if not (allow_manual_public and priv == "public"):
             out.append(f"PRIVACY_CHANGED:{priv}")
     return out
+
+
+def set_render_thumbnail(name: str, ch: Channel, ledger: Ledger, render_id: str) -> dict[str, Any]:
+    """Send a render's thumbnail.jpg to the video it was uploaded as (a new title, a hand-picked frame): no re-upload."""
+    with ledger.connect() as con:
+        row = con.execute("SELECT video_id FROM uploads WHERE channel=? AND render_id=? AND video_id IS NOT NULL",
+                          (name, render_id)).fetchone()
+    if row is None:
+        raise Refused(f"render {render_id} has no uploaded video on {name}")
+    r = ledger.get_render(render_id)
+    path = Path(r["video_path"]).parent / "thumbnail.jpg"
+    if not path.is_file():
+        raise Refused(f"no thumbnail.jpg in the render folder: make one with `studio thumbnail --render {render_id}`")
+    api = ChannelAPI(name, ch, ledger)
+    api.verify()
+    api.set_thumbnail(row[0], path)
+    return {"video_id": row[0], "thumbnail": str(path)}
 
 
 def reconcile_uploads(name: str, ch: Channel, ledger: Ledger, *, apply: bool = False) -> dict[str, Any]:
@@ -595,7 +667,7 @@ def reconcile_uploads(name: str, ch: Channel, ledger: Ledger, *, apply: bool = F
                         (json.dumps(check), r["upload_id"]),
                     )
                 ledger.halt(name, "SYNC_HAZARD", {"video_id": vid, "problems": probs})
-        elif r["status"] == "PRIVATE_SOAKING" and priv == "public" and ch.allow_manual_public:
+        elif r["status"] in ("PRIVATE_SOAKING", "PRIVATE_HOLD") and priv == "public" and ch.allow_manual_public:
             reconciled.append({
                 "upload_id": r["upload_id"],
                 "video_id": vid,

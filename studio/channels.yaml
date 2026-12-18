@@ -43,6 +43,7 @@ channels:
     schedule_peak_hour_utc: 20
     append_hashtags: true
     hashtags: [space, nasa]
+    tags: [authentic, unique]   # operator 2026-12-18: on every upload, as tags
     category_id: "28"        # Science & Technology
     sources: [nasa_images]
     source_domains:            # fact pages the CLI fetches and checks every number against
@@ -57,9 +58,12 @@ channels:
       almaobservatory.org: "ALMA Observatory"
       keckobservatory.org: "W. M. Keck Observatory"
       caltech.edu: "Caltech Astronomy"
+      sdss.org: "Sloan Digital Sky Survey"
       stsci.edu: "Space Telescope Science Institute"
       noaa.gov: "NOAA Space Weather Prediction Center"
       arxiv.org: "arXiv Astrophysics Preprints"
+      culturenow.org: "CultureNOW (New York history)"      # operator 2026-12-18: the magician opener's history
+      gothamist.com: "Gothamist (WNYC)"
   original:
     kind: original
     label: "OLD channel (former factory channel); original content"

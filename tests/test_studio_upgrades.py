@@ -59,10 +59,22 @@ class CraftAndTitleTests(unittest.TestCase):
         combo = craft.combine({"score": 45.0, "lines": [], "weakest_pillar": "hook opens a question", "weakest_ratio": 0.2}, {"score": 45.0, "lines": []})
         self.assertEqual(combo["verdict"], "strong")
 
-        lint = publish.lint_title("The Insane Truth About THIS GALAXY HORIZON NOW")
+        lint = publish.lint_title("The Ultimate Truth About THIS GALAXY HORIZON NOW")
         self.assertFalse(lint["ok"])
-        self.assertIn("insane", lint["vague_words"])
+        self.assertIn("ultimate", lint["vague_words"])
         self.assertEqual(len(lint["mobile_preview"]), 40)
+
+    def test_title_advice_follows_the_operator_style(self):
+        # operator 2026-12-18: curiosity, short familiar words, a little slang, 1-2 emojis, no dashes
+        warn = lambda t: " ".join(publish.lint_title(t)["warnings"])
+        self.assertIn("dash", warn("Earth vs the Sun — who wins 💀"))
+        self.assertIn("dash", warn("Earth vs the Sun - who wins 💀"))
+        self.assertNotIn("dash", warn("Sun-sized stars hit different 💀"))
+        self.assertIn("no_emoji", warn("This Signal Still Has No Explanation"))
+        self.assertIn("too_many_emoji", warn("This Signal Is Wild 📡🔮💀"))
+        self.assertIn("long_words", warn("Unprecedented Magnetohydrodynamic Weirdness 💀"))
+        clean = publish.lint_title("This crazy star is lying to you 💀")
+        self.assertTrue(clean["ok"], clean["warnings"])
 
 
 class QcAndHfTests(unittest.TestCase):
@@ -86,6 +98,16 @@ class QcAndHfTests(unittest.TestCase):
             va = qc.voice_word_audit(p, words, silence_dbfs=-45.0, max_jump_db=6.0)
             self.assertEqual(va["silent_word_count"], 1)
             self.assertEqual(va["silent_words"][0]["word"], "silent")
+
+            # 2026-12-18 (real ladder render): the forced aligner gives a word it could not place a 20 ms span at the
+            # edge of a pause. Such a span is no measurement: the word is heard over the room it can take (from the
+            # word before to the word after). A word squeezed into true silence is still caught.
+            squeezed = [{"word": "loud", "start": 0.05, "end": 0.15}, {"word": "a", "start": 0.48, "end": 0.50},
+                        {"word": "next", "start": 1.0, "end": 1.4}]
+            self.assertEqual(qc.voice_word_audit(p, squeezed, silence_dbfs=-45.0)["silent_word_count"], 0)
+            dropped = [{"word": "loud", "start": 0.05, "end": 0.40}, {"word": "a", "start": 0.6, "end": 0.62},
+                       {"word": "next", "start": 0.62, "end": 0.9}]
+            self.assertEqual(qc.voice_word_audit(p, dropped, silence_dbfs=-45.0)["silent_word_count"], 2)
 
             env = hf._extract_audio_env(p, 45, fps=30)
             self.assertEqual(len(env["bass"]), 45)

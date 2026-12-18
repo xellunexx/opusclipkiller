@@ -491,11 +491,13 @@ def sfx_riser_dissonant() -> np.ndarray:
 
 
 # ---- zoom-out ladder (studio.ladder): a build-up and a note for every jump in magnitude ----------------------------
-LADDER_STEPS = 8
+LADDER_STEPS = 16
 # Length of each step's build-up. They grow, so the wait before a bigger jump is longer; studio.ladder ends each one
-# exactly on its zoom's arrival.
-LADDER_RISER_SEC = (1.1, 1.3, 1.5, 1.6, 1.9, 2.2, 2.6, 3.2)
-LADDER_SCALE = (0, 2, 4, 7, 9, 12, 14, 16)   # major pentatonic, semitones above the root: each note is a step up
+# exactly on its zoom's arrival. Steps 9-16 (ladder v2) are appended only: steps 1-8 stay byte-identical. The quick
+# climb of a scale ladder gets short build-ups again; its giants grow back to the 3.2 s maximum.
+LADDER_RISER_SEC = (1.1, 1.3, 1.5, 1.6, 1.9, 2.2, 2.6, 3.2) + (1.1, 1.1, 1.2, 1.3, 1.6, 2.2, 2.6, 3.2)
+# major pentatonic, semitones above the root: each note is a step up (v2: one more octave)
+LADDER_SCALE = (0, 2, 4, 7, 9, 12, 14, 16) + (19, 21, 24, 26, 28, 31, 33, 36)
 LADDER_COUNT_SEC = 1.6
 
 
@@ -579,9 +581,9 @@ def ladder_note_id(step: int) -> str:
 
 
 PACK: dict[str, dict[str, Any]] = {
-    "cosmic_tension_pulse": {"fn": cosmic_tension_pulse, "kind": "music", "mood": "cosmic",
+    "cosmic_tension_pulse": {"fn": cosmic_tension_pulse, "kind": "music", "mood": "cosmic", "also": ["tension"],
                              "title": "Cosmic Tension Pulse"},
-    "cosmic_wonder_drift": {"fn": cosmic_wonder_drift, "kind": "music", "mood": "cosmic",
+    "cosmic_wonder_drift": {"fn": cosmic_wonder_drift, "kind": "music", "mood": "cosmic", "also": ["wonder"],
                             "title": "Cosmic Wonder Drift"},
     "cosmic_deep_horizon": {"fn": cosmic_deep_horizon, "kind": "music", "mood": "cosmic",
                             "title": "Cosmic Deep Horizon"},
@@ -634,7 +636,8 @@ def build_pack(out_dir: Path, ids: list[str] | None = None) -> dict[str, dict[st
         meta = PACK[track_id]
         path = out_dir / f"{track_id}.wav"
         write_wav(path, render(track_id))
-        entries[track_id] = {"id": track_id, "kind": meta["kind"], "mood": meta["mood"], "path": path.name,
+        entries[track_id] = {"id": track_id, "kind": meta["kind"], "mood": meta["mood"],
+                             **({"also": meta["also"]} if meta.get("also") else {}), "path": path.name,
                              "sha256": media.sha256_file(path), "license": LICENSE, "license_url": LICENSE_URL,
                              "title": meta["title"], "artist": ARTIST}
     return entries
@@ -655,7 +658,8 @@ allowed_licenses:
 # Each track entry:
 #   - id: unique_slug
 #     kind: music | sfx            (default music; only music is picked by a channel's music_mood)
-#     mood: cosmic | mystery | focus | tension | neutral | sfx
+#     mood: cosmic | mystery | focus | tension | wonder | neutral | sfx
+#     also: [other moods this bed also serves]  (optional; a script's music_mood may pick it by these too)
 #     path: relative/to/studio_data/audio/track.wav (or absolute path)
 #     sha256: "<64-char lowercase hex>"
 #     license: YT_AUDIO_LIBRARY | CC0

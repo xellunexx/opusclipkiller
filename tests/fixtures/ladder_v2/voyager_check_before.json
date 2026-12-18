@@ -1,0 +1,357 @@
+{
+ "ok": false,
+ "problems": [
+  "DURATION_MODE:standard | fix: this channel makes 65-74 s Shorts; set \"duration_mode\": \"deep_70s\" (8-14 beats, a twist and a climax)"
+ ],
+ "advice": [],
+ "expanded": {
+  "beat[1].text": "Send a light signal into dark space. Watch how replies crawl.",
+  "beat[2].text": "First, your beam grazes the Moon, 1,740 kilometers across.",
+  "beat[3].text": "Farther out sits Pluto, 2,377 kilometers wide in icy dark.",
+  "beat[4].text": "Saturn spans 120,500 kilometers, towering over those tiny rocks.",
+  "beat[5].text": "Yet across 384,400 kilometers homeward, your radio ping answers inside a breath.",
+  "beat[6].text": "Wait, past Pluto, NASA’s Voyager probe crosses 25.902 billion kilometers, the distance light travels in 24 hours.",
+  "beat[7].text": "Past that barrier, speeding starlight covers 9.46 trillion kilometers.",
+  "beat[8].text": "Worlds hide, orbiting a red dwarf star about 40 light-years away.",
+  "beat[9].text": "So Andromeda is some 220,000 light-years wide, leaving our human voices lost.",
+  "beat[10].text": "Because space breaks light speed, before you reply.",
+  "title": "What Voyager Hit Past Pluto",
+  "hook_text": "LIGHT SPEED TURNS SLOW",
+  "description": "Send a signal to NASA Voyager past Pluto and wait a full light-day for an answer. Every distance and size comes directly from NASA observations.",
+  "tag[0]": "voyager",
+  "tag[1]": "speed of light",
+  "tag[2]": "spacecraft",
+  "tag[3]": "probe",
+  "tag[4]": "heliosphere",
+  "tag[5]": "light day",
+  "tag[6]": "nasa",
+  "tag[7]": "shorts"
+ },
+ "narration_seconds_estimate": 50.9,
+ "voice_measured": null,
+ "title_lint": {
+  "ok": true,
+  "length": 27,
+  "mobile_preview": "What Voyager Hit Past Pluto",
+  "front_loaded": true,
+  "shouting_words": [],
+  "vague_words": [],
+  "warnings": []
+ },
+ "craft": {
+  "score": 96.0,
+  "of": 100,
+  "verdict": "viral-ready",
+  "script": {
+   "score": 48.0,
+   "raw_score": 48.0,
+   "of": 50,
+   "lines": [
+    {
+     "check": "hook opens a question",
+     "points": 10.0,
+     "of": 10,
+     "measured": "banner 4 words; open-loop words in banner + line 1: ['how', 'watch']"
+    },
+    {
+     "check": "first line is short",
+     "points": 7.0,
+     "of": 7,
+     "measured": "first sentence 7 words, beat 1 about 3.4s"
+    },
+    {
+     "check": "twist in the middle",
+     "points": 8.0,
+     "of": 8,
+     "measured": "beat 6 turns the story at 51% of the length"
+    },
+    {
+     "check": "re-hook every few seconds",
+     "points": 5.0,
+     "of": 7,
+     "measured": "longest stretch without a re-hook 8.2s (10 re-hooks)",
+     "fix": "no stretch over 7.0 s without a question, a turn, a causal pivot or a number"
+    },
+    {
+     "check": "but / therefore spine",
+     "points": 5.0,
+     "of": 5,
+     "measured": "causal joints ['because', 'so', 'yet']; list joints none"
+    },
+    {
+     "check": "ending loops",
+     "points": 9.0,
+     "of": 9,
+     "measured": "last sentence 8 words; closes and echoes line 1; hands over to line 1"
+    },
+    {
+     "check": "length",
+     "points": 4.0,
+     "of": 4,
+     "measured": "about 50.9s"
+    }
+   ],
+   "weakest_pillar": "hook opens a question",
+   "weakest_ratio": 1.0,
+   "cliches": [],
+   "cliche_penalty": 0.0,
+   "hook_audit": {
+    "hook_first_sentence_words": 7,
+    "beat1_sec": 3.36,
+    "beat1_self_resolves": false,
+    "beat2_sec": 4.88,
+    "beat2_window_sec": [
+     3.36,
+     8.24
+    ],
+    "second_decision_window_pct": [
+     6.6,
+     16.2
+    ],
+    "second_decision_overlap": true,
+    "beat2_drop_risk": "low",
+    "beat2_escalation": true,
+    "beat2_repeats_hook": false,
+    "hook_agreement": {
+     "agree": true,
+     "shared_tokens": [
+      "light"
+     ],
+     "hook_text_is_twin": false
+    },
+    "payoff_fulfilled": true,
+    "scale_contrast_cues": [
+     "billion",
+     "trillion"
+    ],
+    "sensory_pedagogy": {
+     "max_clause_words": 10,
+     "clause_chunking_ok": true,
+     "self_reference_hits": [
+      "human",
+      "our",
+      "your"
+     ],
+     "human_anchor_hits": [
+      "breath"
+     ],
+     "motor_verb_hits": [],
+     "master_teacher_score": 3,
+     "of": 4
+    },
+    "cliches": [],
+    "ai_tells": {
+     "reveal_bridges": [],
+     "sincerity_markers": [],
+     "no_no_just": [],
+     "staccato_beats": []
+    },
+    "prose_checks": {
+     "max_opener_streak": 1,
+     "opener_streak_word": "",
+     "repeated_content_words": [
+      "kilometers",
+      "light"
+     ]
+    },
+    "given_new_chain": {
+     "linked_pairs": 7,
+     "total_pairs": 9,
+     "ratio": 0.778,
+     "bridges": [
+      {
+       "from_beat": 2,
+       "to_beat": 3,
+       "shared": [
+        "kilom",
+        "kilometers"
+       ]
+      },
+      {
+       "from_beat": 3,
+       "to_beat": 4,
+       "shared": [
+        "kilom",
+        "kilometers"
+       ]
+      },
+      {
+       "from_beat": 4,
+       "to_beat": 5,
+       "shared": [
+        "kilom",
+        "kilometers"
+       ]
+      },
+      {
+       "from_beat": 5,
+       "to_beat": 6,
+       "shared": [
+        "kilom",
+        "kilometers"
+       ]
+      },
+      {
+       "from_beat": 6,
+       "to_beat": 7,
+       "shared": [
+        "kilom",
+        "kilometers",
+        "past"
+       ]
+      },
+      {
+       "from_beat": 8,
+       "to_beat": 9,
+       "shared": [
+        "light",
+        "years"
+       ]
+      },
+      {
+       "from_beat": 9,
+       "to_beat": 10,
+       "shared": [
+        "light"
+       ]
+      }
+     ],
+     "sentence_word_std": 3.74
+    },
+    "behavioral_fixes": []
+   },
+   "twist_beat": 6,
+   "climax_beat": null,
+   "seconds_estimate": 50.9
+  },
+  "cliches": [],
+  "hook_audit": {
+   "hook_first_sentence_words": 7,
+   "beat1_sec": 3.36,
+   "beat1_self_resolves": false,
+   "beat2_sec": 4.88,
+   "beat2_window_sec": [
+    3.36,
+    8.24
+   ],
+   "second_decision_window_pct": [
+    6.6,
+    16.2
+   ],
+   "second_decision_overlap": true,
+   "beat2_drop_risk": "low",
+   "beat2_escalation": true,
+   "beat2_repeats_hook": false,
+   "hook_agreement": {
+    "agree": true,
+    "shared_tokens": [
+     "light"
+    ],
+    "hook_text_is_twin": false
+   },
+   "payoff_fulfilled": true,
+   "scale_contrast_cues": [
+    "billion",
+    "trillion"
+   ],
+   "sensory_pedagogy": {
+    "max_clause_words": 10,
+    "clause_chunking_ok": true,
+    "self_reference_hits": [
+     "human",
+     "our",
+     "your"
+    ],
+    "human_anchor_hits": [
+     "breath"
+    ],
+    "motor_verb_hits": [],
+    "master_teacher_score": 3,
+    "of": 4
+   },
+   "cliches": [],
+   "ai_tells": {
+    "reveal_bridges": [],
+    "sincerity_markers": [],
+    "no_no_just": [],
+    "staccato_beats": []
+   },
+   "prose_checks": {
+    "max_opener_streak": 1,
+    "opener_streak_word": "",
+    "repeated_content_words": [
+     "kilometers",
+     "light"
+    ]
+   },
+   "given_new_chain": {
+    "linked_pairs": 7,
+    "total_pairs": 9,
+    "ratio": 0.778,
+    "bridges": [
+     {
+      "from_beat": 2,
+      "to_beat": 3,
+      "shared": [
+       "kilom",
+       "kilometers"
+      ]
+     },
+     {
+      "from_beat": 3,
+      "to_beat": 4,
+      "shared": [
+       "kilom",
+       "kilometers"
+      ]
+     },
+     {
+      "from_beat": 4,
+      "to_beat": 5,
+      "shared": [
+       "kilom",
+       "kilometers"
+      ]
+     },
+     {
+      "from_beat": 5,
+      "to_beat": 6,
+      "shared": [
+       "kilom",
+       "kilometers"
+      ]
+     },
+     {
+      "from_beat": 6,
+      "to_beat": 7,
+      "shared": [
+       "kilom",
+       "kilometers",
+       "past"
+      ]
+     },
+     {
+      "from_beat": 8,
+      "to_beat": 9,
+      "shared": [
+       "light",
+       "years"
+      ]
+     },
+     {
+      "from_beat": 9,
+      "to_beat": 10,
+      "shared": [
+       "light"
+      ]
+     }
+    ],
+    "sentence_word_std": 3.74
+   },
+   "behavioral_fixes": []
+  },
+  "fixes": [
+   "re-hook every few seconds: no stretch over 7.0 s without a question, a turn, a causal pivot or a number"
+  ]
+ }
+}

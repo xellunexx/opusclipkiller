@@ -1,0 +1,104 @@
+{
+ "schema_version": "studio.script.v2",
+ "channel": "mode_b",
+ "silent": true,
+ "topic_key": "silent-earths-fill-the-sun",
+ "title": "How Many Earths Fit Inside the Sun?",
+ "hook_text": "How many Earths fit in the Sun?",
+ "beats": [
+  {
+   "role": "hook",
+   "text": "Earth is everything you know. {q:earth|12,756 kilometers} from edge to edge.",
+   "footage": "earth from space"
+  },
+  {
+   "role": "setup",
+   "text": "Now look further out. {q:jup|Jupiter is 11 times wider than Earth}, the biggest planet we have.",
+   "footage": "jupiter"
+  },
+  {
+   "role": "twist",
+   "text": "And then the Sun. {q:sunw|1.4 million kilometers} across. Look how small Earth is now.",
+   "footage": "sun full disk"
+  },
+  {
+   "role": "payoff",
+   "text": "So start pouring Earths into it, and keep on counting them, {q:fill|and it would take 1.3 million Earths to fill the Sun's volume}.",
+   "footage": "sun full disk"
+  }
+ ],
+ "facts": [
+  {
+   "id": "earth",
+   "quote": "With an equatorial diameter of 7,926 miles (12,756 kilometers), Earth is the biggest of the terrestrial planets and the fifth largest planet in our solar system.",
+   "source_url": "https://science.nasa.gov/earth/facts/"
+  },
+  {
+   "id": "jup",
+   "quote": "With a radius of 43,440.7 miles (69,911 kilometers), Jupiter is 11 times wider than Earth.",
+   "source_url": "https://science.nasa.gov/jupiter/jupiter-facts/"
+  },
+  {
+   "id": "sunw",
+   "quote": "Its diameter is about 865,000 miles (1.4 million kilometers).",
+   "source_url": "https://science.nasa.gov/sun/facts/"
+  },
+  {
+   "id": "fill",
+   "quote": "Many stars are much larger – but the Sun is far more massive than our home planet: it would take more than 330,000 Earths to match the mass of the Sun, and it would take 1.3 million Earths to fill the Sun's volume.",
+   "source_url": "https://science.nasa.gov/sun/facts/"
+  }
+ ],
+ "description": "No voice, just the count: how many Earths it takes to fill the Sun, with every size taken from NASA's own fact pages.",
+ "tags": [
+  "space",
+  "sun",
+  "earth",
+  "scale",
+  "universe"
+ ],
+ "ladder": {
+  "rungs": [
+   {
+    "id": "earth",
+    "kind": "body",
+    "label": "Earth",
+    "fact": "earth",
+    "figure": "12,756 kilometers",
+    "note": "Earth, edge to edge",
+    "picture": "GSFC_20171208_Archive_e001788"
+   },
+   {
+    "id": "jupiter",
+    "kind": "body",
+    "label": "Jupiter",
+    "fact": "jup",
+    "figure": "11 times",
+    "of": "earth",
+    "on": "Jupiter",
+    "note": "Jupiter is this much wider",
+    "draw": "banded",
+    "tint": "tan"
+   },
+   {
+    "id": "sun",
+    "kind": "body",
+    "label": "The Sun",
+    "fact": "sunw",
+    "figure": "1.4 million kilometers",
+    "on": "Sun.",
+    "note": "The Sun, edge to edge",
+    "picture": "GSFC_20171208_Archive_e002069"
+   },
+   {
+    "id": "pour",
+    "kind": "fill",
+    "label": "Earths",
+    "fact": "fill",
+    "figure": "1.3 million Earths",
+    "of": "earth",
+    "note": "to fill the Sun"
+   }
+  ]
+ }
+}

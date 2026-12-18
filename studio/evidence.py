@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
@@ -51,6 +52,10 @@ A_WORDS = frozenset({"a", "an", "one", "single"})
 MONTH_WORDS = frozenset("""january february april june july august september october november december jan feb apr
 jun jul aug sep sept oct nov dec""".split())
 MONTH_CASED = frozenset({"May", "MAY", "March", "MARCH"})
+# 'May'/'March' are also a modal and a verb, and Title Case capitalises them: the month needs a date context
+_CASED_MONTH_DATED = re.compile(
+    r"(?i:\b(?:in|by|since|until|till|of|from|through|before|after|during|early|late|mid|last|next|this))[\s-]+"
+    r"(?:May|MAY|March|MARCH)\b|\b(?:May|MAY|March|MARCH)\s+\d|\d(?:st|nd|rd|th)?\s+(?:of\s+)?(?:May|March)\b")
 TIME_WORDS = frozenset("""today now currently current nowadays presently yesterday tomorrow tonight recently recent
 lately latest ago still anymore soon spring summer autumn winter""".split())
 TIME_AFTER = frozenset("year month week season quarter decade century time".split())
@@ -66,9 +71,16 @@ above below over under than plus minus off""".split()) | QUANTITY_NOUNS | {q + "
     | NUMBER_WORDS
 FREE_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .,;:!?'\"-()’‘“”–—…")
 TAG_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz -'")
+# operator 2026-12-18: the title, the hook and the description may carry emojis; they are never spoken and a label
+# never holds one. An emoji is a pictograph (Unicode "So"), a skin-tone modifier, or the joiner/selector that builds one.
+EMOJI_KINDS = frozenset({"title", "hook", "description"})
+
+
+def is_emoji(c: str) -> bool:
+    return unicodedata.category(c) == "So" or 0x1F3FB <= ord(c) <= 0x1F3FF or c in "‍️"
 SPAN_CHARS = FREE_CHARS | frozenset("0123456789$%°/&+×−")
 
-PH_RE = re.compile(r"\{(d|q):([^{}]*)\}")
+PH_RE = re.compile(r"\{(d|q|p):([^{}]*)\}")
 D_RE = re.compile(r"^([a-z][a-z0-9_]{0,23})\.(from|to|move|change|pct|times|from_value|to_value|range|change_short|"
                   r"pct_short)$")
 Q_RE = re.compile(r"^([a-z][a-z0-9_]{0,23})\|([^{}|\\\n]{1,200})$")
@@ -77,7 +89,7 @@ NAME_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*")
 WORD_RE = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
 TTS_MARKUP_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 CLAUSE_OPEN = frozenset(",;:()[]—–\"“‘.!?")
-END_RE = re.compile(r"^[\"”’')\]]*(?:$|[;:!?]|,(?=\s|$)|\.(?=\s|$|[\"”’')\]])|[)\]]|\s+[(\[–—]|\s+-\s)")
+END_RE = re.compile(r"^[\"”’')\]]*(?:$|[;:!?]|,(?=[\"”’']*(?:\s|$))|\.(?=\s|$|[\"”’')\]])|[)\]]|\s+[(\[–—]|\s+-\s)")
 SENT_RE = re.compile(r"(?<=[.!?])[\"'”’)\]]*\s+")
 CLAUSE_RE = re.compile(r"[,;:()!?]|[–—]|\s-\s|\.(?=\s|$)")
 SENTINEL = "{}"
@@ -108,7 +120,10 @@ HINTS = {
     "SERIES_NOUN_OTHER": "another product's noun is in the same clause; split the sentence",
     "QUOTE_NOT_ON_PAGE": "copy 1-3 whole sentences of one paragraph exactly as `studio source` prints them",
     "SPAN_NOT_IN_QUOTE": "the clause must be copied exactly from the fact's quote",
-    "FACT_UNUSED": "quote a clause of this fact somewhere (narration, title, banner or description), or delete it",
+    "PARAPHRASE_NUMBER_NOT_IN_QUOTE": "a paraphrase may only say numbers its fact's page quote says; quote it instead",
+    "PARAPHRASE_DROPS_MODIFIER": "keep the quote's word before that number ('approximately', 'more than', 'up to')",
+    "PARAPHRASE_WORD_UNKNOWN": "use a plain dictionary word, or a word from a cited page",
+    "FACT_UNUSED":"quote a clause of this fact somewhere (narration, title, banner or description), or delete it",
     "SPAN_AMBIGUOUS": "the clause occurs twice in the quote; make it longer",
     "SPAN_CROSSES_SENTENCE": "a clause stays inside one sentence of the quote",
     "SPAN_START_NOT_CLAUSE": "start the clause after a comma, colon, dash, bracket or at the quote start",
@@ -224,14 +239,15 @@ def expand_data(row, pts: dict[str, float], vis, fld: str) -> tuple[str, dict[st
 # ---- quote spans -------------------------------------------------------------------------------------------------
 def _locate(haystack: str, needle: str, words: frozenset[str]) -> tuple[int, int, str] | None | str:
     """Find needle in haystack (normalised, case-sensitive; the first letter may differ in case when the first token is
-    a letters-only dictionary word). Returns (start, end) in haystack chars, 'AMBIGUOUS', or None."""
+    a dictionary word, trailing punctuation aside). Returns (start, end) in haystack chars, 'AMBIGUOUS', or None."""
     nh, ih = norm(haystack)
     nn, _ = norm(needle)
     if not nn:
         return None
     cands = [nn]
-    first = nn.split(" ")[0]
-    if first.isalpha() and first.lower() in words:
+    first = re.match(r"([^\W\d_]*)[^\w\s]*$", nn.split(" ")[0])   # the word, then only trailing punctuation ("Dark,")
+    first = first.group(1) if first else ""
+    if first and known_word(first.lower(), frozenset(), words):   # same notion of a word as the free check
         cands.append(nn[0].swapcase() + nn[1:])
     for c in cands:
         k = nh.find(c)
@@ -271,6 +287,33 @@ def span_problems(quote: str, span: str, where: str, words: frozenset[str]) -> t
     if bad:
         probs.append(problem("SPAN_CHAR", where, repr(bad)))
     return probs, sub
+
+
+def paraphrase_problems(quote: str, span: str, where: str, ctx: "Ctx") -> list[str]:
+    """A fact said in other words stays true: every number in it (digits or number word) stands in the page quote, a
+    modifier the quote puts right before a number comes with it, and every other word is a known word."""
+    probs = []
+    strip = ".,;:!?()[]\"“”‘’'"
+    qtoks = [t.strip(strip) for t in quote.split()]
+    qwords = {w.lower() for w in WORD_RE.findall(quote)}
+    stoks = [t.strip(strip) for t in span.split()]
+    for j, tok in enumerate(stoks):
+        if any(c.isdigit() for c in tok):
+            if tok not in qtoks:
+                probs.append(problem("PARAPHRASE_NUMBER_NOT_IN_QUOTE", where, repr(tok)))
+                continue
+            k = qtoks.index(tok)
+            mod = qtoks[k - 1].lower() if k else ""
+            if mod in PRE_MOD and (j == 0 or stoks[j - 1].lower() != mod):
+                probs.append(problem("PARAPHRASE_DROPS_MODIFIER", where, f"{mod!r} before {tok}"))
+    for w in WORD_RE.findall(span.replace("-", " ")):
+        lw = w.lower().replace("’", "'")
+        if lemma_forms(lw) & NUMBER_WORDS:
+            if lw not in qwords:
+                probs.append(problem("PARAPHRASE_NUMBER_NOT_IN_QUOTE", where, repr(w)))
+        elif not known_word(lw, ctx.page_words, ctx.words) and lw not in qwords:
+            probs.append(problem("PARAPHRASE_WORD_UNKNOWN", where, repr(w)))
+    return probs
 
 
 def excerpt_problems(full: str, ex: str, where: str, words: frozenset[str]) -> tuple[list[str], str | None]:
@@ -338,6 +381,8 @@ class Expanded:
         s = script.model_copy(deep=True)
         g = self.surfaces
         s.title, s.hook_text, s.description = g["title"], g["hook_text"], g["description"]
+        if "ask" in g:
+            s.ask = g["ask"]
         s.tags = [g[f"tag[{k}]"] for k in range(len(script.tags))]
         for i, b in enumerate(s.beats, 1):
             b.text = g[f"beat[{i}].text"]
@@ -374,7 +419,7 @@ def _surface_kind(key: str) -> str:
             return k
     if key.startswith("tag["):
         return "tag"
-    return {"hook_text": "hook"}.get(key, key)
+    return {"hook_text": "hook", "ask": "hook"}.get(key, key)
 
 
 def _slot_is_dated(kind: str, exp: str, has_series: bool) -> bool:
@@ -386,7 +431,7 @@ def _slot_is_dated(kind: str, exp: str, has_series: bool) -> bool:
     if re.search(r"\b(?:1[5-9]|2[0-2])\d{2}s?\b", exp):
         return True
     for tok in WORD_RE.findall(exp):
-        if tok.lower() in MONTH_WORDS or tok in MONTH_CASED:
+        if tok.lower() in MONTH_WORDS or (tok in MONTH_CASED and _CASED_MONTH_DATED.search(exp)):
             return True
     return False
 
@@ -440,6 +485,18 @@ def _check_string(key: str, text: str, ctx: Ctx, ex: Expanded, *, own_visual=Non
             segs.append(("data", m.group(0), exp, (vid, fld, vis.series, offs)))
             continue
         qm = Q_RE.match(body)
+        if qm and typ == "p":   # a recorded take's own words for a fact (operator 2026-12-18)
+            fid, span = qm.groups()
+            quote = ctx.quotes.get(fid)
+            if quote is None:
+                probs.append(problem("PLACEHOLDER_UNKNOWN_ID", key, fid))
+                segs.append(("bad", m.group(0), "", None))
+                continue
+            probs += paraphrase_problems(quote, span, f"{key}:{fid}", ctx)
+            if kind == "narration" and spoken_out is not None:
+                spoken_out.setdefault(fid, []).append(span)
+            segs.append(("quote", m.group(0), span, (fid, "paraphrase")))
+            continue
         if not qm:
             probs.append(problem("PLACEHOLDER_SYNTAX", key, m.group(0)))
             segs.append(("bad", m.group(0), "", None))
@@ -501,6 +558,9 @@ def _check_string(key: str, text: str, ctx: Ctx, ex: Expanded, *, own_visual=Non
 
     # free text: characters, names with digits, dictionary, number words, quantities, months
     free = " ".join(s[2] for s in segs if s[0] == "free")
+    if kind in EMOJI_KINDS:
+        free = "".join(" " if is_emoji(c) else c for c in free)
+    free_raw = free
     allowed = TAG_CHARS if kind == "tag" else FREE_CHARS
     for nm in NAME_RE.finditer(free):
         tok = nm.group(0)
@@ -533,7 +593,7 @@ def _check_string(key: str, text: str, ctx: Ctx, ex: Expanded, *, own_visual=Non
                 probs.append(problem("FREE_NUMBER_WORD", key, "'one'"))
         if w in A_WORDS and any(lemma_forms(x) & QUANTITY_NOUNS for x in low[j + 1:j + 3]):
             probs.append(problem("FREE_QUANTITY", key, " ".join(toks[j:j + 3])))
-        if w in MONTH_WORDS or t in MONTH_CASED:
+        if w in MONTH_WORDS or (t in MONTH_CASED and _CASED_MONTH_DATED.search(free_raw)):
             probs.append(problem("FREE_DATE", key, repr(t)))
 
     # clauses around values (time words, negation, other products) and the series noun of each sentence
@@ -628,6 +688,24 @@ def _series_lines(script, ctx: Ctx, channel) -> list[str]:
     return lines
 
 
+def source_lines(facts: list[dict]) -> list[str]:
+    """The description's Sources lines: one per page, its verbatim quotes in script order, so many ladder rungs that
+    quote one page do not repeat its URL. A page with one quote gives the same line as before ladder v2."""
+    by_url: dict[str, list[str]] = {}
+    for f in facts:
+        by_url.setdefault(f["url"], []).append(f'"{f["page_quote"]}"')
+    return [f"- {' / '.join(qs)} {url}" for url, qs in by_url.items()]
+
+
+def facts_used(script) -> set[str]:
+    """Ids of the facts some surface quotes ({q:id|...}), plus every fact a ladder rung draws its figure from: a
+    shown-only rung puts that figure on screen without the voice quoting it."""
+    used = {m.group(2).split("|", 1)[0] for m in PH_RE.finditer(script.model_dump_json(exclude={"facts"}))
+            if m.group(1) in ("q", "p")}
+    lad = getattr(script, "ladder", None)
+    return used | ({r.fact for r in lad.rungs} if lad is not None else set())
+
+
 def expand(script, channel, *, series: dict[str, list[tuple[str, float]]], series_sha: dict[str, str],
            pages: dict[str, Page], words: frozenset[str] | None = None, accessed: str = "") -> tuple[Expanded, list[str]]:
     """Expand every surface and check every rule. `pages` maps each fact URL to its fetched (or stored) Page;
@@ -698,6 +776,8 @@ def expand(script, channel, *, series: dict[str, list[tuple[str, float]]], serie
     probs += _check_string("title", script.title, ctx, ex)
     probs += _check_string("hook_text", script.hook_text, ctx, ex, spoken=spoken[0])
     probs += _check_string("description", script.description, ctx, ex)
+    if script.ask is not None:
+        probs += _check_string("ask", script.ask, ctx, ex)
     for k, t in enumerate(script.tags):
         probs += _check_string(f"tag[{k}]", t, ctx, ex)
     for i, b in enumerate(script.beats, 1):
@@ -736,12 +816,11 @@ def expand(script, channel, *, series: dict[str, list[tuple[str, float]]], serie
         probs.append(problem("HOOK_LEN", "hook_text", str(len(ex.surfaces["hook_text"]))))
 
     # every fact below becomes a 'Sources:' line, so a quote no surface uses would be published out of context
-    used = {m.group(2).split("|", 1)[0] for m in PH_RE.finditer(script.model_dump_json(exclude={"facts"}))
-            if m.group(1) == "q"}
+    used = facts_used(script)
     probs += [problem("FACT_UNUSED", f"fact[{f.id}]") for f in script.facts if f.id not in used]
 
     # the description the CLI publishes: the writer's text, then source and data lines written by the CLI
-    src =[f"- \"{f['page_quote']}\" {f['url']}" for f in ex.facts]
+    src = source_lines(ex.facts)
     data = _series_lines(script, ctx, channel) if channel.kind == "original" else []
     agencies = []
     for f in ex.facts:
@@ -753,6 +832,10 @@ def expand(script, channel, *, series: dict[str, list[tuple[str, float]]], serie
     from .script import MAX_DESC_BYTES
 
     budget = len(ex.surfaces["description"].encode("utf-8")) + sum(len((x + "\n").encode("utf-8")) for x in src + data)
+    if getattr(script, "ladder", None):     # a real galaxy map's credit line goes in the footer too
+        from .ladder import load_map
+        maps = {r.map for r in script.ladder.rungs if getattr(r, "map", None) and load_map(r.map)}
+        budget += sum(len(load_map(m)["credit"].encode("utf-8")) + 2 for m in maps)
     if budget + 700 > MAX_DESC_BYTES:
         probs.append(problem("DESCRIPTION_TOO_LONG", "description", f"about {budget + 700} bytes"))
     return ex, probs

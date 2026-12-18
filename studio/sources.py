@@ -21,7 +21,12 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS source_pages(
   body_sha256 TEXT NOT NULL, body BLOB NOT NULL, fetched_at TEXT NOT NULL)"""
 
 DROP_TAGS = {"script", "style", "noscript", "template", "svg", "nav", "header", "footer", "aside", "form", "table",
-             "button", "select", "iframe", "head"}
+             "button", "select", "iframe", "head", "annotation", "annotation-xml"}   # MathML's hidden source text
+# a <sup>/<sub> holding only a signed whole number is a power or index the page means: written as the reader sees it
+# (10⁻³³); anything else in a script stays fenced by SUP_OPEN/SUP_CLOSE and refused
+_SCRIPT_NUM = re.compile(r"\s*([-−–‐+]?)\s*(\d+)\s*")
+_TO_SUP = str.maketrans("0123456789-+", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺")
+_TO_SUB = str.maketrans("0123456789-+", "₀₁₂₃₄₅₆₇₈₉₋₊")
 CHROME_RE = re.compile(r"nav|menu|breadcrumb|related|teaser|footer|header|sidebar|share|social|promo|newsletter|"
                        r"subscribe|skip|cookie", re.IGNORECASE)
 BLOCK_TAGS = {"p", "li", "blockquote", "figcaption", "dd", "dt"}
@@ -51,6 +56,12 @@ class Page:
     extractor_version: str = EXTRACTOR_VERSION
 
 
+def _role_words(value: str) -> str:
+    """Drop 'has-X' words ('has-header-image', 'gutter-lock--has-sidebar'): they say what a box contains, not what
+    it is, and dropped whole articles twice (NASA 2026-12-04, CfA 2026-12-17)."""
+    return " ".join(re.sub(r"(?:^|--)has-.*$", "", w) for w in value.split())
+
+
 class _Blocks(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -61,6 +72,27 @@ class _Blocks(HTMLParser):
         self.has_main = False
         self.in_main = 0
         self.main_blocks: list[str] = []
+        self.scripts: list[tuple[int, str, int]] = []   # open <sup>/<sub>: (index of SUP_OPEN in cur, kind, depth)
+        self.mscripts: list[list] = []                  # open MathML <msup>/<msub>: [depth, children seen, kind]
+
+    def _open_script(self, kind: str) -> None:
+        self.cur.append(SUP_OPEN)
+        self.scripts.append((len(self.cur) - 1, kind, len(self.stack)))
+
+    def _close_scripts(self) -> None:
+        """Close every script opened deeper than the stack now is: digits become ⁻³³ / ₂, anything else is fenced."""
+        while self.scripts and self.scripts[-1][2] > len(self.stack):
+            at, kind, _ = self.scripts.pop()
+            if self.cur is None or at >= len(self.cur) or self.cur[at] != SUP_OPEN:
+                continue        # its block was already flushed
+            m = _SCRIPT_NUM.fullmatch(html.unescape("".join(self.cur[at + 1:])))
+            if m:
+                sign = "-" if m.group(1) in "-−–‐" and m.group(1) else m.group(1)
+                self.cur[at:] = [(sign + m.group(2)).translate(_TO_SUP if kind == "sup" else _TO_SUB)]
+            else:
+                self.cur.append(SUP_CLOSE)
+        while self.mscripts and self.mscripts[-1][0] > len(self.stack):
+            self.mscripts.pop()
 
     def _dropped(self) -> bool:
         return any(d for _, d in self.stack)
@@ -74,7 +106,7 @@ class _Blocks(HTMLParser):
         # page-level containers carry page-wide classes ('has-header-image' on <body> dropped a whole NASA page,
         # measured 2026-12-04); chrome is judged on the elements inside them
         chrome = tag not in ("html", "body", "main", "article") and any(
-            CHROME_RE.search(a.get(k) or "") for k in ("class", "id", "role"))
+            CHROME_RE.search(_role_words(a.get(k) or "")) for k in ("class", "id", "role"))
         dropped = tag in DROP_TAGS or chrome
         self.stack.append((tag, dropped))
         if tag in ("main", "article") and not self._dropped():
@@ -88,7 +120,14 @@ class _Blocks(HTMLParser):
             self.cur = []
             self.depth_block = len(self.stack)
         elif tag in ("sup", "sub") and self.cur is not None:
-            self.cur.append(SUP_OPEN)
+            self._open_script(tag)
+        elif self.cur is not None and self.mscripts and len(self.stack) == self.mscripts[-1][0] + 1:
+            ms = self.mscripts[-1]      # a direct child of <msup>/<msub>: the second one is the script
+            ms[1] += 1
+            if ms[1] == 2:
+                self._open_script(ms[2])
+        if tag in ("msup", "msub") and self.cur is not None:
+            self.mscripts.append([len(self.stack), 0, "sup" if tag == "msup" else "sub"])
 
     def handle_endtag(self, tag):
         if tag in VOID_TAGS:
@@ -96,11 +135,9 @@ class _Blocks(HTMLParser):
         # pop to the matching tag (HTML in the wild is not always well nested)
         for k in range(len(self.stack) - 1, -1, -1):
             if self.stack[k][0] == tag:
-                was_dropped = self._dropped()
                 popped = self.stack[k:]
                 del self.stack[k:]
-                if tag in ("sup", "sub") and self.cur is not None and not was_dropped:
-                    self.cur.append(SUP_CLOSE)
+                self._close_scripts()
                 if any(t in ("main", "article") and not d for t, d in popped):
                     self.in_main = max(0, self.in_main - 1)
                 if self.cur is not None and len(self.stack) < self.depth_block:

@@ -1,0 +1,148 @@
+{
+  "schema_version": "studio.script.v2",
+  "channel": "mode_b",
+  "duration_mode": "deep_70s",
+  "ending_arm": "loop",
+  "topic_key": "atom-sized-black-hole-kills-star",
+  "title": "A Black Hole the Size of an Atom Could Kill a Star",
+  "hook_text": "No bigger than an atom",
+  "idea": {
+    "lens": "swap",
+    "levers": [
+      "prediction_error",
+      "human_scale",
+      "threat"
+    ],
+    "viewer": "curious adults who like big-scale space surprises",
+    "promise": "something the size of an atom destroying a whole star",
+    "payoff": "a black hole from the early universe, trapped in a star, either blows it apart within minutes or eats it quietly",
+    "openings": [
+      {
+        "lens": "swap",
+        "text": "Something the size of an atom could kill a star."
+      },
+      {
+        "lens": "detective",
+        "text": "What could hide inside a star and blow it apart within minutes?"
+      },
+      {
+        "lens": "wrong_belief",
+        "text": "You would think nothing that small could hurt a star."
+      },
+      {
+        "lens": "your_body",
+        "text": "Picture an asteroid squeezed smaller than a single atom."
+      },
+      {
+        "lens": "hidden_motion",
+        "text": "Right now a black hole could be sinking through a star like our Sun."
+      }
+    ],
+    "chosen": 0
+  },
+  "beats": [
+    {
+      "role": "hook",
+      "footage": "star close up",
+      "text": "Something the size of an atom could kill a star.",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_Fast push-in to_2026-12-17T01_47_05.mp4"
+    },
+    {
+      "role": "setup",
+      "footage": "black hole animation",
+      "text": "It's a black hole with the mass of an asteroid, left over from the first moments of the universe.",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_Slow steady pus_2026-12-17T01_47_34.mp4"
+    },
+    {
+      "role": "setup",
+      "footage": "dark matter",
+      "text": "Black holes like it {q:f_dm|remain viable dark matter candidates and can be captured by stars}. None has been found yet."
+    },
+    {
+      "role": "twist",
+      "footage": "bright streak through star",
+      "text": "But a star can't catch it alone. It needs a planet or another star to sling it into a trapped orbit."
+    },
+    {
+      "role": "escalation",
+      "footage": "bright streak through star",
+      "text": "Did you catch it? That streak was the black hole passing through.",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_Fast push-in to_2026-12-17T01_47_05.mp4"
+    },
+    {
+      "role": "mechanism",
+      "footage": "star interior",
+      "text": "Once caught, {q:f_core|it migrates to the stellar core}.",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_Slow orbit arou_2026-12-17T01_47_38.mp4"
+    },
+    {
+      "role": "escalation",
+      "footage": "star core",
+      "text": "There it feeds slowly, with gas falling in from every side, and it keeps growing."
+    },
+    {
+      "role": "escalation",
+      "footage": "rotating star",
+      "text": "Then the star's fate splits. If the star spins fast enough, the gas swirls into a disk.",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_The accretion d_2026-12-17T01_46_52.mp4"
+    },
+    {
+      "role": "climax",
+      "footage": "black hole jet",
+      "text": "Jets and winds burst out, and {q:f_min|the star will unbind and explode within minutes after disk formation}.",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_Sudden violent _2026-12-17T01_46_58.mp4"
+    },
+    {
+      "role": "payoff",
+      "footage": "star fading",
+      "text": "If no disk forms, the black hole eats the star quietly instead, from the inside out."
+    },
+    {
+      "role": "payoff",
+      "footage": "tidal disruption flare",
+      "text": "An explosion would flash blue and ultraviolet, then leave a {q:f_glow|radio afterglow} that telescopes could follow."
+    },
+    {
+      "role": "payoff",
+      "footage": "star field",
+      "text": "The clue would be a Sun-like star blowing up without the usual supernova signs."
+    },
+    {
+      "role": "loop",
+      "footage": "star close up",
+      "text": "So keep watching the sky, because…",
+      "clip": "C:\\Users\\ochak\\OneDrive\\applications\\Работен плот\\rendersvoice\\ElevenLabs_video_seedance-2-5_Locked-off nigh_2026-12-17T01_46_32.mp4"
+    }
+  ],
+  "facts": [
+    {
+      "id": "f_dm",
+      "source_url": "https://arxiv.org/html/2606.02700v2",
+      "quote": "Primordial black holes (PBHs) in the asteroid mass window (10¹⁷–10²³​g) remain viable dark matter candidates and can be captured by stars."
+    },
+    {
+      "id": "f_core",
+      "source_url": "https://arxiv.org/html/2606.02700v2",
+      "quote": "Once a PBH is captured, it migrates to the stellar core, where it accretes from the surrounding material and influences the host star’s evolution in ways that are inaccessible in diffuse environments."
+    },
+    {
+      "id": "f_min",
+      "source_url": "https://arxiv.org/html/2606.02700v2",
+      "quote": "This implies that, in the absence of a sustained, steady jet that triggers an earlier explosion, the star will unbind and explode within minutes after disk formation."
+    },
+    {
+      "id": "f_glow",
+      "source_url": "https://arxiv.org/html/2606.02700v2",
+      "quote": "The resulting transients may include a ∼day-long UV/blue signal, radio afterglow, and, if the jet escapes, an X-ray-flash/low-luminosity gamma-ray-burst (XRF/llGRB) signal."
+    }
+  ],
+  "description": "A black hole about the size of an atom, carrying an asteroid's mass, could get trapped inside a star like our Sun. If a disk forms around it, {q:f_min|the star will unbind and explode within minutes after disk formation}. If not, it eats the star quietly. This is a prediction from computer simulations by Gottlieb, Cantiello, Norton, Van Tilburg and Kleban in The Astrophysical Journal. No such black hole has been found yet, and our Sun is not in danger: a star alone cannot capture it.",
+  "tags": [
+    "space",
+    "black hole",
+    "primordial black hole",
+    "dark matter",
+    "astrophysics",
+    "star"
+  ]
+}

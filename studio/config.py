@@ -101,6 +101,7 @@ class Channel(BaseModel):
     schedule_peak_hour_utc: int | None = Field(default=None, ge=0, le=23)
     append_hashtags: bool = False
     hashtags: list[str] = Field(default_factory=list, max_length=5)
+    tags: list[str] = Field(default_factory=list, max_length=5)   # added to every upload's own tags (operator)
     notify_subscribers: bool = True
     original_v2_hook: bool = False
     caption_mode: Literal["verbatim", "signaling"] = "verbatim"

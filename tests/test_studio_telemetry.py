@@ -157,6 +157,11 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(v["views_data"], 162)
         self.assertIsNone(v["views_analytics"])
         self.assertEqual(v["status"], "PENDING_ANALYTICS")
+        # the lag belongs to the Analytics API, not to the video: say so, and when to expect rows (operator,
+        # 2026-12-17: Studio showed 70% stayed while this said 'pending')
+        self.assertIn("Analytics API", v["pending_reason"])
+        self.assertIn("YouTube Studio", v["pending_reason"])
+        self.assertEqual(v["analytics_expected_after"], "2026-12-14T20:00:00Z")
 
         rows = self.ledger.latest_telemetry_snapshots("mode_b")
         self.assertEqual(len(rows), 1)

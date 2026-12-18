@@ -34,6 +34,15 @@ class WriterRules(unittest.TestCase):
         self.assertIn("14 words", p)
         self.assertNotIn("open momentum", p)
 
+    def test_writer_prompt_carries_the_title_style(self):
+        # operator 2026-12-18: curiosity, short familiar words, a little slang, 1-2 emojis, no dashes, never a lie
+        pack = writer.FactPack(topic_key="pulsar", topic_query="pulsar", pillar_id="p", visual_mode="footage",
+                               footage_query="pulsar", facts=[], pages={})
+        p = writer._writer_prompt(pack, SLOT, 0, [], budget=(150, 170), hook_chars=24)
+        for piece in ("TITLE", "curiosity", "slang", "1-2 emojis", "no dashes", "the video shows", '"music_mood"',
+                      "cosmic|mystery|tension|wonder"):
+            self.assertIn(piece, p)
+
     def test_the_budget_comes_from_the_channels_own_70s_scripts(self):
         from studio.config import channel
         lo, hi = writer.word_budget_for(channel("mode_b"), "mode_b", SLOT["roles_template"], None)

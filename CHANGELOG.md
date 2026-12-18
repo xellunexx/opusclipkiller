@@ -2,6 +2,673 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the first shot no longer fetches 27 frames per clip before the model looks
+
+- Operator, 2026-12-18 ("Да, направи ги"): the "hostile worlds" renders were at beat 2 of 11 after 34 min. The first
+  shot alone cost 1,145 s for 3 model questions (1,188 s the day before, the same work): for every candidate clip,
+  `opening_start` fetched 9 starts x 3 frames = 27 remote frames one at a time before the frame gate was asked, and 8
+  clips in a row were then refused (diagrams with text, people, logos). Those fetches were not in the cost line.
+- **`studio/footage.py`:**
+  - `pick_for_beat`: an opening clip is first probed by the frame gate at the middle of its usable window; a refused
+    clip is skipped unscored (`probe refused ...`). Cost: a clip refused at its middle but clean elsewhere is no longer
+    tried as the opening.
+  - `opening_start`: its frames are fetched `GRAB_WORKERS` (4) at a time and counted in `STATS["fetched"]`; with
+    `cache_dir` (the render's cache) a clip's scores are kept in `opening_scores/`, so a second render of it fetches
+    nothing. A candidate whose fetch failed is not remembered.
+- Not changed: an empty model answer (`JSONDecodeError`) still counts as a refusal, with no retry.
+- Tests: `tests/test_studio_opening_cost.py` (3 tests; all failed before the change).
+
+## 2026-12-18: every Short may end on a question that turns a watcher into a voter
+
+- Operator, 2026-12-18 ("Да, направи го"): a hook that asks where to explore next, but catchy and smart, so a passive
+  viewer becomes an active one; a standing strategy for every future Short.
+- **`Script.ask`** (`studio/script.py`): a short question with two real next topics. The evidence gate checks it like
+  the hook (`studio/evidence.py`; emojis allowed, numbers only in chips); `studio check` measures that it fits the
+  hook band (`ASK_TOO_TALL`, ...).
+- **On screen** (`studio/assemble.py` `build_ass`, `ASK_SEC` = 4 s): the top banner for the last 4 s of narration.
+- **On upload** (`studio/publish.py`): the description's first line, and the channel's first comment
+  (`youtube.ChannelAPI.insert_comment`, commentThreads.insert, 50 units). A refused comment is reported
+  (`ask_comment_error`) and the upload stands. Pinning the comment stays by hand.
+- **Writer rule 9** (`studio/writer.py`): one spoken line in Act 2 that asks the viewer to commit to a pick or a guess a
+  later beat settles, and an `ask` that offers two ready choices, never an open "what next?".
+- The three "hostile worlds" scripts got a pick line before the "none of them has air" twist, and the ask "Next: iron
+  rain or black as coal? 👇" (NASA: WASP-79b's forecast includes iron rain; TrES-2b is less reflective than coal).
+- Tests: `tests/test_studio_ask.py` (7 tests; all failed or errored before the change).
+
+## 2026-12-18: a new version of a topic still held private may be uploaded
+
+- Operator, 2026-12-18 ("Да, разреши го"): the magician Zoom Out with the moving opening was refused at upload,
+  `TOPIC_ALREADY_UPLOADED`, because its first version (0VRzju8B74c) holds the topic as PRIVATE_HOLD.
+- **`studio/publish.py` `publish_render`:** with `force` and `hold` together, earlier uploads of the topic in
+  PRIVATE_HOLD no longer refuse it. A topic with any upload in another status (public, scheduled, soaking) stays
+  refused, and so does every publish without both flags; `studio auto` never passes `force`.
+- Tests: `tests/test_studio_publish.py` (2 tests; the one for the allowed case failed before the change).
+
+## 2026-12-18: a shot's picture search has a time budget
+
+- Operator, 2026-12-18 ("Да, спри го"): the "hostile worlds" render ran 3.5 h and reached beat 5 of 11. One shot of
+  beat 4 ('Venus surface') took 5,315 s: 728 model questions, 3,032 frames fetched, 23 search passes. When nothing fit
+  the line, the picker walked every other query of the Short, each record's frames judged by the model, before it
+  settled for the safe shot it had already judged in the first minute.
+- **`studio/footage.py`:** `_pick_shot` now runs the old cascade (`_cascade`) inside a budget. Past
+  `SHOT_BUDGET_SEC` (240 s), with a safe shot of its own already judged (kept by `pick_for_beat` in `reserve`), it
+  stops and uses that shot (logged `out of time ... NO MATCH for the line`). With no safe shot at all, the search ends
+  at `SHOT_HARD_CAP_SEC` (1,800 s; the slowest good shot of that render took 1,188 s). `pick_for_beat(stop=...)` stops
+  judging frames mid-search when the budget runs out.
+- Tests: `tests/test_studio_shot_budget.py` (3 tests, all failed before the change).
+
+## 2026-12-18: a ladder may open moving; a caption line stays until the next one
+
+- Operator, 2026-12-18 ("Да, направи я"), on the magician Zoom Out (0VRzju8B74c, private): the first 10 s showed a
+  still Earth while the voice set up the trick, and "COPPERFIELD?" was on screen for 0.1 s.
+- **`ladder.opening: "drift"`** (`studio/script.py`, `studio/ladder.py` `Step.drift`, `Timeline.drift`,
+  `Painter`): the camera opens on rung 1 at `DRIFT_CLOSE` (0.55) of its width and pulls back at a steady pace
+  (`"lin"` move) until rung 1's number is spoken, landing on its usual framing. Too little time before that number is
+  `LADDER_NO_ROOM_FOR_DRIFT`. Ladders without it keep a byte-identical timeline.
+- **Caption hold** (`studio/assemble.py` `build_ass`, `CAPTION_HOLD_SEC` = 0.8): a caption line's last word stays on
+  screen until the next line starts, for at most 0.8 s after the word's end. The forced aligner had ended
+  "Copperfield?" at 2.72 s while the next line began at 3.46 s. For every render.
+- Tests: `tests/test_studio_drift_and_caption_hold.py` (4 tests; 3 failed before the change, the 4th guards the old
+  timeline).
+
+## 2026-12-18: a recorded voice take, facts said in the take's own words
+
+- Operator, 2026-12-18 ("Да, направи ги"): render the magician Zoom Out with his ElevenLabs take 15.1 as recorded.
+  Three things stopped it: the render could only synthesize, the take says four facts in other words than the NASA
+  quote ("11 times wider", "1.3 million Earths to fill it", ...), and "Houdini"/"Copperfield" had no cited page.
+- **`voice_take`** (`studio/script.py`, `studio/cli.py` `_voice_step`): a script may name a recorded narration; the
+  render converts it to `vo.wav` as it is (no synthesis, no dead-air cut, no voice cache) and still measures its
+  length and voice audit. A missing file is the problem `VOICE_TAKE_MISSING`, not a crash. It also writes
+  `narration.txt` (the script's words), which the captions align the take to; the first test render died without it.
+- **`{p:<fact id>|<words>}`** (`studio/evidence.py` `paraphrase_problems`, `PH_RE`, `facts_used`): a fact in the
+  narrator's own words. Every number in it (digits or a number word) must stand in the fact's page quote; a modifier
+  the quote puts right before a number ('approximately', 'than', 'up to') must come with it; every other word must
+  be a dictionary word or a word of a cited page. Refusals: `PARAPHRASE_NUMBER_NOT_IN_QUOTE`,
+  `PARAPHRASE_DROPS_MODIFIER`, `PARAPHRASE_WORD_UNKNOWN`. It counts as using its fact. For every script.
+- **Sources** (`studio/channels.yaml`, mode_b): `culturenow.org` (Houdini's elephant, 1918) and `gothamist.com`
+  (Copperfield's Statue of Liberty). loc.gov and guinnessworldrecords.com were tried first: loc.gov answers 403 or
+  hides its text in a `main_menu` container the extractor drops as chrome; Guinness writes its record sentence
+  straight into a `<div>`, which the extractor never reads. Letting a bare `<div>` open a block was tried and
+  measured on all 284 stored pages: no old block changed, but 1,789 blocks appeared on 249 pages, among them page
+  chrome ("Share Details Last Updated ..."). That would make chrome quotable everywhere, so it was not kept.
+- Tests: `tests/test_studio_paraphrase_take.py` (8 tests; all failed before the change).
+
+## 2026-12-18: `studio check` counts the pictures each footage query can find
+
+- A test render of the "hostile worlds" male version spent 2 h on 4 of 11 beats: 'Venera 13' had 0 cleared NASA
+  records and 'HD 189733b' 2, so the render downloaded and frame-judged 264 refused candidates from neighbouring
+  queries (people, Greenland, partner art). Nothing before the render looked at whether pictures exist.
+- **`studio check`** (`studio/footage.py` `picture_supply`, `scarcity_advice`; called in `cli.cmd_check`): for each
+  footage query, counts the records whose rights metadata clears (the render's own `assess_nasa_record` /
+  `assess_svs_record`, no download, no frame check). Fewer than 4 → advice `PICTURES_SCARCE:footage '<q>':<n> ...`;
+  a failed search → `PICTURES_NOT_MEASURED` (never a guess). Advice only, never a refusal.
+- Measured on the three planet scripts: it named every slow query ('Venera 13' 0, 'HD 189733b' 2, 'Venera surface'
+  2, 'astronaut Earth' 3, 'super Earth illustration' 1, 'bacteria microscope' 2). They were swapped for queries with
+  25-35 cleared records ('Venus surface', 'hot Jupiter', 'astronaut spacewalk Earth', 'super Earth', 'microbes');
+  the check then shows none.
+- Test: `tests/test_studio_picture_supply.py` (4 tests, failed before the change).
+
+## 2026-12-18: a script may name its narrator; a quote may start lower-cased before a comma
+
+- Operator, 2026-12-18 ("hostile worlds" contest): a 90 s female version and a 75 s male version, ready without
+  waiting for his decisions.
+- **Voice per script** (`studio/script.py` `voice`, `studio/cli.py` `script_voice`): a script may set `"voice"`
+  (e.g. `af_heart`); without it the channel voice speaks, as before. Both the voice step and its log line use it.
+  Test: `tests/test_studio_script_voice.py` (failed before, passes now).
+- **Gate fix** (`studio/evidence.py` `_locate`): a chip may lower-case the quote's first word when that word is
+  followed by punctuation (`{q|dark, cold, ...}` from "Dark, cold, ..."). Before, the token `Dark,` was not
+  letters-only, so the span was refused (SPAN_NOT_IN_QUOTE), and two contest pairs had to reword. Names with digits
+  still keep their case. Tests: `SpanCase.test_first_word_followed_by_a_comma_may_be_lower_cased` (red→green),
+  `test_a_name_with_digits_still_keeps_its_case`.
+- Render scripts: `studio_data/scripts/mode_b/2026-12-18-hostile-worlds-{75s-male,90s-female-ranked,90s-female-tour}.json`
+  (contest winners C, B and third D). Picture queries with no NASA result were swapped for ones that have results:
+  Kepler-78b → "lava planet", the glass-rain beat → "HD 189733b".
+
+## 2026-12-18: packaging: playful titles, thumbnails, emojis, music with a mood
+
+- Operator, 2026-12-18: keep our voiced 65–74 s template; take the recipe from big channels, not their content.
+  Titles that provoke curiosity, short familiar words, a little slang, emojis, no dashes; a thumbnail; music.
+  Design: `docs/superpowers/specs/2026-12-18-packaging-title-thumbnail-music-design.md` (approved).
+- **Titles** (`studio/publish.py` `lint_title`, `studio/writer.py`): new advice, never a refusal: `dash`, `no_emoji`,
+  `too_many_emoji` (more than 2), `long_words` (12+ letters). "insane" and "crazy" left the vague-words list (slang
+  is wanted). The writer prompt gets a TITLE rule. Measured: `lint_title("This crazy star is lying to you 💀")` is ok.
+- **Emojis** (`studio/evidence.py` `is_emoji`, `EMOJI_KINDS`): allowed in the title, the hook text and the
+  description; still refused (`FREE_CHAR`) in spoken lines, labels, cards, marks and tags (the voice would read
+  them). Ruling: the design said "no emoji in text libass draws until it has an emoji font"; measured, libass draws
+  them as white glyphs, not empty boxes, so the hook text may carry them (white). Colour is only in the thumbnail.
+- **Thumbnail** (`studio/thumbnail.py`, new): every render writes `thumbnail.jpg` (1080×1920 JPEG, under 2 MB) from
+  the clean picture (`video_noaudio.mp4`, no burned hook or captions) with the title on it, emojis in colour,
+  drawn by the headless Chrome hyperframes already downloads; nothing in the bottom fifth (YouTube's overlay).
+  A failure is recorded in the receipt (`thumbnail`), never fatal. `publish` sends it with `thumbnails.set`
+  (50 units) after the upload; a refusal is logged as `thumbnail_error` and the upload stands.
+  `studio thumbnail --render <id> [--title ...] [--upload]` remakes it without a re-render and can send it to the
+  video already uploaded. Whether YouTube takes a custom thumbnail for our Shorts is not measured yet.
+- **Music with a mood** (`studio/script.py`, `studio/audio.py`, `studio/mixer.py`, `studio/cli.py`):
+  - a script may set `music_mood`: `cosmic`, `mystery`, `tension` or `wonder` (the writer is told to pick one);
+    none = the channel's mood; a mood with no bed falls back to the channel's, with advice in the log.
+  - a bed may serve a second mood (`also:` in `music_library.yaml`). Ruling: no new beds were synthesized; the pack
+    already had "Cosmic Tension Pulse" and "Cosmic Wonder Drift", which now also answer `tension` and `wonder` and
+    stay in `cosmic` (the cosmic rotation keeps its 4 beds). Real music still comes only from the YouTube Audio
+    Library, added by the operator.
+  - the lift: the bed rises 6 dB before the first word and in gaps of 0.6 s or more (150 ms fades), before the
+    duck, so under the voice nothing changes. Measured on the wall render's voice and bed: under the voice
+    −35.7 → −35.7 dB, in pauses −32.3 → −30.8 dB (6 lifted gaps, 4.2 s).
+- Tests: `tests/test_studio_thumbnail.py`, `tests/test_studio_music_mood.py` (new); new cases in
+  `test_studio_evidence_v3.py` (E1–E4), `test_studio_upgrades.py`, `test_studio_publish.py`,
+  `test_studio_writer_rules.py`. Each was seen failing first.
+
+## 2026-12-18: silent Shorts (`"silent": true`): no voice, a count, music and on-screen text
+
+- Operator, 2026-12-18, after "Earth Fits 50 Moons Inside" (20.4M views, 23 s, no voice, a counter and music).
+- **A script can be silent** (`studio/script.py`). The narration is still synthesized, but only as the clock the
+  pictures run on. It is never heard.
+  - `mixer.master_mix(mute_voice=True)`: the voice keeps its length but is silent, so it neither sounds nor ducks
+    the bed. Measured: voice-to-mix correlation −0.0007 on the silent render, 0.93 on a normal one.
+  - `studio render`: no spoken-word captions, no caption track (`captions.srt` is not written, so `publish` uploads
+    none), the voice entry is marked `muted`, and the receipt says `"silent": true`.
+  - Checks that only make sense for a heard voice are skipped for a silent Short: the voice's pace and presence,
+    silent words, caption parity and gaps, and `HOOK_SPEECH_MASKED`.
+  - **The count runs through all the still time before its number** (`ladder.build_timeline(long_count=True)`).
+    The first silent render showed why: a 1.6 s count and the Sun standing still for about 7 s over unheard words.
+- **`--test` also lets a ladder of 2 jumps through** (`LADDER_TOO_SHORT` is a format guess). Found on the first
+  silent render: `ladder.resolve` dropped every rung when any problem was listed, so the render fell back to
+  footage. A ladder whose only problems are format guesses now keeps its rungs.
+- First test script: `studio_data/scripts/mode_b/2026-12-18-silent-earths-fill-the-sun.json` (4 rungs, the NASA
+  quotes of the Zoom Out Short). Render `mode_b-silent-earths-fill-the-sun-20261218T031242Z`: QC passed, 23.1 s,
+  −14.1 LUFS; the count ran 1.6 s (fixed above).
+- Not done: the count's tick sound is still 1.6 s long, so a longer count plays it only at its end. The music is
+  the channel's library bed, not a trending sound (that is added by hand in YouTube, if at all).
+- Tests: `tests/test_studio_silent.py` (4, each seen failing first). `tests/test_studio_ladder.py`'s wiring test
+  now looks for the call without its closing bracket.
+
+## 2026-12-18: `--test`: a test render may break our guesses about the feed
+
+- **New flag `--test` on `studio check` and `studio render`** (`studio/gate.py`, `studio/cli.py`, `studio/qc.py`).
+  - Operator, 2026-12-18: rules that are only our guess about what the feed's sieve rewards must not stop a test, so
+    the guess itself can be tested on YouTube.
+  - `gate.FEED_GUESS_CODES`: DURATION_MODE, LOOP_FRAGMENT, NARRATION_LENGTH, NARRATION_MEASURED, VISUAL_HOLD,
+    SHOT_TOO_LONG, LADDER_HOLD, LADDER_MOTION_FREEZE. With `--test` each becomes advice marked `TEST_BYPASS:`.
+  - QC's length limit becomes YouTube's own (180 s, `qc.SHORTS_PLATFORM_MAX_SEC`).
+  - Still refused: truth (quotes, sources, figures), the expansion guard, flash safety, captions and voice that do
+    not match the words, text off screen or overlapping, footage that does not match the words, broken files.
+  - The receipt records `"test": {"bypassed": [...]}`, so a test render is always marked.
+  - `main`'s parser is now `build_parser()` so the flags can be tested.
+- **Measured:** the 2026-12-14 Zoom Out script, refused today with DURATION_MODE and LOOP_FRAGMENT, passes
+  `studio check --test` (exit 0; both codes listed as `TEST_BYPASS`).
+- Tests: `tests/test_studio_taste_advice.py` (+3). The two gate tests fail with the old `split()` (re-proved by reverting it); the parser test was not run red.
+
+## 2026-12-17: scale ladder v2 (Planck length → largest structures), in progress
+
+Plan: `docs/superpowers/plans/2026-12-17-scale-ladder-v2.md`. Spec: `docs/superpowers/specs/2026-12-17-scale-ladder-v2-design.md`.
+Regression guard: `tests/fixtures/ladder_v2/baseline.json` (taken from the unchanged `studio/ladder.py` at HEAD) holds
+the shipped zoom-out and voyager-1-light-day-wall scenes, timelines and cues. Every task must leave them identical.
+
+- **Figures in scientific notation and physical units** (`studio/ladder.py`).
+  - `parse_figure` reads quotes such as "1.6 × 10^-35 meters", "1.6 x 10-35 m", "1.6 × 10⁻³⁵ meters" and the U+2212
+    minus. `Figure.number` keeps the quoted text for display.
+  - New `UNIT_KM` turns m, cm, mm, µm, nm, fm, inch, foot, yard, mile, AU (IAU 2012), light-year and parsec into km.
+    These are definitions, not per-video values.
+  - A unit in the table needs no ruler rung; a ruler that `defines` the same unit still wins. So old ladders size
+    exactly as before (baseline identical).
+  - `test_a_unit_no_ruler_defined_is_refused` now uses a unit outside the table (furlongs).
+  - Tests: `tests/test_studio_ladder_v2.py` (7 new). Ladder, v2 and hf suites: 74 OK.
+- **Rung and Ladder model** (`studio/script.py`).
+  - New rung kind `structure` (a length drawn as an arc or wall). New `draw` values: `grid` (the Planck card) and the
+    silhouettes in `SILHOUETTES` (ant, dog, baby, adult, elephant, truck, whale, ship).
+  - `Ladder.rungs` max 20 (was 12); `Script.facts` max 24 (was 16).
+  - `Ladder.opening: "dive"`: the camera pushes in through a drawn atom onto rung 1, which must be the grid card with an
+    `on` word.
+  - `Rung.inset`: a NASA id shown during a structure's or galaxy's story; refused on other kinds.
+  - Ladder, v2, hf, publish and evidence suites: 148 OK; baseline identical.
+- **Shown, not spoken** (`studio/ladder.py: resolve`, `studio/evidence.py: facts_used`).
+  - A rung whose figure the voice never says, but which has an `on` word, is shown only. The zoom lands on the first
+    `on` word after the rung above, and the figure appears on screen there (`Step.shown_only`).
+  - The figure must still be a verbatim piece of the fetched quote.
+  - A figure that is spoken out of order keeps the old errors. A missing `on` keeps `LADDER_FIGURE_NOT_SPOKEN`.
+  - `facts_used` counts every rung's fact, so a shown-only rung does not trip `FACT_UNUSED`.
+  - Ladder, v2, evidence and hf suites: 120 OK; baseline identical.
+- **The multiplier chip** (`studio/ladder.py: multiplier_label`, `Timeline.mults`).
+  - Each size rung (body, structure, galaxy) after the first carries the ratio to the size rung before it. The ratio
+    text is always shown: ×2, ×40, ×420 THOUSAND, ×3.3 BILLION, ×20 ZEROES.
+  - A smaller reaction tag sits beside it: CANNOT FIT from 1e6, MAKES NO SENSE from 1e12, NOT ENOUGH ZEROES from
+    1e18 (ethics round 8).
+  - There is no chip into the rung after the grid card (operator O1(a)).
+  - A ladder that uses any v2 feature (`v2_features`) shows the chip instead of the magnitude row (operator Q2), and a
+    ladder note plays at each new word stage.
+  - A smaller size rung after a larger one is `LADDER_NOT_BIGGER`, never a chip.
+  - Old timelines are byte-identical: an empty `mults` key is dropped from the timeline JSON.
+- **16 jumps, structures after the galaxy, and the sound pack** (`studio/sfxsynth.py`, `studio/ladder.py`).
+  - `LADDER_STEPS` is 16 (was 8). New build-ups are appended for steps 9–16: (1.1, 1.1, 1.2, 1.3, 1.6, 2.2, 2.6,
+    3.2) s, short for the quick climb and growing for the giants. The pentatonic notes continue one more octave.
+  - Steps 1–8 are byte-identical. `studio audio-pack --build` only added 16 entries to `music_library.yaml`, and every
+    new sound peaks at -3 dBFS.
+  - A galaxy may be followed only by `structure` rungs. A body after a galaxy, or a mass figure on a structure, is
+    refused.
+  - Not built: riser length by time available (spec D3). A pack sound cannot be trimmed, so the short new risers
+    cover the quick climb instead.
+  - `tests/test_studio_ladder_v2.py: test_old_ladders_identical` holds the regression guard. Ladder, v2, hf and audio
+    suites: 131 OK.
+- **deep_70s with a ladder:** a test proves validation adds no problem when a ladder joins a deep_70s script. Nothing
+  refused the pair, so no code changed; render-level conflicts are measured on the test render.
+- **One Sources line per page** (`studio/evidence.py: source_lines`).
+  - Facts quoting the same page share one line: `- "quote 1" / "quote 2" URL`. A page with one quote gives the same
+    line as before.
+  - Renders already made keep their stored lines.
+  - The golden test now expects one line for its two same-page facts.
+  - A description over 4900 bytes is still refused (`DESCRIPTION_TOO_LONG`), never cut.
+- **From the Planck length to a structure in one plane** (`studio/ladder.py`, `studio/hf.py`, `scene.js`).
+  - **One axis that keeps its digits:** a v2 ladder lines up from its smallest rung at x = 0 and grows right, so a
+    Planck cell and a galaxy share one km axis. With the old layout a proton next to the Sun divided by zero. Old
+    ladders keep the old layout; their scene is byte-identical.
+  - **The dive:** `opening: dive` starts on an atom drawing (about 0.1 nm, ILLUSTRATION) and pushes in to the Planck
+    grid on rung 1's `on` word (`Timeline.dive`).
+  - **What is drawn:** only the rung shown and its neighbours. The grid card is graph paper with Planck-length cells,
+    structures are thin arcs, and the multiplier chip shows the ratio large and the reaction tag beside it.
+  - **Silhouettes:** 8 in `studio/hf/film/silhouettes/` (see `LICENSE.md`), downloaded on the operator's yes. Seven are
+    CC0 from Openclipart and PhyloPic. The truck pick was refused on sight (an orange box and a maker-style grille), so
+    the channel drew one.
+  - Each silhouette's longest side is its quoted figure, and all of them stand on one ground line. The description
+    credits them ("Silhouettes (public domain, CC0): Ant (Openclipart)"); "drawn by this channel" no longer covers them.
+  - **Text and numbers:** Arial Black has no ⁻ ⁰ ⁶ ⁹, so a power of ten is drawn as small raised digits. The scale bar
+    below 1 km reads in metres.
+  - **Small sizes in the film:** `hf._plain` no longer rounds a km size to 0, which used to break log10 in the film.
+  - **The CPU painter refuses v2 ladders** with `LADDER_PAINTER_V2:<feature>`; only hyperframes draws them.
+  - Tests: ladder, v2, hf, publish, audio and evidence suites: 215 OK.
+- **Ladder v2: bridges, a galaxy map, a real script** (operator review of the test render, 2026-12-18).
+  - **The galaxy map.** A structure's story now draws its galaxies as dots that gather over the whole story, so the
+    wall shows as the place where they crowd. The drawn arc dims as the dots arrive. The tag reads
+    "ILLUSTRATION: EACH DOT A GALAXY". The dots use their own random stream, so nothing else in the frame moves.
+  - **`draw: cloud`.** A group or supercluster (structures only) is drawn as dots without an arc.
+  - **The Planck card.** It is now one soft glowing cell instead of a lattice, which read as "space is pixels".
+  - **The ship.** It is a container ship drawn by the channel; the cargo vessel in the fact is one. It replaces the
+    Openclipart drillship.
+  - **`LADDER_JUMP`.** `studio check` names every rung over 1000 times the rung before it as advice (taste), never
+    a refusal. Rendering sees nothing new.
+  - **Figures with a glued unit.** A figure written "0.5mm" now reads like "0.5 mm".
+  - **The real script.** `studio_data/scripts/mode_b/2026-12-18-planck-length-to-sloan-great-wall.json` has 17
+    rungs, says who Planck was and that space-time foam is a prediction, and passes `check --voice` (68.09 s).
+    Local Group was dropped: 18 whole-sentence sources overran the 4,900-byte description.
+- **Sky hound: topic cards from real SDSS objects** (`studio/sky_hound.py`, `studio/sky_queries.yaml`,
+  `studio sky-hound`). Approved by the operator 2026-12-18. Design:
+  `docs/superpowers/specs/2026-12-18-sky-hound-sdss-design.md`.
+  - The hound runs the questions in `sky_queries.yaml` through SkyServer DR18 SQL. Each new object becomes a hound
+    card (`kind: "sky"`) carrying:
+    - its SQL row (numbers never come from the model);
+    - a real SDSS cutout in `studio_data/sky_hound/` (CC BY 4.0 credit);
+    - its SkyServer page.
+    Every card says "unconfirmed" until a writer finds a page that names the object.
+  - `sdss.org` was added to mode_b `source_domains`.
+  - Measured on the live archive:
+    - the extremes of raw automatic fits are mostly errors. The "fastest stars" were brown dwarfs with a wrong fit,
+      and the z≈7 "quasars" sat together in one patch of sky.
+    - Queries are therefore marked `voted` (Galaxy Zoo, classified by eye) or `pipeline`. A pipeline card carries a
+      fitting-error risk.
+    - Galaxy Zoo "don't know" turned out to find camera glare around bright stars. That query was removed, and its 2
+      cards were rejected.
+  - First run: 6 queries gave 8 cards, 2 rejected after looking at the pictures. The cutout scale went from 0.4 to
+    0.2 arcsec/px, because the mergers were too small in the frame. Tests: `tests/test_studio_sky_hound.py` (6). Full
+    suite: 827 OK.
+- **Channel tags on every upload** (operator, 2026-12-18).
+  - The new `channels.yaml` field `tags` (at most 5) adds tags to every upload's own tags. For mode_b these are
+    `authentic` and `unique`.
+  - They always make YouTube's 15-tag cut: the script's own tags are trimmed first. A tag the script already has, in
+    any case, is not added twice.
+  - Test: `test_channel_tags_ride_on_every_upload`.
+  - The first five Shorts of 2026-12-18 were uploaded with `--hold --force`: the wall, Titan, felt planets, Carrington
+    and the solar superstorm.
+  - The atom-sized black hole was refused by the publish guard (`ExpansionGuard`). One of its source quotes was arXiv
+    HTML math read twice, as glyphs and as its LaTeX (`10^{17}`), so the source line carried braces.
+    - The reader itself was already fixed earlier the same day ("Truth gate: a power of ten can be quoted"). Today's
+      `check` refuses both stale quotes with `QUOTE_NOT_ON_PAGE`.
+    - The render was older than that fix, and `publish` trusts the proof taken at render time. Only the brace guard
+      stopped it. The second stale quote ("∼\simday-long") has no braces and would have been published.
+    - Fixed for this video: both quotes are re-copied as today's reader prints them (`f_dm`, `f_glow`). `check`
+      passes.
+    - The new render (013714Z) failed QC: `VISUAL_HOLD` (5.83 s, limit 4.8 s) and `FOOTAGE_NO_MATCH` on three clips.
+      It was not uploaded. Why the 2026-12-17 render passed and this one did not is not investigated yet.
+    - Recheck of the five uploaded renders with `studio recheck`:
+      - the wall and felt planets: ok;
+      - Titan and Carrington: `EXPANSION_CHANGED`, but only in how source lines are grouped (quotes from one page now
+        share a line); the truth is unchanged;
+      - the solar superstorm: `NARRATION_LENGTH` (77.9 s, longer than the 72.2 s limit, a format rule).
+      - None of their published descriptions holds LaTeX, braces or "∼".
+    - Still open: `publish` does not re-run today's gate on an older render. That is a design question for the
+      operator.
+- **Ladder v2: a real galaxy map and the way home** (operator, 2026-12-18; spec
+  `docs/superpowers/specs/2026-12-18-ladder-real-map-and-return-design.md`).
+  - **A structure rung can be drawn from a real galaxy map (`map: "sdss_equatorial"`).**
+    - The map holds the SDSS DR17 galaxies of the equatorial slice where the Sloan Great Wall was found (Gott et al.
+      2005). The operator downloaded it by hand, because SkyServer forbids automated fetching.
+    - It is reduced by `scripts/reduce_sdss_slice.py` to 19,705 points, keeping all 7,183 in the wall's window from
+      the paper (8.7h–13.7h, 215–370 Mpc, H0 = 71).
+    - The dots appear nearest first, with "SDSS DATA: EACH DOT A REAL GALAXY" on screen, and YOU ARE HERE at the
+      wedge's tip.
+  - **A mapped rung stands where the data puts it.**
+    - The side-by-side line-up had put the wall about 494 Mpc away; the paper's median is 310 Mpc. A mapped wall now
+      stands at the data's median distance.
+    - A mapped cloud (Laniakea) is the real galaxies within its radius of us.
+    - An unknown map name is refused (`LADDER_MAP_UNKNOWN`).
+  - **The map is credited, not claimed.**
+    - Its credit line goes in the description's footer from the render receipt, like the silhouettes. The gate's
+      description budget counts it.
+    - A mapped structure is no longer listed as "drawn by this channel".
+  - **`home_on`: the way home.**
+    - On that spoken word the camera turns back to YOU ARE HERE, then descends through the whole ladder to the first
+      frame, so the loop closes on the hook. It replaces "And the ladder does not end", which connected to nothing.
+    - A home word not spoken after the top, or with too little time left, is refused (`LADDER_HOME_WORD`).
+    - Without the field, the 0.5 s snap back is unchanged, and old timelines stay byte-identical.
+  - **`home_stops`: the way down stops where the voice names it.**
+    - The first render spoke "a star, a world, atoms" over empty sky: one smooth zoom through 55 decades passes each
+      rung in a blink.
+    - Each stop is a rung the camera lands on at its spoken word. Stops must get smaller and be spoken in order
+      (`LADDER_HOME_STOP`).
+    - The second render showed the stop rungs were not drawn, because only rungs near the way up were. The way home
+      now draws the stop just reached and the next one.
+    - The top's map stays and flies apart as the camera falls through it. The top's numbers leave when the turn begins.
+    - After the last stop, only what the first frame drew remains. The last stop fades over 0.6 s, so the final frame
+      is the opening picture.
+  - **Final review fixes** (fresh reviewer, 2026-12-18):
+    - `home_on` no longer hides earlier timeline problems such as `LADDER_NO_ROOM_FOR_ZOOM`.
+    - A stop on a star or ruler rung is refused instead of crashing the render.
+    - `home_on` without stops closes the loop on a ladder that has no dive.
+    - The home word is not matched inside the top rung's own figure.
+    - A top-rung story picture leaves when the camera turns home.
+- **Ladder v2: what the first renders of the real script showed** (QC, 2026-12-18; each fix has a test that failed
+  first).
+  - **Flash safety (WCAG).** A body that enters big during a short zoom is itself a rise and a fall in brightness. With
+    the arrival flash right after it, QC counted 4–5 flashes a second; the limit is 3.
+    - A full flash now comes only after a zoom of 1 s or more, at least 1.2 s after the last full one.
+    - Every other hit flashes softly, under the 10 % swing the rule counts, on both renderers. Every hit still shakes.
+  - **The galaxy map** was too small for QC's 192-px look (and for a phone), so it measured a 19.5 s still picture.
+    - The dots are now bigger and more numerous.
+    - Late in the story the wall's own galaxies turn gold and grow, when the voice says they crowd into a wall.
+    - The hold measured 8.5 s, under the 9 s limit.
+  - **Labels.**
+    - "YOU ARE HERE" stays whole on screen.
+    - A structure is named only while its middle is in frame.
+    - A cloud's name leaves with its moment (it had sat on "YOU ARE HERE").
+  - **The Planck cell** is violet, because gold read as a Sun.
+  - **The voice word audit** (`studio/qc.py`).
+    - The forced aligner gives a word it cannot place a 20 ms span at the edge of a pause. The audit measured that
+      empty slice and called three spoken words silent.
+    - Free recognition of the same clips hears all three words.
+    - A span under 60 ms is now measured over the room the word can take, from the word before to the word after.
+      A word dropped into true silence is still caught.
+  - **Not fixed: `check --voice` never builds the ladder timeline.** It measures the voice but does not build the
+    timeline, so `LADDER_NO_ROOM_FOR_ZOOM` showed only at render.
+- **A quoted radius is no longer drawn as a width** (`studio/script.py`, `studio/ladder.py`).
+  - **The cause.** A body rung drew its quoted figure as a width even when the quote called it a radius, so the
+    body came out half size. Found on the test render's proton.
+  - **New field `Rung.measure`.** With `measure: radius` the figure is drawn twice as wide.
+  - **Two new refusals.** `LADDER_RADIUS_AS_WIDTH` refuses a quote that says "radius" when the rung lacks the field.
+    `LADDER_RADIUS_UNQUOTED` refuses the field when the quote does not say "radius".
+  - **A sweep of 50 ladder scripts found 3 with the same fault:**
+    - **The voyager light-day wall.** It drew the Moon at half size (1,740 km is its radius). Only that is why Pluto
+      could follow it as "bigger": with the true Moon, the ladder refuses the order. The script is the operator's and
+      is not changed here; it is now refused until fixed.
+    - **The black-hole test script.** It drew Sgr A*'s horizon radius (12.5 million km) as a width. The video made
+      from it is public (Mjy5srr9pWQ); nothing was done to the upload.
+    - **The pulsar test script.** The same Sgr A* error.
+  - The two test scripts now carry `measure: radius`. The unchanged-geometry tests keep the shipped ladder
+    byte-identical and pin the voyager refusal.
+  - Tests: ladder, v2, hf and publish suites, 161 OK.
+- **Ladder v2: fixes from the first test render** (`studio/ladder.py`).
+  - The render was `mode_b-scale-ladder-v2-planck-to-great-wall-test-20261217T223157Z`, a throwaway that will not be
+    uploaded. Its frames showed five defects, all now fixed:
+    - **The multiplier chip ran on its own clock.** It turned on arrival, while the figure waited for its spoken number,
+      so for 6.5 s the screen read "MILKY WAY ×15 THOUSAND". The chip now turns with its rung's figure.
+    - **The scale bar printed code.** It read "10^-36"; the power is now drawn as raised digits, the same way as the
+      number above it.
+    - **The scale bar counted trillions of km.** A v2 ladder has no ruler, so the bar read "10,000,000,000 TRILLION KM".
+      It now counts in light-years above one.
+    - **The first rung's label came too early.** It appeared during the dive, before its grid was visible; it now
+      waits for the landing.
+    - **A tiny galaxy carried a tag.** A galaxy only a few pixels wide had an ILLUSTRATION tag that sat on top of YOU
+      ARE HERE; it no longer gets one.
+  - QC still fails `LADDER_HOLD` (22.5 s from 45 s). Slow drift alone does not carry a long story; what fills that tail
+    is the operator's call.
+  - The description is 2,696 bytes. The voyager check is identical to the one taken before Task 1, and the full suite
+    passed: 772 OK.
+- **Truth gate: a power of ten can be quoted** (`studio/sources.py`, `studio/ladder.py`).
+  - Approved by the operator on 2026-12-18. Before this, no page could supply a figure like 10⁻³⁵:
+    - every `<sup>` was fenced and refused;
+    - arXiv formulas were read twice, the rendered math plus its hidden LaTeX ("1.62×10−351.62…").
+  - A superscript or subscript holding only a signed whole number is now written as the reader sees it (10⁻³³, H₂).
+    Any other script stays fenced and refused.
+  - MathML's hidden `<annotation>` is dropped, and an `<msup>`/`<msub>` script follows the same rule.
+  - Measured on live pages:
+    - arXiv 2501.07614 now reads "1.62×10⁻³⁵ m";
+    - NED reads "around 10⁻³³ cm";
+    - arXiv 2606.02700v2 reads "(10¹⁷–10²³ g)" where it used to read "101710^{17}–1023 g…".
+  - `parse_figure` reads a bare power ("10⁻³³ cm", "10^-33 cm"). Only a superscript or caret makes a power, so "1035 m"
+    stays 1035.
+  - **Consequence:** the untracked atom/black-hole script quoted that garbled text in 2 facts (f_dm, f_glow). They are
+    now refused and must be copied again.
+  - Tests: evidence and ladder suites 191 OK, extractor-dependent suites 77 OK.
+- **Story time on the giants** (`studio/ladder.py`, `hf.py`, `scene.js`).
+  - A long gap between a giant's arrival and the next zoom was never refused; a test now pins it.
+  - A structure or galaxy rung's `inset` (NASA id) is fetched through the same rights gate as a body's photo. It is
+    shown whole in a framed box (lower right) from the arrival until the next zoom, and credited in Footage.
+  - `MAX_HOLD_SEC` stays 9 s. Whether a 10 s story passes is measured on the test render.
+- **The video specialist** (`~/.claude/agents/video-specialist.md`).
+  - A new clinic agent for editing rhythm, pacing, motion and attention, legibility, visual hierarchy and single-plane
+    continuity.
+  - It judges frames, contact sheets and the timeline JSON. Advice only, read-only; every claim is tagged literature or
+    house heuristic.
+  - `sync_memory.py` now mirrors its journal (`journal-video-specialist.md`); clinic memory has 95 records.
+
+## 2026-12-17: clinic: an evidence hound, all seven specialists, and scientific bases
+
+Before this change, the clinic's three doctors searched only the open web, so popular articles and studies weighed the
+same. Nobody checked whether a cited paper was real, retracted or contradicted. Four specialists already existed but
+sat unused: neurobiology, social psychology, the scientific auditor and the ethics reviewer.
+
+The operator connected four connectors: PubMed, Scite, SciSpace and Wiley Scholar Gateway. They chose to split the
+work by role (variant C). Spec: `docs/superpowers/specs/2026-12-17-clinic-evidence-hound-design.md`. Plan:
+`docs/superpowers/plans/2026-12-17-clinic-evidence-hound.md`.
+
+What changed:
+
+- **The five domain specialists search the scientific bases.** These are perception, cognition, behaviour,
+  neurobiology and social psychology. Each one has PubMed, Scite, SciSpace and Wiley, plus the open web.
+- **Two gates check their work.**
+  - The scientific auditor runs on every cited claim. It checks the paper through Scite and PubMed and gives a verdict:
+    holds, weak, false or unverifiable.
+  - The ethics reviewer runs on anything that aims to move a viewer. It has no search tools on purpose.
+- **A new evidence hound.** It lives in `~/.claude/agents/evidence-hound.md`. It builds a resource map and evidence
+  packs, and only proposes: it installs nothing.
+- **One rule for all eight.** Each must name the bases it actually queried. It must say "connector not loaded" rather
+  than fall back to the open web without saying so, and say when it did not see a paper's full text.
+- **All eight have memory.** `studio_data/research/clinic/tools/sync_memory.py` now writes 8 journals instead of 3.
+
+Measured on 2026-12-17:
+
+- **The first round ran on stale descriptions.** The agents read their old tool lists, which the session had loaded
+  before my edits. All three domain agents tested said "connector not loaded" honestly; none bluffed.
+- **A probe showed the connectors do reach subagents.** A general-purpose agent got PubMed PMID 8979828.
+- **After the descriptions reloaded:**
+  - perception found Rockwell 1996 (DOI 10.1007/BF01727001) through PubMed;
+  - neurobiology found Parmentier 2014 (PMID 24363092) through PubMed;
+  - the hound proposed Praat (GPL-3) and found a Scite-indexed validation paper (10.3906/sag-0909-290);
+  - the ethics reviewer refused a PubMed search it cannot do and invented no PMID.
+- **The auditor checked Rockwell 1996 through Scite.**
+  - The paper is real and has no retraction.
+  - Scite counts 0 supporting, 0 contrasting and 1 mentioning, out of 7 citing papers.
+  - Verdict: **weak**. It is one study with N=120 and two speakers, and it was never replicated. The claim also leaves
+    out a cost the paper reports: the speaker seemed less kind.
+- `sync_memory.py` writes 8 journals; the 44 memories are unchanged.
+
+Not measured:
+
+- Whether a connector's id prefix (`mcp__5a9355aa-…`) survives a reconnect. If it changes, the agents say "connector
+  not loaded" until their tool lists are updated.
+First real run, the same day, on the operator's go:
+
+- **Retro-audit of the 44 rulings.**
+  - 37 rest only on the clinic's own measurements. 7 cite external research, 16 claims in all.
+  - 8 claims hold and 8 are weak; none is false. All 8 cited papers are real.
+  - The weak ones lean on a paper that shows a nearby effect, not the rule. Example: "stake within 2 s" cites a study on
+    quick impressions from "hello".
+  - The trust rule's n≈10 ρ≥0.5 threshold lets noise in.
+  - Report: `studio_data/research/clinic/audits/2026-12-17-retro-audit.md`.
+- **The resource map.**
+  - It has about 37 resources across 6 categories, 4 resources rejected with reasons, and a top 5 for sound.
+  - The auditor's gate gave REVISE. All 46 DOIs are real and none is retracted, but:
+    - one claim was false: OpenAlex needs a free account;
+    - three licences were understated: openSMILE, the NISQA weights and SOMOS are probable blockers for a monetised
+      channel;
+    - five preprint labels were out of date;
+    - the top 5 ranked meters ahead of an ear-based criterion.
+  - Its 12 corrections are applied in `studio_data/research/clinic/resources/RESOURCE-MAP.md`.
+  - The threshold for a meter to leave log-only is now: a 95% CI lower bound of ρ above 0, plus the same sign in a
+    second batch.
+- Clinic memory went from 44 to 56 records.
+- **Round 7: the five specialists re-read the last three scripts with the bases** (orion-moons-A, sh2-A2, atlas-A2).
+  - Both gates ran on their findings.
+  - **Ethics:** sh2-A2 and atlas-A2 PASS. orion-moons-A gets REVISE before voicing:
+    - "transit" and "the dips" leave the listener unsure what crossed what;
+    - "a young Jupiter" drops "suspected";
+    - the transit animation has no illustration label.
+  - **Auditor:** all 43 DOIs are real. Of 30 items, 11 hold, 14 are weak, and 1 is false as applied: the dust caveat is
+    the CfA narrator's, not the team's.
+  - **A defect in my own summary file:** it dropped the specialists' [house heuristic] tags. From now on the tag column is
+    carried into every summary.
+  - **Three old house rules were overturned by the specialists themselves:** the ρ≥0.5 threshold, "stake within 2 s",
+    and "at most 2 st / 3 dB between beats".
+  - **Two defects in score_take** were reported: onset stress comes from pitch declination, and tail words are invented
+    by the recognizer. Neither is fixed yet.
+  - Findings and gates: `studio_data/research/clinic-2026-12-17/06-rereading-findings.md`. Memory: 86 records.
+- **Round-7 truth fixes applied to `orion-moons-A.json`**, on the operator's "Да, нанеси ги":
+  - **A bridge after the twist:** "A moon crossing such a planet would dim its glow." Before it, "transit" meant only a
+    planet crossing its star.
+  - **"the dips" → "the dimming".** The dips were never introduced to the listener.
+  - **The last line keeps the source's hedge:** "a suspected young giant planet may be wearing its first moons". It
+    used to say "a young Jupiter".
+  - **The footage cue over f_caught is now "James Webb Space Telescope"**, not "exoplanet transit animation". The
+    animation shows a planet crossing a star, not moons. NASA footage has no illustration label: `CLIP_BADGE` exists only
+    for the operator's own clips.
+  - **The dust caveat stays unattributed.** On the CfA page it is the narrator's, not the team's.
+  - **Gate:** `studio check --voice` passes: ok, estimate 71.5 s (allowed 63.0-72.2 s), local voice 69.84 s. The
+    margin is only 0.7 s, so an ElevenLabs take may run long.
+  - The version before the fixes is kept in the session scratchpad.
+- **Round 8, the first 12 seconds** (operator's principles plus four Studio retention exports).
+  - **Retention exports:** in all four curves the steepest early drop sits at the hook → beat 2 seam, 3.5–5.5 s. The
+    familiar-object zoom-out ladder ends at 97% absolute retention. File:
+    `studio_data/research/clinic-2026-12-17/07-retention-four-curves.md`.
+  - **Five specialists** read the reference transcripts, the curves and the operator's principles. All five converged on
+    one opening: one continuous move, the turn placed on the drop point, numbers shown rather than spoken, and an
+    accelerating climb from about 12 s.
+  - **Auditor:** 16/16 DOIs are real; 8 hold, 7 are weak, 1 is contested. Three truth items:
+    - "every planet fits between Earth and the Moon" is false on NASA's equatorial diameters;
+    - the atom line is sourced (SEP, AIP);
+    - the Planck line is sourced but disputed.
+  - **Ethics:** REVISE.
+    - "Subconsciously" is dropped as a goal.
+    - "Everyone thinks" is a STOP.
+    - The multiplier words go beside the real ratio and never replace it.
+  - **Results:** written into `docs/superpowers/specs/2026-12-17-scale-ladder-v2-design.md`. Findings:
+    `studio_data/research/clinic-2026-12-17/09-opening-findings.md`. Clinic memory: 93 records. No code changed.
+- **One paid ElevenLabs take of the fixed orion-moons-A**, on the operator's "да пусни го".
+  - **Settings:** voice Brian, `eleven_flash_v2_5`, speed 1.05, the same as the last ElevenLabs render.
+  - **How it ran:** a one-off runner in the session scratchpad swapped the channel's voice in memory only.
+    `channels.yaml` still says kokoro. A free dry check passed first (68.3 s estimate), so no money was spent on a take
+    the gate would refuse.
+  - **Result:** `studio check --voice` ok, 65.27 s, 171 wpm, silence 17.1%, voice audit passed. Cache key
+    98dac034abf008d7ca604f2e963d15f5. No retry.
+  - **score_take:**
+    - The stray pauses around "jewel" from the kokoro take are gone.
+    - The new bridge line is spoken as its own sentence, S11, 27.8-30.8 s.
+    - **The tail-invention defect is now measured:** four invented sentences at 65.0-65.2 s ("…all over the countries",
+      "thank you"), and `tail_ignored` is empty, so the tail filter missed them. Not fixed yet.
+  - **To render with this take,** the channel or the render must use the same engine settings. Otherwise the cache key
+    differs and kokoro is voiced again. Not done.
+
+## 2026-12-17: telemetry: "pending" names whose lag it is, and when rows are due
+
+- Why (operator): YouTube Studio showed ~70% stayed-to-watch on the pulsar Short at 763 views while
+  `studio telemetry --retention` said `PENDING_ANALYTICS`, and I reported "the curve is not ready" as a fact about the
+  video. The status is the Analytics API's daily lag (the two newest public videos had no row; older ones had data),
+  not the video's state; Studio reads a faster pipeline.
+- Change: each video in the telemetry output carries `pending_reason` ("no views yet", or the Analytics API has no row
+  yet and Studio may already show it) and `analytics_expected_after` (publishedAt + `ANALYTICS_LAG_DAYS`, the existing
+  2-day constant). The status code and the ledger snapshot are unchanged, so the board, experiments and ideas read
+  the same data.
+- Measured: test extended RED (`KeyError: 'pending_reason'`) → GREEN; telemetry, board, experiments, ideas,
+  retention_gates: 61 tests OK. Live run: pulsar `yyxzFXY7Mu4` expected after 2026-12-18T19:19:33Z; held uploads say
+  "no views yet".
+
+## 2026-12-17: clinic: a written score of how a take sounds (`score_take.py`)
+
+- Why (operator): "Никой в клиниката не може да чуе звук." The doctors read text only and judged takes on length,
+  heard words and pauses. The score writes the sound down so they can read it.
+- `studio_data/research/clinic/tools/score_take.py <key_or_wav> <script.json>`: per sentence the pitch range
+  (semitones), how it ends (↓ ↑ →) and FLAT when < 2 st; per word STRESS in capitals (>= 1.5 dB or 1.5 st above the
+  sentence) and `‖0.42` for a pause after it. Writes nothing in the studio.
+- Sentence ends come from the script, aligned to the heard words: the recognizer's punctuation is inconsistent
+  (sh2-A2 heard with no full stops). Pauses use measure_take's rule for words stretched over silence. Words heard after
+  the last script sentence ("Thank you.", "We'll be right back.") are recognizer noise and are listed, not scored.
+- Measured: `--selftest` pitch within 0.3 st on 90/120/200 Hz tones; on real takes median 116–118 Hz (am_michael),
+  0–4 octave errors per take. Unvalidated: it describes the sound; it is evidence only after it predicts the
+  operator's ear ratings.
+
+## 2026-12-17: fact pages: a box that *has* a sidebar is not a sidebar
+
+- Why: the CfA news page about the Orion exomoons gave the gate 2 blocks (a date and "News Release"). The whole
+  article sits in `<div class="gutter-lock gutter-lock--has-sidebar">`, and the chrome rule matched "sidebar" in it.
+  Same class as 2026-12-04 (`has-header-image` on `<body>` dropped a NASA page); that fix exempted page-level tags,
+  so it treated the symptom and the rule kept firing on inner boxes.
+- Change: `studio/sources.py` `_role_words` drops `has-X` words (whole word or a `--has-X` modifier) before the
+  chrome rule reads class/id/role. A real `class="sidebar"` is still dropped.
+- Not bumped: `EXTRACTOR_VERSION` stays `blocks-1`. The change only adds blocks, so every quote found before is still
+  found, and a bump would turn every stored render's re-check into `EXTRACTOR_CHANGED`.
+- Measured: CfA page 2 → 37 blocks; sh2-A2, atlas-A2, europa-A, glint-A, bepicolombo-A still pass `check`.
+  Test `test_container_that_has_a_sidebar_is_not_itself_chrome` RED → GREEN; evidence_v3 + publish + factcheck:
+  76 tests OK.
+
+## 2026-12-17: `studio publish --hold`: upload private and keep it private
+
+- Why (operator): "upload to channel + private + description", then chose "only private" over the channel's
+  scheduled publish. The studio could not say that: mode_b uploads got a `publishAt` (YouTube makes them public on
+  its own), and any other private upload was `PRIVATE_SOAKING`, which `sweep` makes public after `soak_hours`.
+- Change: `publish_render(..., hold=True)` / `studio publish --hold` sends no `publishAt` and records the upload as
+  `PRIVATE_HOLD`. `sweep` only selects `PRIVATE_SOAKING`, so it never touches a held upload. If the operator makes it
+  public in YouTube Studio, `sync --apply` reconciles it to `PUBLIC_MANUAL` (as it already did for soaking uploads).
+  Cadence (daily cap, min gap) and duplicate-topic checks count held uploads like any other.
+- Tests: `test_hold_uploads_private_unscheduled_and_sweep_never_publishes_it`,
+  `test_held_upload_made_public_by_hand_reconciles_to_public_manual` (both failed first). Publish, sync, audit,
+  retention and bible test modules: 74 tests OK.
+
+## 2026-12-17: Truth gate: two false refusals fixed ('May' the verb; quotes that start with a plural)
+
+- Title Case capitalises the modal verb, so the title "This Comet … May Be Older Than the Sun" was refused as a
+  free date (`FREE_DATE: 'May'`). 'May' and 'March' now count as the month only in a date context: after
+  in/by/since/until/of/from/before/after/during/early/late/mid/last/next/this, or next to a day number. "…by May."
+  (test W3) and "By April" (A8) still fail; new test H7 passes "The Corona May Be Hotter Than You Think".
+- A quote may start lower-case when its first word is an ordinary word. The span finder checked that against the
+  bare word list, while the free-text check also accepts a word's forms, so "electrons…" (from "Electrons in the
+  surrounding space…") was refused as not in the quote. Both now use `known_word`. New test `SpanCase`.
+- A quoted clause may end at a comma that sits inside the closing quote mark (`…isotopic ratios,” explains X`), the
+  way press releases write a speaker's clause. Before, a comma counted as a clause end only when a space followed it,
+  so a speaker's mid-sentence clause could never be quoted (3 refusals in one night's scripts). A comma inside a
+  number ("1,000") is still not a clause end. Tests `SpanCase` (both cases). Reported by the clinic's behavioural
+  scientist, reproduced before the fix.
+- Measured: tests/test_studio_evidence_v3 OK; all 11 test modules touching the gate, 157 tests OK. Recheck of
+  6 clinic scripts: the 'May' and 'electrons' refusals are gone; the real date "9 December 2026" is still refused.
+
+## 2026-12-17: A beat can use the operator's own clip (`clip`)
+
+- Operator: their ElevenLabs clips beat the NASA search on the places where it was weakest (render
+  20261217T013941Z: a disk under "could kill a star", an X-ray cluster under "to the stellar core", a grainy sky
+  that breaks the loop's picture). A footage beat may now name `"clip": "<path to a vertical video>"`. The render
+  shows that file from the beat's start for as long as it lasts; past its end, the beat's footage query takes over
+  as before. `clip` needs `footage` next to it, and the file must exist when the script loads.
+- The clip passes the same frame gate as NASA footage (logo, face, person, text, blank, unwanted hardware): a frame
+  that fails stops the render at stage `clip` with `CLIP_REFUSED:<file>@<sec>: <flags>`. A landscape clip is
+  refused (the badge needs full frame). Fit to the line is shown on the sheet (`fit`), never a refusal: taste is
+  the operator's. The shot carries an `ILLUSTRATION` badge: these are made pictures of an event no one has seen.
+- Tests: `tests/test_studio_clip.py` (field, missing file, needs footage, safe pick with badge, past the end, gate
+  refusal names the flags, landscape refused).
+
 ## 2026-12-17: A card contest writes only from the card's own page; scripts first; hover text everywhere
 
 - Operator: the black hole card's contest wrote four scripts about Icarus (a lensed star), not the black hole.

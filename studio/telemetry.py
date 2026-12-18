@@ -724,6 +724,18 @@ def pull_channel_telemetry(
             subs_lost = None
             v_status = "PENDING_ANALYTICS" if analytics_status == "OK" else analytics_status
 
+        # PENDING_ANALYTICS is the Analytics API's lag, not the video's state: name the source and when rows are due
+        pending_reason = expected_after = None
+        if v_status == "PENDING_ANALYTICS":
+            pub = (item.get("snippet") or {}).get("publishedAt")
+            if pub:
+                expected_after = (datetime.fromisoformat(pub.replace("Z", "+00:00"))
+                                  + timedelta(days=ANALYTICS_LAG_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            pending_reason = (
+                "no views yet" if views_data == 0 else
+                f"the YouTube Analytics API has no row for this video yet (it usually lags about {ANALYTICS_LAG_DAYS} days "
+                f"after upload); YouTube Studio may already show stayed-to-watch and retention")
+
         snap = {
             "channel": name,
             "video_id": vid,
@@ -758,6 +770,8 @@ def pull_channel_telemetry(
         videos_out.append({
             "video_id": vid,
             "status": v_status,
+            "pending_reason": pending_reason,
+            "analytics_expected_after": expected_after,
             "privacy_status": privacy_status,
             "views_data": views_data,
             "views_analytics": views_an,

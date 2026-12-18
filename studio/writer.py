@@ -626,11 +626,22 @@ def _writer_prompt(pack: FactPack, slot: dict[str, Any], slot_idx: int, directiv
         "Every sentence in your own words must be <= 14 words (a verbatim `{q:...}` clause may run longer). "
         "A question you ask MUST be answered by the very next sentence. Start a line with 'But' only when it truly contradicts the line before, and with 'So' only when it truly follows from it.\n"
         "6. RAS ANCHORS & ZERO AI CLICHÉS: Include direct human anchor (`you`/`your`/`our`/`Earth` + tangible touchstone like `city`, `campfire`, `hand`, `room`, `phone`, `sky`) in Act 1 AND `payoff`. "
-        "NEVER write 'did you know', 'here is why', 'the truth is', 'let us dive in', 'think about it', 'plot twist', 'and then', or 'No X. No Y. Just Z.'\n\n"
+        "NEVER write 'did you know', 'here is why', 'the truth is', 'let us dive in', 'think about it', 'plot twist', 'and then', or 'No X. No Y. Just Z.'\n"
+        "7. TITLE (operator 2026-12-18): provoke curiosity every time, an open riddle or a surprising promise the video keeps; "
+        "about 8 short, familiar words; a little slang is fine; end on 1-2 emojis that carry the mood; no dashes; "
+        "promise nothing beyond what the video shows. Emojis may also sit in `hook_text`, never in a spoken beat.\n"
+        "8. MUSIC: set \"music_mood\" to the feeling of the story, one of cosmic|mystery|tension|wonder.\n"
+        "9. VIEWER CHOICE (operator 2026-12-18: turn a watcher into a voter): (a) in Act 2, while most viewers are still "
+        "here, ONE spoken line asks the viewer to commit to a pick or a guess that a later beat settles ('Before number "
+        "one: make your guess.', 'Pick the one you would survive.'), never a request to like or subscribe; (b) \"ask\": "
+        "a question shown on screen for the last seconds, the description's first line and the channel's first comment: "
+        "a choice between TWO real next topics, answerable with one word or an emoji, <= 45 characters, 1-2 emojis "
+        "allowed, no number or number word ('pick one') outside `{q:...}` ('Next: iron rain or no sun at all? 👇'). Never an open 'what should we "
+        "cover next?': a ready pair costs the viewer nothing to answer.\n\n"
         f"CHANNEL TELEMETRY DIRECTIVES:\n{dir_block}\n\n"
         f"VERIFIED FACT BANK:\n{facts_block}\n\n"
         "Return ONLY valid JSON:\n"
-        '{"title": "...", "hook_text": "...", "blueprint_id": "...", "lens": "...", "levers": [...], '
+        '{"title": "...", "hook_text": "...", "ask": "...", "music_mood": "...", "blueprint_id": "...", "lens": "...", "levers": [...], '
         '"viewer": "...", "promise": "...", "payoff": "...", '
         '"beats": [{"role": "hook", "footage": "1-3 word pure space/phenomenon visual (e.g. solar flare, aurora borealis, sun corona — NEVER satellites or hardware)", "text": "..."}], '
         '"description": "1-2 sentences citing at least one {q:...} clause.", "tags": ["space", "nasa", "astrophysics"]}'
@@ -748,6 +759,9 @@ def _assemble_script_doc(
         "topic_key": pack.topic_key,
         "title": str(draft.get("title") or "").strip(),
         "hook_text": str(draft.get("hook_text") or "").strip(),
+        **({"ask": ask} if (ask := str(draft.get("ask") or "").strip()) else {}),
+        **({"music_mood": mm} if (mm := str(draft.get("music_mood") or "").strip().lower())
+           in ("cosmic", "mystery", "tension", "wonder") else {}),
         "beats": [
             {
                 "role": b.get("role"),

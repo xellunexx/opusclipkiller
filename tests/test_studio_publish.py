@@ -56,6 +56,7 @@ class FakeAPI:
 
     def insert_private(self, path, snippet, **kw):
         FakeAPI.inserts += 1
+        FakeAPI.last_kw = kw
         return {"response": {"id": "VID1", "snippet": {"channelId": FakeAPI.insert_channel},
                              "status": {"privacyStatus": "private"}}, "started": True}
 
@@ -71,6 +72,24 @@ class FakeAPI:
         FakeAPI.updates += 1
         FakeAPI.privacy[vid] = privacy
         return {}
+
+    thumbs: list = []
+    thumb_fail: str | None = None
+
+    def set_thumbnail(self, vid, path):
+        if FakeAPI.thumb_fail:
+            raise RuntimeError(FakeAPI.thumb_fail)
+        FakeAPI.thumbs.append((vid, Path(path).name))
+        return {"items": [{"default": {"url": "x"}}]}
+
+    comments: list = []
+    comment_fail: str | None = None
+
+    def insert_comment(self, vid, text):
+        if FakeAPI.comment_fail:
+            raise RuntimeError(FakeAPI.comment_fail)
+        FakeAPI.comments.append((vid, text))
+        return {"id": "C1"}
 
 
 class PublishTests(unittest.TestCase):
@@ -112,6 +131,37 @@ class PublishTests(unittest.TestCase):
             publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None)
         self.assertEqual(FakeAPI.inserts, 1)
 
+    def test_the_renders_thumbnail_is_set_after_the_upload(self):
+        work = Path(self.ledger.get_render("r1")["video_path"]).parent
+        (work / "thumbnail.jpg").write_bytes(b"jpeg")
+        FakeAPI.thumbs, FakeAPI.thumb_fail = [], None
+        res = publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None)
+        self.assertEqual(FakeAPI.thumbs, [("VID1", "thumbnail.jpg")])
+        self.assertEqual(res["thumbnail"], "set")
+
+    def test_a_refused_thumbnail_leaves_the_upload_standing(self):
+        work = Path(self.ledger.get_render("r1")["video_path"]).parent
+        (work / "thumbnail.jpg").write_bytes(b"jpeg")
+        FakeAPI.thumbs, FakeAPI.thumb_fail = [], "403 custom thumbnails not allowed"
+        try:
+            res = publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None)
+        finally:
+            FakeAPI.thumb_fail = None
+        self.assertEqual(res["video_id"], "VID1")
+        self.assertIn("not allowed", res["thumbnail_error"])
+        with self.ledger.connect() as con:
+            self.assertIn("PRIVATE", con.execute("SELECT status FROM uploads").fetchone()[0])
+
+    def test_a_new_thumbnail_goes_to_the_renders_uploaded_video_without_a_re_upload(self):
+        publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None)
+        work = Path(self.ledger.get_render("r1")["video_path"]).parent
+        (work / "thumbnail.jpg").write_bytes(b"jpeg")
+        FakeAPI.thumbs, FakeAPI.thumb_fail = [], None
+        res = publish.set_render_thumbnail("mode_b", CH, self.ledger, "r1")
+        self.assertEqual((res["video_id"], FakeAPI.thumbs, FakeAPI.inserts), ("VID1", [("VID1", "thumbnail.jpg")], 1))
+        with self.assertRaises(publish.Refused):        # a render that was never uploaded has no video to set
+            publish.set_render_thumbnail("mode_b", CH, self.ledger, "nope")
+
     def test_guard_mismatch_halts_with_zero_inserts(self):
         FakeAPI.seen_channel = "UC_OTHER"
         with self.assertRaises(youtube.WrongChannel):
@@ -148,6 +198,26 @@ class PublishTests(unittest.TestCase):
         res = publish.sweep_channel("mode_b", CH, self.ledger, dry_run=False)
         self.assertEqual(res["report"][0]["action"], "published")
         self.assertEqual(FakeAPI.updates, 1)
+
+    def test_hold_uploads_private_unscheduled_and_sweep_never_publishes_it(self):
+        sched = CH.model_copy(update={"soak_mode": "scheduled_publish_at"})
+        res = publish.publish_render("mode_b", sched, self.ledger, "r1", log=lambda *_: None, hold=True)
+        self.assertEqual((res["privacy"], FakeAPI.last_kw.get("publish_at")), ("private", None))
+        self.assertNotIn("publish_at", res)
+        with self.ledger.connect() as con:
+            con.execute("UPDATE uploads SET uploaded_at='2000-01-01T00:00:00+00:00'")
+            self.assertEqual(con.execute("SELECT status FROM uploads").fetchone()[0], "PRIVATE_HOLD")
+        self.assertEqual(publish.sweep_channel("mode_b", sched, self.ledger, dry_run=False), {"due": 0})
+        self.assertEqual(FakeAPI.updates, 0)
+
+    def test_held_upload_made_public_by_hand_reconciles_to_public_manual(self):
+        manual = CH.model_copy(update={"allow_manual_public": True})
+        publish.publish_render("mode_b", manual, self.ledger, "r1", log=lambda *_: None, hold=True)
+        FakeAPI.privacy["VID1"] = "public"
+        res = publish.reconcile_uploads("mode_b", manual, self.ledger, apply=True)
+        self.assertEqual([r["from_status"] for r in res["reconciled"]], ["PRIVATE_HOLD"])
+        with self.ledger.connect() as con:
+            self.assertEqual(con.execute("SELECT status FROM uploads").fetchone()[0], "PUBLIC_MANUAL")
 
 
     def test_script_edited_after_render_refused(self):
@@ -227,6 +297,31 @@ class PublishTests(unittest.TestCase):
         publish.publish_render("mode_b", ch, self.ledger, "r1", log=lambda *_: None, force=True)
         with self.assertRaisesRegex(publish.Refused, "already has an upload row"):
             publish.publish_render("mode_b", ch, self.ledger, "r1", log=lambda *_: None, force=True)
+
+    def _earlier_version(self, status):
+        # operator 2026-12-18: a new render of a topic whose first upload is still private
+        self.ledger.record_render({"render_id": "r0", "channel": "mode_b", "topic_key": "sun-flare-test",
+                                   "script_sha256": "0" * 64, "video_path": "unused", "video_sha256": "0" * 64,
+                                   "receipt_json": {}, "qc_json": {}, "status": "QC_PASSED", "created_at": utc_now()})
+        with self.ledger.connect(immediate=True) as con:
+            con.execute("INSERT INTO uploads(upload_id, render_id, channel, status, claim_owner, claimed_at) "
+                        "VALUES('up-r0','r0','mode_b',?,'test','2000-01-01T00:00:00+00:00')", (status,))
+
+    def test_hold_force_uploads_a_new_version_of_a_topic_still_private(self):
+        self._earlier_version("PRIVATE_HOLD")
+        res = publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None, force=True, hold=True)
+        self.assertEqual((res["privacy"], FakeAPI.inserts), ("private", 1))
+
+    def test_a_topic_already_public_or_without_hold_force_stays_refused(self):
+        self._earlier_version("PUBLIC_MANUAL")
+        with self.assertRaisesRegex(publish.Refused, "TOPIC_ALREADY_UPLOADED"):
+            publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None, force=True, hold=True)
+        with self.ledger.connect(immediate=True) as con:
+            con.execute("UPDATE uploads SET status='PRIVATE_HOLD' WHERE upload_id='up-r0'")
+        for kw in ({"force": True}, {"hold": True}, {}):
+            with self.assertRaisesRegex(publish.Refused, "TOPIC_ALREADY_UPLOADED"):
+                publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None, **kw)
+        self.assertEqual(FakeAPI.inserts, 0)
 
     def test_sweep_holds_upload_without_evidence(self):
         publish.publish_render("mode_b", CH, self.ledger, "r1", log=lambda *_: None)
@@ -339,6 +434,16 @@ class BindAndVault(unittest.TestCase):
             v.store_json("x", {"a": 1})
             self.assertEqual(v.load_json("x"), {"a": 1})
             self.assertNotIn(b'"a"', (missing / "x.dpapi").read_bytes())  # encrypted on disk
+
+    def test_channel_tags_ride_on_every_upload(self):
+        # operator 2026-12-18: "authentic" and "unique" on every Short of the channel, as tags
+        ch = CH.model_copy(update={"tags": ["authentic", "unique"]})
+        doc = expanded_doc(**{f"tag[{k}]": f"t{k}" for k in range(15)})
+        sn = publish.build_snippet(doc, {"beats": []}, ch)
+        self.assertEqual(sn["tags"][-2:], ["authentic", "unique"])
+        self.assertEqual(len(sn["tags"]), 15)
+        sn = publish.build_snippet(expanded_doc(**{"tag[1]": "Authentic"}), {"beats": []}, ch)
+        self.assertEqual(sn["tags"], ["sun", "Authentic", "unique"])     # no tag twice, whatever its case
 
     def test_snippet_has_credits_and_no_endorsement(self):
         sn = publish.build_snippet(expanded_doc(), {"beats": [{"asset_key": "nasa_images:GSFC_A", "title": "Sun clip"}]},
