@@ -717,7 +717,8 @@ def cmd_render(a: argparse.Namespace) -> int:
                                             rng=rng, log=_log, line=lines[k], previous=previous_look,
                                             opening=(i == 0 and k == 0), sources=ch.sources, seen_hashes=seen_hashes,
                                             max_asset_uses=max_asset_uses, asset_counts=asset_counts,
-                                            last_asset_key=last_asset_key, shown=shown, generate_missing=True)
+                                            last_asset_key=last_asset_key, shown=shown, generate_missing=True,
+                                            generate_only=bool(getattr(a, "generated", False)))
                 last_asset_key = pick.asset_key
                 previous_look = pick.last_look
                 if len(seen_hashes) > prev_hash_len:
@@ -1456,22 +1457,36 @@ def _render_contest_proc(ledger: Ledger, ch_name: str, contest_id: str, status: 
     from . import contest, proc
 
     c = contest.load(ledger, contest_id)
-    if c["status"] != "accepted" or not c["script_path"]:
-        return {"ok": False, "problems": [f"contest {contest_id} is {c['status']}, not accepted"]}
-    log_base = DATA / "board_jobs" / f"render-{contest_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
-    p = proc.spawn(proc.python_cmd("render", "--channel", ch_name, "--script", str(c["script_path"])),
-                   cwd=TOOLS, log_base=log_base)
-    status.update(pid=p.pid, log=log_base.with_suffix(".err").name, now="рендер: старт")
-    rc = proc.follow(p, log_base.with_suffix(".err"), status)
-    try:
-        doc = json.loads(log_base.with_suffix(".out").read_text(encoding="utf-8") or "{}")
-    except (OSError, ValueError):
-        doc = {}
-    if status.get("stopped"):
-        return {"ok": False, "stopped": True, "problems": ["stopped by the operator"], "log": status["log"]}
-    if rc == 0 and doc.get("ok") and doc.get("render_id"):
-        contest._save(ledger, contest_id, status="rendered", render_id=doc["render_id"])
-    return doc or {"ok": False, "problems": [f"render exited with code {rc} and no result; see {status['log']}"]}
+    # "Приеми всички" (operator 2026-12-19) accepts up to three: each is rendered in turn; one already rendered is
+    # skipped, so "Опитай пак" after a failure renders only what is left
+    paths = c.get("scripts_accepted") or ([c["script_path"]] if c["script_path"] else [])
+    done = dict(c.get("rendered_scripts") or {})
+    todo = [p for p in paths if p not in done]
+    if c["status"] not in ("accepted", "rendered") or not todo:
+        return {"ok": False, "problems": [f"contest {contest_id} is {c['status']}, nothing left to render"]}
+    docs = []
+    for n, script in enumerate(todo, 1):
+        log_base = DATA / "board_jobs" / f"render-{contest_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+        p = proc.spawn(proc.python_cmd("render", "--channel", ch_name, "--script", str(script)), cwd=TOOLS, log_base=log_base)
+        status.update(pid=p.pid, log=log_base.with_suffix(".err").name,
+                      now=f"рендер {n}/{len(todo)}: старт" if len(todo) > 1 else "рендер: старт")
+        rc = proc.follow(p, log_base.with_suffix(".err"), status)
+        try:
+            doc = json.loads(log_base.with_suffix(".out").read_text(encoding="utf-8") or "{}")
+        except (OSError, ValueError):
+            doc = {}
+        if status.get("stopped"):
+            return {"ok": False, "stopped": True, "problems": ["stopped by the operator"], "log": status["log"]}
+        if rc == 0 and doc.get("ok") and doc.get("render_id"):
+            done[script] = doc["render_id"]
+            first = c["render_id"] or doc["render_id"]
+            contest._save(ledger, contest_id, status="rendered", render_id=first, payload={"rendered_scripts": done})
+            c["render_id"] = first
+        docs.append(doc or {"ok": False, "problems": [f"render exited with code {rc} and no result; see {status['log']}"]})
+    if len(docs) == 1:
+        return docs[0]
+    return {"ok": all(d.get("ok") for d in docs), "render_id": c["render_id"], "renders": docs,
+            "problems": [x for d in docs for x in (d.get("problems") or [])]}
 
 
 def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, render) -> tuple[dict | None, dict]:
@@ -1514,7 +1529,7 @@ def cmd_contest(a: argparse.Namespace) -> int:
         if not a.id:
             raise SystemExit("--act needs --id")
         try:
-            res = contest.act(led, hound.default_runner() if a.act == "send_back" else None, a.id, a.act,
+            res = contest.act(led, hound.default_runner() if a.act in ("send_back", "accept") else None, a.id, a.act,
                               letter=a.letter, beat=a.beat, text=a.text or "", note=a.note or "", ch_name=a.channel)
         except contest.ContestError as exc:
             return _out({"ok": False, "problems": [str(exc)]})
@@ -2070,6 +2085,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--no-idea-gate", action="store_true", help="operator only: render a script without an idea block")
     r.add_argument("--test", action="store_true",
                     help="test render: rules that are only a guess about the feed (length, ending, pacing) become advice; truth and fit still refuse; the receipt lists what was bypassed")
+    r.add_argument("--generated", action="store_true",
+                   help="every shot is a picture generated through Muapi (labelled ARTIST'S IMPRESSION); the NASA archive is searched only when one cannot be made")
     r.set_defaults(fn=cmd_render)
     rk = sub.add_parser("recheck", help="run the evidence gate on an existing render and record the proof")
     rk.add_argument("--render", required=True)

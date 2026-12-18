@@ -275,6 +275,52 @@ class BoardTests(unittest.TestCase):
         j = self._json(url, body={"letter": "A", "kind": "hook", "key": "hook", "verdict": "clear"})[1]
         self.assertNotIn("A:hook:hook", j["items"])
 
+    def test_accepting_a_refused_script_runs_with_a_model_then_renders(self):
+        """Live board 2026-12-19: "Продължи с този" said "'NoneType' object has no attribute 'complete_json'": the
+        board called accept without a model, and a refused script needs one to be repaired."""
+        cid = self._awaiting_contest()
+        cur = Path(contest.load(self.ledger, cid)["folder"]) / "script-current.json"
+        cur.write_text(json.dumps({**json.loads(cur.read_text()), "blocking": ["ASK_TOO_TALL:rows"]}))
+        sent = []
+        self.b.jobs["contest_act"] = lambda status, c, body: sent.append(body) or {"ok": True}
+        code, j = self._json(f"/api/contest/{cid}", body={"action": "accept", "letter": "A"})
+        self.assertEqual((code, j.get("started")), (200, True))
+        time.sleep(0.3)
+        self.assertEqual(sent[0]["action"], "accept")
+        self.assertEqual(self.rendered, [cid])
+
+    def test_a_failed_job_can_be_run_again_with_the_same_choice(self):
+        """Operator, 2026-12-19: "if something fails i should be able to retrigger the process"."""
+        cid = self._awaiting_contest()
+        calls = []
+
+        def flaky(status, c, body):
+            calls.append((c, body))
+            if len(calls) == 1:
+                raise RuntimeError("model fell over")
+            return {"ok": True}
+        self.b.jobs["contest_act"] = flaky
+        self.assertEqual(self._json("/api/job/retry", body={"slot": "hound"})[0], 409)   # nothing ran yet
+        self._req(f"/api/contest/{cid}", body={"action": "send_back", "letter": "A", "note": "shorter"})
+        time.sleep(0.3)
+        self.assertTrue(self._json("/api/state")[1]["hound"]["error"])
+        self.assertTrue(self._json("/api/state")[1]["hound"]["can_retry"])
+        code, j = self._json("/api/job/retry", body={"slot": "hound"})
+        self.assertEqual((code, j.get("started")), (200, True))
+        time.sleep(0.3)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0], calls[1])
+
+    def test_accept_all_runs_with_a_model_then_renders(self):
+        cid = self._awaiting_contest()
+        sent = []
+        self.b.jobs["contest_act"] = lambda status, c, body: sent.append(body) or {"ok": True}
+        code, j = self._json(f"/api/contest/{cid}", body={"action": "accept_all"})
+        self.assertEqual((code, j.get("started")), (200, True))
+        time.sleep(0.3)
+        self.assertEqual(sent[0]["action"], "accept_all")
+        self.assertEqual(self.rendered, [cid])
+
     def test_send_back_carries_the_operators_marks_to_the_writers(self):
         cid = self._awaiting_contest()
         sent = []
@@ -485,6 +531,49 @@ class BoardFlow(unittest.TestCase):
             time.sleep(0.1)
         self.assertEqual(self.b.upload_status["result"], {"ok": False})
         self.assertIn("stop", [d["action"] for d in hound_store.decisions(self.ledger) if d["target_kind"] == "job"])
+
+    def test_one_row_per_topic_and_an_uploaded_topic_does_not_wait(self):
+        """Operator, 2026-12-18: the same Short listed 4 times on every tab. A topic is one row; a topic already
+        uploaded waits for nothing; the version kept is the newest that passed its checks."""
+        base = Path(self.tmp.name) / "renders"
+
+        def rnd(topic, stamp, status=None, mtime=0):
+            rid = f"mode_b-{topic}-{stamp}"
+            (base / rid).mkdir(parents=True)
+            if status:
+                with self.ledger.connect() as con:
+                    con.execute("INSERT INTO renders VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                (rid, "mode_b", topic, "s", "v", "h", "{}", "{}", status, stamp))
+            import os
+            os.utime(base / rid, (mtime, mtime))
+            return rid
+
+        old_ok = rnd("galaxy", "20261218T001739Z", "QC_PASSED", 100)
+        up = rnd("galaxy", "20261218T003849Z", "QC_PASSED", 200)
+        rnd("galaxy", "20261218T003230Z", "QC_PASSED", 150)
+        good = rnd("planets", "20261218T211414Z", "QC_PASSED", 300)
+        rnd("planets", "20261218T234804Z", None, 400)          # killed half-way: newer, never finished
+        a = rnd("planck-a", "20261217T100000Z", "QC_FAILED", 50)  # another folder, the same title on screen
+        b = rnd("planck-b", "20261217T110000Z", "QC_PASSED", 60)
+        for rid in (a, b):
+            (base / rid / "script.json").write_text(json.dumps({"title": "Planck Wall"}), encoding="utf-8")
+        with self.ledger.connect() as con:
+            con.execute("INSERT INTO uploads(upload_id, render_id, channel, status, claim_owner, claimed_at) "
+                        "VALUES ('u1', ?, 'mode_b', 'PRIVATE_HOLD', 'me', 'now')", (up,))
+        st = self._json("/api/state")[1]
+        ids = [r["id"] for r in st["renders"] if r["id"] != "mode_b-x-20261216T000000Z"]
+        self.assertEqual(sorted(ids), sorted([up, good, b]))
+        self.assertNotIn(old_ok, [i["id"] for i in st["inbox"]])
+        self.assertEqual(sorted(i["id"] for i in st["inbox"] if i["kind"] == "render"), sorted([good, b]))
+
+    def test_one_contest_per_topic_and_the_one_waiting_for_you_is_kept(self):
+        with self.ledger.connect() as con:
+            for cid, ts, status in (("ct-1", "2026-12-17T02:51", "rejected"), ("ct-2", "2026-12-17T03:03", "awaiting_operator"),
+                                    ("ct-3", "2026-12-17T04:00", "failed")):
+                con.execute("INSERT INTO contests(contest_id, ts, card_id, topic, status, payload_json) VALUES (?,?,?,?,?,?)",
+                            (cid, ts, "", "black hole", status, "{}"))
+        st = self._json("/api/state")[1]
+        self.assertEqual([c["contest_id"] for c in st["contests"]], ["ct-2"])
 
     def test_a_card_shows_its_age_and_its_path_and_a_chosen_card_waits_in_the_inbox(self):
         from datetime import datetime, timedelta, timezone

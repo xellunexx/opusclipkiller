@@ -115,6 +115,67 @@ class ContestTests(unittest.TestCase):
         self.assertNotIn("audio", c["letters"].values())
         self.assertEqual(sum("STAGE:CONTEST_REPAIR" in p and "PAIR:audio" in p for p in runner.prompts), 1)
 
+    def test_when_no_script_passes_the_three_best_wait_for_you(self):
+        """Operator, 2026-12-18: if nothing passed, show the three best and let me confirm which goes on."""
+        cid, c, _ = self._run(ContestRunner(refuse_pairs=set(contest.PAIRS)))
+        self.assertEqual(c["status"], "awaiting_operator")
+        self.assertTrue(c["rescue"])
+        self.assertEqual(len(c["letters"]), len(contest.PAIRS))
+        self.assertEqual(c["top"], ["A", "B", "C"])
+
+    def test_one_script_that_passed_goes_on_as_usual(self):
+        cid, c, _ = self._run(ContestRunner(refuse_pairs=set(contest.PAIRS[1:])))
+        self.assertFalse(c.get("rescue"))
+        self.assertEqual(list(c["letters"].values()), [contest.PAIRS[0]])
+        self.assertEqual(c["tally"]["winner"], "A")
+
+    def test_choosing_a_refused_script_repairs_it_first_or_says_why_in_plain_words(self):
+        runner = ContestRunner(refuse_pairs=set(contest.PAIRS))
+        cid, c, _ = self._run(runner)
+        with self.assertRaises(contest.ContestError) as e:   # the repair fails again: plain words, no code
+            contest.act(self.ledger, runner, cid, "accept", letter="A", scripts_dir=self.base / "scripts")
+        self.assertNotRegex(str(e.exception), r"[A-Z]{3,}_[A-Z]")
+        runner.refuse_pairs.clear()                          # this time the repair works
+        out = contest.act(self.ledger, runner, cid, "accept", letter="B", scripts_dir=self.base / "scripts")
+        self.assertTrue(Path(out["script_path"]).is_file())
+        self.assertEqual(contest.load(self.ledger, cid)["status"], "accepted")
+
+    def test_accept_all_saves_every_one_it_can_and_names_the_rest(self):
+        """Operator, 2026-12-19: "click approve all and just send them working"."""
+        runner = ContestRunner(refuse_pairs=set(contest.PAIRS))
+        cid, c, _ = self._run(runner)
+        first = c["letters"][c["top"][0]]
+        runner.refuse_pairs = {first}                       # the best one cannot be repaired, the other two can
+        out = contest.act(self.ledger, runner, cid, "accept_all", scripts_dir=self.base / "scripts")
+        self.assertEqual([L for L, _ in out["accepted"]], c["top"][1:])
+        self.assertTrue(all(Path(p).is_file() for _, p in out["accepted"]))
+        self.assertEqual(list(out["failed"]), [c["top"][0]])
+        self.assertNotRegex(out["failed"][c["top"][0]], r"[A-Z]{3,}_[A-Z]")
+        after = contest.load(self.ledger, cid)
+        self.assertEqual(after["status"], "accepted")
+        self.assertEqual(after["scripts_accepted"], [p for _, p in out["accepted"]])
+
+    def test_accept_all_on_an_older_contest_takes_the_three_best_by_score(self):
+        cid, c, runner = self._run()
+        tally = {k: v for k, v in c["tally"].items() if k != "ranked"}          # as contests were before 2026-12-18
+        tally["scripts"] = {L: {**s, "peer_mean": {"A": 1, "B": 9, "C": 5, "D": 7, "E": 3}[L]} for L, s in tally["scripts"].items()}
+        contest._save(self.ledger, cid, payload={"tally": tally})
+        out = contest.act(self.ledger, runner, cid, "accept_all", scripts_dir=self.base / "scripts")
+        self.assertEqual([L for L, _ in out["accepted"]], ["B", "D", "C"])
+
+    def test_accept_all_with_nothing_repaired_keeps_the_contest_waiting(self):
+        runner = ContestRunner(refuse_pairs=set(contest.PAIRS))
+        cid, _, _ = self._run(runner)
+        with self.assertRaises(contest.ContestError):
+            contest.act(self.ledger, runner, cid, "accept_all", scripts_dir=self.base / "scripts")
+        self.assertEqual(contest.load(self.ledger, cid)["status"], "awaiting_operator")
+
+    def test_a_refusal_reads_as_one_plain_line(self):
+        for code in ("CLAIM_FALSE:beat 2 x", "NARRATION_LENGTH:80s", "ASK_TOO_TALL:rows", "LOOP_SEAM_STANDALONE:x", "ODD_THING:y"):
+            line = contest.plain(code)
+            self.assertNotIn("_", line)
+            self.assertRegex(line, "[а-я]")
+
     def test_a_dug_card_lends_its_verified_pages_to_the_fact_pack(self):
         # live board 2026-12-17: every contest on a dug card failed at once ("'str' object has no attribute 'get'"):
         # the hound stores dig as {"angles": [...], "pages": [...]} and the contest read it as a list
@@ -178,10 +239,11 @@ class ContestTests(unittest.TestCase):
         self.assertEqual(len(c["letters"]), 4)
         self.assertEqual(c["status"], "awaiting_operator")
 
-    def test_with_fewer_than_two_valid_scripts_there_is_no_vote(self):
-        _, c, runner = self._run(ContestRunner(refuse_pairs=set(contest.PAIRS)))
+    def test_with_no_script_written_there_is_no_vote(self):
+        # operator 2026-12-18: only a script never written drops out; refused ones are scored when none passed
+        _, c, runner = self._run(ContestRunner(fail_draft=set(contest.PAIRS)))
         self.assertEqual(c["status"], "awaiting_operator")
-        self.assertIn("not enough valid scripts", c["note"])
+        self.assertIn("no script was written", c["note"])
         self.assertFalse(any("STAGE:CONTEST_BALLOT" in p for p in runner.prompts))
 
     def test_bad_ballot_scores_are_ignored_and_reported(self):
@@ -240,15 +302,15 @@ class OperatorActionTests(ContestTests):
         self.assertEqual(hound_store.get_card(self.ledger, card)["status"], "used")
         self.assertTrue(any(d["target_id"] == cid and d["action"] == "accept" for d in hound_store.decisions(self.ledger)))
 
-    def test_an_edit_is_rechecked_and_a_refused_script_cannot_be_accepted(self):
+    def test_an_edit_is_rechecked_and_a_refused_script_is_repaired_when_accepted(self):
         cid, _, _ = self._awaiting()
         good = self._act(cid, "edit", letter="A", beat=2, text="Your instinct blames nuclear fire from the core.")
         self.assertEqual(good["blocking"], [])
         bad = self._act(cid, "edit", letter="A", beat=2, text="Your instinct blames 999 fires from the core.")
         self.assertTrue(any(p.startswith("FREE_CHAR") for p in bad["blocking"]))
-        with self.assertRaises(contest.ContestError):
-            self._act(cid, "accept", letter="A")
-        self.assertEqual(contest.load(self.ledger, cid)["status"], "awaiting_operator")
+        out = self._act(cid, "accept", letter="A")               # operator 2026-12-18: repaired first, then saved
+        self.assertTrue(Path(out["script_path"]).is_file())
+        self.assertNotIn("999", Path(out["script_path"]).read_text(encoding="utf-8"))
 
     def test_for_the_operator_a_false_claim_is_a_warning_not_a_lock(self):
         # operator, 2026-12-16: the fact check blocks the machines; the operator sees it and stays the judge

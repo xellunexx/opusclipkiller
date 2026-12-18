@@ -24,8 +24,13 @@ class GenerationUnavailable(RuntimeError):
     pass
 
 
-def prompt_for(line: str, subject: str) -> str:
-    return (f"Photorealistic, scientifically plausible view of {subject}, showing: {line} "
+VIEWS = ("", "Wide establishing view. ", "Close view of the surface. ", "Seen from orbit. ",
+         "Low angle from the ground, looking up. ")
+
+
+def prompt_for(line: str, subject: str, variant: int = 0) -> str:
+    """`variant` picks a camera view (VIEWS), so two shots of one line are two pictures, not one paid twice."""
+    return (f"{VIEWS[variant % len(VIEWS)]}Photorealistic, scientifically plausible view of {subject}, showing: {line} "
             "Cinematic light, sharp detail, natural colours. No text, no letters, no logos, no people, no spacecraft.")
 
 

@@ -679,10 +679,20 @@ class _OutOfTime(Exception):
 
 def _pick_shot(query: str, dur: float, *, ledger: Ledger, used: set[str], log, seen_hashes: list[int] | None = None,
                asset_counts: dict[str, int] | None = None, clock=time.monotonic, generate_missing: bool = False,
-               **kw) -> tuple[Pick, str]:
+               generate_only: bool = False, **kw) -> tuple[Pick, str]:
     """_cascade within a time budget (SHOT_BUDGET_SEC, SHOT_HARD_CAP_SEC). `generate_missing` (the render sets it):
     a shot off the line, or none at all, is replaced by a generated picture (generated_pick). Off by default, so
-    nothing but a render ever pays for a picture (2026-12-18: a test that left it on spent one real generation)."""
+    nothing but a render ever pays for a picture (2026-12-18: a test that left it on spent one real generation).
+    `generate_only` (`studio render --generated`): every shot is a generated picture and the archive is searched only
+    when one cannot be made (operator, 2026-12-18: "пусни ги през muapi")."""
+    if generate_only and kw.get("line"):
+        n = sum(k.startswith("generated:") for k in used)
+        gen = generated_pick(kw["line"], query, dur, ledger=ledger, cache=kw["cache"], log=log, variant=n)
+        if gen is not None and gen.asset_key not in used:
+            used.add(gen.asset_key)
+            if asset_counts is not None:
+                asset_counts[gen.asset_key] = asset_counts.get(gen.asset_key, 0) + 1
+            return gen, query
     t0, reserve = clock(), {}
 
     def out_of_time() -> bool:
@@ -736,10 +746,11 @@ def _pick_shot(query: str, dur: float, *, ledger: Ledger, used: set[str], log, s
     return instead(pick, q)
 
 
-def generated_pick(line: str, subject: str, dur: float, *, ledger: Ledger, cache: Path, log) -> Pick | None:
+def generated_pick(line: str, subject: str, dur: float, *, ledger: Ledger, cache: Path, log,
+                   variant: int = 0) -> Pick | None:
     """A picture generated for `line` (generate.py), judged by the same frame gate as archive footage; None when it
     cannot be made or the gate does not call it a match. Recorded in the ledger's assets like any other picture."""
-    prompt = generate.prompt_for(line, subject)
+    prompt = generate.prompt_for(line, subject, variant)
     try:
         local = generate.generate(prompt, Path(cache))
     except Exception as exc:
