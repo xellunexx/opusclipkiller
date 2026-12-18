@@ -104,6 +104,26 @@ class PickShotGeneratesInsteadOfAMiss(unittest.TestCase):
         paid.assert_not_called()
         self.assertEqual(got.asset_key, "nasa_images:PIA00255")
 
+    def test_generate_only_skips_the_archive_and_varies_the_view(self):
+        prompts = []
+
+        def fake_gen(prompt, cache):
+            prompts.append(prompt)
+            return png(cache / "generated" / f"k{len(prompts)}.png")
+
+        used = set()
+        with mock.patch.object(footage, "_cascade", side_effect=AssertionError("archive searched")), \
+                mock.patch.object(footage.generate, "generate", side_effect=fake_gen), \
+                mock.patch.object(footage, "_frames_ok", return_value=("match", [{"ok": True}], [b"band"])), \
+                mock.patch.object(footage.media, "look_features", return_value=None):
+            a, _ = footage._pick_shot(SUBJECT, 3.0, ledger=self.ledger, used=used, log=lambda *_: None,
+                                      others=[], cache=self.d, rng=None, line=LINE, generate_only=True)
+            b, _ = footage._pick_shot(SUBJECT, 3.0, ledger=self.ledger, used=used, log=lambda *_: None,
+                                      others=[], cache=self.d, rng=None, line=LINE, generate_only=True)
+        self.assertTrue(a.asset_key.startswith("generated:") and b.asset_key.startswith("generated:"))
+        self.assertNotEqual(prompts[0], prompts[1])          # same line twice: two different views, two pictures
+        self.assertEqual(used, {a.asset_key, b.asset_key})
+
     def test_a_generated_picture_the_gate_does_not_pass_is_not_used(self):
         got, *_ = self.pick(gate="refused")
         self.assertEqual(got.asset_key, "nasa_images:PIA00255")

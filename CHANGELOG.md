@@ -32,6 +32,85 @@ Free local tools for the YouTube channel. Claude Code learns them from the skill
 - Tests: `tests/test_studio_classroom.py` +5 (the 9x16 profile; a drawn Short uploads private with engine texts, a
   720x1280 thumbnail, the drawn credit, `#shorts` and `DEEP_70S`/`drawn`; an unclaimed number on a drawn Short fails;
   the operator deletes an upload and the topic may go up again; a video already deleted in Studio is recorded).
+## 2026-12-19: "Опитай пак" on every failed job, "Приеми всички" in the Room
+
+- Operator, 2026-12-19: "if something fails i should be able to retrigger the process or click "approve all" and
+  just send them working"; "Да, направи ги".
+- **Retry** (`board.py`): `start` keeps each slot's last job and its arguments (`_last`). A slot whose last job
+  raised, or returned `ok: false` without being stopped, shows `can_retry` in the state. `POST /api/job/retry
+  {slot}` runs that job again with the same choice and records a `retry` decision. On the page, "Опитай пак" sits
+  next to the failed job.
+- **Accept all** (`contest.act` `accept_all`): up to three scripts (the rescue's `top`, else the tally's `ranked`)
+  go through `_accept_one` (repair if refused, write the script). Those that come out clean are saved
+  (`scripts_accepted`), and each that does not is named in plain words (`failed_to_accept`). If none comes out clean,
+  the contest stays waiting. On the board it runs as the model job, then the render.
+- **Render** (`cli._render_contest_proc`): renders every accepted script in turn and records each in
+  `rendered_scripts`. A retry renders only what is left.
+- Tests: `test_a_failed_job_can_be_run_again_with_the_same_choice`, `test_accept_all_runs_with_a_model_then_renders`,
+  `test_accept_all_saves_every_one_it_can_and_names_the_rest`, `test_accept_all_with_nothing_repaired_keeps_the_contest_waiting`,
+  `test_each_accepted_script_renders_and_a_retry_does_only_what_is_left`, `test_accept_all_on_an_older_contest_takes_the_three_best_by_score`
+  (contests from before `ranked` was kept are ranked by the peer mean) (each failed first; the render test was
+  checked against the old code by stashing it).
+
+## 2026-12-19: "Продължи с този" ran without a model
+
+- Live board: "Поправката не се получи: моделът не отговори ('NoneType' object has no attribute 'complete_json')".
+- Cause: the board and `studio contest --act` chose which actions get a model from a list that held only
+  `send_back`; accept never needed one until accept learned to repair a refused script.
+- `board.contest_action`: accepting a refused script runs as the model job `contest_accept` (`_accept_then_render`:
+  the contest's `contest_act` with a model, then the render). A clean script is still accepted at once. `cli.py`
+  passes a model to `--act accept` too.
+- Test: `test_accepting_a_refused_script_runs_with_a_model_then_renders` (failed first on the old path).
+
+## 2026-12-18: contest, the three best wait for you when none passed; Claude when the council is out of credit
+
+- Operator, 2026-12-18, on a contest whose five scripts all "отпадна" with codes: "ако нещо е отпаднало искам да
+  видя трите най-добри кандидата и да потвърдя кой да продължи. изобщо не ме интересува никъв код"; then "само
+  когато няма минал през гейтовете"; then, on three pairs dead of "credits balance is too low": "run me claude
+  agents then. haiku/opus/sonnet 5.5".
+- **`contest.run_contest`:** a refused script is still written (`_run_pair` returns its check). If at least one
+  passed, only those are scored, as before (one is now enough: it was "not enough valid scripts" under two). If none
+  passed, the refused ones are scored and the contest waits with `rescue: true` and `top` (the three best by the
+  tally's `ranked`). Only a script never written drops out.
+- **`contest.act` accept:** a script with a refusal is repaired first (`_repair`, one call, the same check, a false
+  claim still refuses). Still refused: one plain Bulgarian line ("Не успях да го поправя: ... Избери друг."). The
+  send-back path uses the same `_repair`.
+- **`contest.plain`:** a refusal as one Bulgarian line, no code. The board shows these in place of the codes
+  (`problems` on each script, `reason` on each pair). In a rescue the Room shows only the three, a line saying so,
+  and "Продължи с този".
+- **`hound.ClaudeStageRunner` / `default_runner`:** `claude -p` with the model picked by the prompt's STAGE: ballots
+  on `claude-haiku-5-5`, attack, repair and lead on `claude-opus-5-5`, the rest on `claude-sonnet-5-5`. A council call
+  that fails on quota moves every call to Claude for an hour (`COUNCIL_PAUSE_SEC`); the council's own fallback had
+  spent the same exhausted credit three times. Any other council error still raises.
+- Measured: each of the three model names answered one real `claude -p` call. Tests: 4 new contest tests, 3 runner
+  tests (all failed first); two old tests now follow the new rule
+  (`test_with_no_script_written_there_is_no_vote`, `test_an_edit_is_rechecked_and_a_refused_script_is_repaired_when_accepted`).
+
+## 2026-12-18: board, one row per Short and no brown
+
+- Operator, 2026-12-18: "кво е тва кафяво на черен фон. махни всички повтарящи се сесии по всички табове."
+- **Repeats** (`board.py`): the "Чака теб" bar above every tab listed every render that passed and was not uploaded,
+  so the old versions of an uploaded topic waited forever (Planck 4 times, How Many Earths twice).
+  - `inbox`: a render whose topic (`topic_key`) has any upload (held or public) waits for nothing.
+  - `renders`: one row per Short, keyed by the title on screen (else the folder minus its UTC stamp, `_topic_of`).
+    It keeps the newest version that passed its checks, else the newest.
+  - `contest_list`: one row per topic. It keeps the contest waiting for you, else the newest.
+- **Colours** (`board/index.html`): the warm palette and the amber tints (#2a2114, #3a2c12, #6b5220) read as brown
+  on black. Now a cool neutral dark with a blue accent (`--accbg`, `--accline`); the waiting rows are plain cards
+  with an accent edge.
+- Measured on the live ledger: waiting rows 8 → 3. Tests: `test_one_row_per_topic_and_an_uploaded_topic_does_not_wait`,
+  `test_one_contest_per_topic_and_the_one_waiting_for_you_is_kept` (both failed first).
+
+## 2026-12-18: `studio render --generated`, every shot generated through Muapi
+
+- Operator, 2026-12-18, after a day of planet renders lost in the NASA archive: "пусни ги през muapi Или ги направи ти".
+- **`studio render --generated`** (`cli.py`) passes `generate_only=True` to the shot picker. **`footage._pick_shot`**
+  then makes every shot a generated picture (`generated_pick`, same frame gate, same badge and upload disclosure)
+  and searches the archive only when one cannot be made.
+- **`generate.prompt_for(line, subject, variant)`:** `VIEWS` cycles the camera (wide, surface, orbit, low angle) by
+  the number of generated shots already in the Short, so two shots of one line are two different pictures, not the
+  same cached one.
+- Test: `test_generate_only_skips_the_archive_and_varies_the_view` (failed first: the archive was searched).
 
 ## 2026-12-18: where the archive has no picture that fits, one is generated
 

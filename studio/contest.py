@@ -313,9 +313,10 @@ def _run_pair(ledger, runner, cid, folder, pair, slot, idx, pack, brief, ch, ch_
     _write(folder, f"{pair}-current.json", {**chk, "slot": slot, "version": 0})
     if chk["blocking"]:
         reason = "; ".join(chk["blocking"])[:600]
-        _pair_state(ledger, cid, pair, state="out", reason=reason, attacks=attacks, advice=chk["advice"])
+        _pair_state(ledger, cid, pair, state="out", reason=reason, attacks=attacks, advice=chk["advice"],
+                    title=chk["doc"].get("title", ""))
         _ev(ledger, cid, "out", pair=pair, reason=reason)
-        return None
+        return chk  # refused, but written: it competes only when no script passed (run_contest)
     _pair_state(ledger, cid, pair, state="valid", attacks=attacks, advice=chk["advice"], repaired=repaired,
                 est_sec=chk["est_sec"], title=chk["doc"].get("title", ""))
     _ev(ledger, cid, "check", pair=pair, blocking=[], advice=chk["advice"])
@@ -382,7 +383,7 @@ def tally(ballots: list[dict], lead: dict[str, float] | None = None) -> dict:
         out[L] = {"peer_mean": peer, "lead": lead.get(L), "all_mean": mean(judges) if judges else None,
                   "by_pair": pair_means, "voters": voters}
     ranked = sorted(letters, key=lambda L: (-(out[L]["peer_mean"] or 0), -(out[L]["lead"] or 0), L))
-    return {"scripts": out, "winner": ranked[0] if ranked else ""}
+    return {"scripts": out, "winner": ranked[0] if ranked else "", "ranked": ranked}
 
 
 # ---------------------------------------------------------------- the run
@@ -446,9 +447,13 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
             results = list(ex.map(lambda i: _run_pair(ledger, runner, cid, folder, PAIRS[i], slots[i], i, pack, brief, ch, ch_name, arm),
                                   range(len(PAIRS))))
         stop_point()
-        valid = {PAIRS[i]: r for i, r in enumerate(results) if r}
-        if len(valid) < 2:
-            note = f"not enough valid scripts ({len(valid)} of {len(PAIRS)})"
+        written = {PAIRS[i]: r for i, r in enumerate(results) if r}
+        valid = {p: r for p, r in written.items() if not r["blocking"]}
+        # operator 2026-12-18: when no script passed, the refused ones are scored and the three best wait for a choice
+        rescue = not valid
+        valid = valid or written
+        if not valid:
+            note = f"no script was written ({len(PAIRS)} of {len(PAIRS)} pairs failed)"
             _save(ledger, cid, status="awaiting_operator", payload={"note": note})
             _ev(ledger, cid, "awaiting", note=note)
             return cid
@@ -497,7 +502,8 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
         result = tally(ballots, lead)
         _write(folder, "tally.json", result)
         _save(ledger, cid, status="awaiting_operator", winner=result["winner"],
-              payload={"letters": letters, "tally": result, "note": ""})
+              payload={"letters": letters, "tally": result, "note": "", "rescue": rescue,
+                       "top": result["ranked"][:3] if rescue else []})
         _ev(ledger, cid, "tally", winner=result["winner"],
             peer={L: round(s["peer_mean"] or 0, 2) for L, s in result["scripts"].items()})
         _ev(ledger, cid, "awaiting", winner=result["winner"])
@@ -512,7 +518,7 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
 
 # ---------------------------------------------------------------- the operator
 
-ACTIONS = ("accept", "edit", "send_back", "reject")
+ACTIONS = ("accept", "accept_all", "edit", "send_back", "reject")
 
 
 def _load_pack(ledger: Ledger, folder: Path, domains: dict) -> writer.FactPack:
@@ -531,6 +537,61 @@ def _save_version(folder: Path, pair: str, cur: dict, chk: dict) -> dict:
     return new
 
 
+PLAIN = (("CLAIM", "има твърдение, което източникът не потвърждава"), ("FREE_", "има число или име без източник"),
+         ("NARRATION_LENGTH", "излиза по-дълъг или по-къс от целта"), ("HOOK_TOO_TALL", "куката не се събира на екрана"),
+         ("ASK_TOO_TALL", "въпросът към зрителя не се събира на екрана"),
+         ("LOOP_", "краят не се връща гладко към началото"), ("TIME_WORD", "думата за време стои до грешно число"),
+         ("MODEL_FAILED", "моделът не отговори"), ("REPAIR_FAILED", "поправката не се получи"))
+
+
+def plain(problem: str) -> str:
+    """A refusal as the operator reads it: one Bulgarian line, no code (operator 2026-12-18)."""
+    code = str(problem).split(":", 1)[0]
+    return next((text for prefix, text in PLAIN if code.startswith(prefix)), "има нужда от поправка")
+
+
+def _repair(ledger, runner, c: dict, pair: str, cur: dict, pack, ch, ch_name: str, instruction: str, *,
+            claims_block: bool) -> dict:
+    """One repair call on a pair's current script, then the check again (not re-scored)."""
+    base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), [], budget=writer.word_budget_for(
+        ch, ch_name, cur["slot"]["roles_template"], pack), hook_chars=writer.hook_chars_for(ch),
+        ending_arm=c.get("ending_arm")))
+    try:
+        final = _draft_from(runner.complete_json(
+            f"STAGE:CONTEST_REPAIR\nPAIR:{pair}\nMEMBER:{pair}-H\n{instruction}\n\nYOUR SCRIPT:\n"
+            f"{json.dumps(cur['doc'], ensure_ascii=False)}\n\nTHE RULES:\n{base}\n\n"
+            'Return JSON {"final": {...the script JSON...}}', system="You repair a script and return JSON.", timeout_sec=300))
+    except Exception as exc:
+        raise ContestError(f"Поправката не се получи: моделът не отговори ({str(exc)[:120]})") from exc
+    return _check(final, cur["slot"], pack, ch, ch_name, ledger, runner, head=f"PAIR:{pair}\n",
+                  claims_block=claims_block, ending_arm=c.get("ending_arm"))
+
+
+def _accept_one(ledger, runner, c: dict, letter: str, ch, ch_name: str, scripts_dir: Path | None) -> Path:
+    """One script of the contest written to the scripts folder. A refused one is repaired first (operator 2026-12-18);
+    still refused, a ContestError in plain words."""
+    folder, pair = Path(c["folder"]), c["letters"][letter]
+    cur = json.loads((folder / f"{pair}-current.json").read_text(encoding="utf-8"))
+    if cur["blocking"]:
+        chk = _repair(ledger, runner, c, pair, cur, _load_pack(ledger, folder, ch.source_domains), ch, ch_name,
+                      "The automatic check refuses your script for these reasons. Fix only these and keep the "
+                      "rest:\n- " + "\n- ".join(cur["blocking"]), claims_block=True)
+        cur = _save_version(folder, pair, cur, chk)
+        _pair_state(ledger, c["contest_id"], pair, blocking=cur["blocking"], advice=cur["advice"], version=cur["version"])
+        if cur["blocking"]:
+            raise ContestError("Не успях да го поправя: " + "; ".join(dict.fromkeys(map(plain, cur["blocking"])))
+                               + ". Избери друг.")
+    doc = cur["doc"]
+    target_dir = Path(scripts_dir or DATA / "scripts") / ch_name
+    target_dir.mkdir(parents=True, exist_ok=True)
+    path = target_dir / f"{utc_now()[:10]}-{doc['topic_key']}.json"
+    n = 2
+    while path.exists():
+        path, n = target_dir / f"{utc_now()[:10]}-{doc['topic_key']}-{n}.json", n + 1
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
 def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | None = None, beat: int | None = None,
         text: str = "", note: str = "", ch_name: str = "mode_b", scripts_dir: Path | None = None) -> dict:
     """The operator's decision on a contest that waits for them. Every action is an operator_decisions row."""
@@ -545,6 +606,23 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
         _save(ledger, contest_id, status="rejected")
         if c["card_id"]:
             hound_store.set_status(ledger, c["card_id"], "reserve", note="contest rejected")
+    elif action == "accept_all":  # operator 2026-12-19: the three best all go on; each one that cannot be repaired is named
+        sc = c["tally"].get("scripts") or {}  # contests from before "ranked" was kept: rank by the peer mean again
+        order = c.get("top") or c["tally"].get("ranked") or sorted(c["letters"], key=lambda L: (-((sc.get(L) or {}).get("peer_mean") or 0), L))
+        order = [L for L in order if L in c["letters"]][:3]
+        accepted, failed = [], {}
+        for L in order:
+            try:
+                accepted.append((L, str(_accept_one(ledger, runner, c, L, ch, ch_name, scripts_dir))))
+            except ContestError as exc:
+                failed[L] = str(exc)
+        if not accepted:
+            raise ContestError("Нито един не се поправи: " + " ".join(f"{L}: {m}" for L, m in failed.items()))
+        _save(ledger, contest_id, status="accepted", winner=accepted[0][0], script_path=accepted[0][1],
+              payload={"scripts_accepted": [p for _, p in accepted], "failed_to_accept": failed})
+        if c["card_id"]:
+            hound_store.set_status(ledger, c["card_id"], "used", note=f"contest {contest_id} scripts {''.join(L for L, _ in accepted)}")
+        out.update(accepted=accepted, failed=failed)
     else:
         pair = c["letters"].get(str(letter or "").upper())
         if not pair:
@@ -552,16 +630,7 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
         letter = str(letter).upper()
         cur = json.loads((folder / f"{pair}-current.json").read_text(encoding="utf-8"))
         if action == "accept":
-            if cur["blocking"]:
-                raise ContestError("the script is refused: " + "; ".join(cur["blocking"]))
-            doc = cur["doc"]
-            target_dir = Path(scripts_dir or DATA / "scripts") / ch_name
-            target_dir.mkdir(parents=True, exist_ok=True)
-            path = target_dir / f"{utc_now()[:10]}-{doc['topic_key']}.json"
-            n = 2
-            while path.exists():
-                path, n = target_dir / f"{utc_now()[:10]}-{doc['topic_key']}-{n}.json", n + 1
-            path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+            path = _accept_one(ledger, runner, c, letter, ch, ch_name, scripts_dir)
             _save(ledger, contest_id, status="accepted", winner=letter, script_path=str(path))
             if c["card_id"]:
                 hound_store.set_status(ledger, c["card_id"], "used", note=f"contest {contest_id} script {letter}")
@@ -581,20 +650,8 @@ def act(ledger: Ledger, runner, contest_id: str, action: str, *, letter: str | N
                        "est_sec": est, "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")},
                        "seam": sj}
             else:  # send_back: one repair call with the operator's note, re-checked, not re-scored
-                base = _strip_stage(writer._writer_prompt(pack, cur["slot"], PAIRS.index(pair), [], budget=writer.word_budget_for(
-                    ch, ch_name, cur["slot"]["roles_template"], pack), hook_chars=writer.hook_chars_for(ch),
-                    ending_arm=c.get("ending_arm")))
-                try:
-                    final = _draft_from(runner.complete_json(
-                        f"STAGE:CONTEST_REPAIR\nPAIR:{pair}\nMEMBER:{pair}-H\nThe operator sends your script back with "
-                        f"this note. Follow it and keep everything else:\n{note}\n\nYOUR SCRIPT:\n"
-                        f"{json.dumps(cur['doc'], ensure_ascii=False)}\n\nTHE RULES:\n{base}\n\n"
-                        'Return JSON {"final": {...the script JSON...}}', system="You repair a script and return JSON.",
-                        timeout_sec=300))
-                except Exception as exc:
-                    raise ContestError(f"the repair call failed: {str(exc)[:200]}") from exc
-                chk = _check(final, cur["slot"], pack, ch, ch_name, ledger, runner, head=f"PAIR:{pair}\n",
-                             claims_block=False, ending_arm=c.get("ending_arm"))
+                chk = _repair(ledger, runner, c, pair, cur, pack, ch, ch_name, "The operator sends your script back with "
+                              f"this note. Follow it and keep everything else:\n{note}", claims_block=False)
             new = _save_version(folder, pair, cur, chk)
             _pair_state(ledger, contest_id, pair, blocking=new["blocking"], advice=new["advice"], version=new["version"],
                         title=(new["doc"] or {}).get("title", ""))

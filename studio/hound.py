@@ -66,23 +66,59 @@ Return JSON: {{"read_first": ["I-ids"], "drop": [{{"id": "I-id", "reason": "..."
     return list(dict.fromkeys(first)), drops
 
 
+CLAUDE_MODELS = {"CONTEST_BALLOT": "claude-haiku-5-5", "CONTEST_ATTACK": "claude-opus-5-5",
+                 "CONTEST_REPAIR": "claude-opus-5-5", "CONTEST_LEAD": "claude-opus-5-5"}
+CLAUDE_DEFAULT = "claude-sonnet-5-5"
+COUNCIL_PAUSE_SEC = 3600  # out of council credit: Claude for an hour, then the council is tried again
+
+
+class ClaudeStageRunner:
+    """`claude -p`, the model picked by the prompt's STAGE line (operator 2026-12-18: "haiku/opus/sonnet 5.5"):
+    many short ballots on Haiku, the attack, repair and lead judge on Opus, the rest on Sonnet."""
+
+    def __init__(self, make: Callable[[str], Any] | None = None):
+        from .writer import ClaudeCliRunner
+        self.make = make or (lambda model: ClaudeCliRunner(provider="claude", model=model))
+        self.runners: dict[str, Any] = {}
+
+    def complete_json(self, prompt: str, *, system: str = "", timeout_sec: float = 180.0) -> dict:
+        stage = re.search(r"^STAGE:(\w+)", prompt, re.M)
+        model = CLAUDE_MODELS.get(stage[1] if stage else "", CLAUDE_DEFAULT)
+        if model not in self.runners:
+            self.runners[model] = self.make(model)
+        return self.runners[model].complete_json(prompt, system=system, timeout_sec=timeout_sec)
+
+
 def default_runner():
-    """The writer's model path: the council if it has quota, else `claude -p`."""
+    """The writer's model path: the council if it has quota, else Claude (`ClaudeStageRunner`). A council call that
+    runs out of credit mid-run moves every call to Claude for COUNCIL_PAUSE_SEC (2026-12-18: three contest pairs died
+    on "credits balance is too low" because the council's own fallback spends the same credit)."""
     from . import council as council_mod
-    from .writer import ClaudeCliRunner, WriterError
+    from .writer import WriterError
 
     try:
         orch = council_mod.CouncilOrchestrator()
         if not orch.plan.get("exhausted"):
             class _Council:
+                claude_until = 0.0
+                claude = None
+
                 def complete_json(self, prompt: str, *, system: str = "", timeout_sec: float = 180.0) -> dict:
-                    m, eff = orch.plan["miner"]
-                    return orch.call_with_failover(prompt, system=system, model=m, effort=eff, timeout_sec=timeout_sec)
+                    if time.time() >= self.claude_until:
+                        m, eff = orch.plan["miner"]
+                        try:
+                            return orch.call_with_failover(prompt, system=system, model=m, effort=eff, timeout_sec=timeout_sec)
+                        except WriterError as exc:
+                            if "QUOTA_ERROR" not in str(exc):
+                                raise
+                            self.claude_until = time.time() + COUNCIL_PAUSE_SEC
+                    self.claude = self.claude or ClaudeStageRunner()
+                    return self.claude.complete_json(prompt, system=system, timeout_sec=timeout_sec)
             return _Council()
     except (WriterError, OSError, KeyError):
         pass
     if shutil.which("claude") or (Path.home() / ".local" / "bin" / "claude.exe").is_file():
-        return ClaudeCliRunner(provider="claude")
+        return ClaudeStageRunner()
     raise HoundError("no model available: the council is out of quota and `claude` is not installed")
 
 

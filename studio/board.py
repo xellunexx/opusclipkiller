@@ -73,6 +73,11 @@ def _safe_name(s: str) -> bool:
     return bool(_NAME.match(s)) and ".." not in s
 
 
+def _topic_of(render_id: str) -> str:
+    """A render folder is `<channel>-<topic>-<UTC stamp>`: every version of one Short shares the part before the stamp."""
+    return re.sub(r"-\d{8}T\d{6}Z$", "", render_id)
+
+
 def _read_json(p: Path) -> Any:
     try:
         return json.loads(p.read_text(encoding="utf-8"))
@@ -90,6 +95,8 @@ class Board:
         self.upload_status: dict[str, Any] = {"running": False, "now": "idle"}
         self._lock = threading.Lock()
         self._busy: dict[str, bool] = {}
+        self._last: dict[str, tuple[str, tuple]] = {}
+        self.jobs.setdefault("contest_accept", self._accept_then_render)
         contest.ensure(ledger)
 
     # ---- jobs ------------------------------------------------------------------------------------
@@ -99,6 +106,7 @@ class Board:
             if self._busy.get(slot):
                 return {"started": False, "busy": slot}
             self._busy[slot] = True
+            self._last[slot] = (name, args)  # "Опитай пак" runs exactly this again (operator 2026-12-19)
         status = self.upload_status if slot == "upload" else self.status
 
         def work() -> None:
@@ -165,9 +173,16 @@ class Board:
         dirs = sorted((d for d in self.renders_dir.iterdir() if d.is_dir() and _safe_name(d.name)),
                       key=lambda d: d.stat().st_mtime, reverse=True)[:limit]
         rows = self._qc_rows([d.name for d in dirs])
-        return [{"id": d.name, "title": (_read_json(d / "script.json") or {}).get("title") or d.name,
+        title = {d.name: (_read_json(d / "script.json") or {}).get("title") for d in dirs}
+        key = lambda d: (title[d.name] or "").strip().lower() or _topic_of(d.name)  # what the operator sees
+        passed = lambda d: (rows.get(d.name) or {}).get("status") == "QC_PASSED"
+        best: dict[str, Path] = {}  # one row per Short (operator 2026-12-18): the newest version that passed, else the newest
+        for d in dirs:
+            if key(d) not in best or (passed(d) and not passed(best[key(d)])):
+                best[key(d)] = d
+        return [{"id": d.name, "title": title[d.name] or d.name,
                  "video": self._video_name(d), "status": (rows.get(d.name) or {}).get("status", "not in ledger"),
-                 "mtime": d.stat().st_mtime} for d in dirs]
+                 "mtime": d.stat().st_mtime} for d in dirs if best[key(d)] is d]
 
     def render_detail(self, rid: str) -> dict | None:
         folder = self.renders_dir / rid
@@ -213,7 +228,8 @@ class Board:
         cards = self.cards()
         renders = self.renders()
         contests = self.contest_list()
-        return {"hound": {k: v for k, v in self.status.items()}, "upload": dict(self.upload_status),
+        return {"hound": {**self.status, "can_retry": self._can_retry("hound")},
+                "upload": {**self.upload_status, "can_retry": self._can_retry("upload")},
                 "events": hound_store.recent_events(self.ledger, 60, skip_kinds=NOISE_KINDS), "cards": cards,
                 "renders": renders, "decisions": hound_store.decisions(self.ledger, 30), "channel": self.ch_name,
                 "contests": contests, "ending_experiment": self.ending_experiment(),
@@ -254,10 +270,14 @@ class Board:
                 items.append({"step": "room", "kind": "contest", "id": c["contest_id"], "text": c.get("title") or c.get("topic"),
                               "what": "сценариите чакат твоя избор"})
         decided = {d["target_id"] for d in hound_store.decisions(self.ledger, 500) if d["target_kind"] == "render"}
-        with self.ledger.connect() as con:
+        with self.ledger.connect() as con:  # a topic with any upload (held or public) waits for nothing more
             uploaded = {r["render_id"] for r in con.execute("SELECT render_id FROM uploads")}
+            done = {r[0] for r in con.execute("SELECT r.topic_key FROM uploads u JOIN renders r ON r.render_id=u.render_id "
+                                              "WHERE u.status != 'RELEASED_BEFORE_UPLOAD'")}
+            topic = dict(con.execute("SELECT render_id, topic_key FROM renders").fetchall())
         for r in renders:
-            if r["status"] == "QC_PASSED" and r["id"] not in uploaded and r["id"] not in decided:
+            if (r["status"] == "QC_PASSED" and r["id"] not in uploaded and r["id"] not in decided
+                    and topic.get(r["id"]) not in done):
                 items.append({"step": "render", "kind": "render", "id": r["id"], "text": r["title"],
                               "what": "мина проверките, чака преглед и качване"})
         return items
@@ -343,6 +363,20 @@ class Board:
                 "totals": sorted(totals.items()), "videos": videos}
 
     # ---- stopping --------------------------------------------------------------------------------
+    def _can_retry(self, slot: str) -> bool:
+        st = self.upload_status if slot == "upload" else self.status
+        res = st.get("result")
+        failed = bool(st.get("error")) or (isinstance(res, dict) and res.get("ok") is False and not res.get("stopped"))
+        return slot in self._last and not st.get("running") and failed
+
+    def retry(self, slot: str) -> tuple[int, dict]:
+        """The last job of a slot, again, when it failed (operator 2026-12-19: "i should be able to retrigger")."""
+        if not self._can_retry(slot):
+            return 409, {"error": "няма паднала работа за повтаряне в този слот"}
+        name, args = self._last[slot]
+        hound_store.decide(self.ledger, "job", name, "retry", "")
+        return 200, self.start(name, *args)
+
     def stop(self, slot: str) -> tuple[int, dict]:
         """Stops the process a job started (a render). A model job in the hound slot has no process to stop."""
         status = self.upload_status if slot == "upload" else self.status
@@ -364,11 +398,19 @@ class Board:
 
     def contest_list(self) -> list[dict]:
         """The last contests, each named by its card's one-line angle (the topic key alone did not say which ran)."""
-        out = []
-        for c in contest.contests(self.ledger, 15):
+        out, seen = [], {}
+        for c in contest.contests(self.ledger, 30):
+            k = c.get("topic") or c["contest_id"]  # one row per topic: the one waiting for you, else the newest
+            if k in seen and not (c["status"] == "awaiting_operator" and out[seen[k]]["status"] != "awaiting_operator"):
+                continue
             card = hound_store.get_card(self.ledger, c["card_id"]) if c.get("card_id") else None
-            out.append({**c, "title": ((card or {}).get("angle") or c.get("topic") or "").strip()})
-        return out
+            row = {**c, "title": ((card or {}).get("angle") or c.get("topic") or "").strip()}
+            if k in seen:
+                out[seen[k]] = row
+            else:
+                seen[k] = len(out)
+                out.append(row)
+        return out[:15]
 
     def ending_experiment(self) -> dict:
         ch = channel(self.ch_name)
@@ -386,6 +428,7 @@ class Board:
             cur = _read_json(folder / f"{pair}-current.json") or {}
             draft = (_read_json(folder / f"{pair}-draft.json") or {}).get("doc") or {}
             scripts[letter] = {"pair": pair, "doc": cur.get("doc"), "blocking": cur.get("blocking", []),
+                               "problems": list(dict.fromkeys(map(contest.plain, cur.get("blocking", [])))),
                                "advice": cur.get("advice", []), "warnings": cur.get("warnings", []),
                                "facts_checked": (cur.get("fact_check") or {}).get("ran", False),
                                "seam": cur.get("seam"),
@@ -397,7 +440,9 @@ class Board:
                                "craft": cur.get("craft") if isinstance(cur.get("craft"), dict) else None}
         ballots = [b for b in (_read_json(f) for f in sorted(folder.glob("ballot-*.json"))) if b] if folder.is_dir() else []
         brief = (folder / "brief.md").read_text(encoding="utf-8") if (folder / "brief.md").is_file() else ""
-        return {**c, "scripts": scripts, "ballots": ballots, "lead": _read_json(folder / "lead.json"), "brief": brief,
+        pairs = {p: {**v, "reason": "; ".join(dict.fromkeys(contest.plain(x) for x in str(v.get("reason") or "").split("; ") if x))}
+                 for p, v in (c.get("pairs") or {}).items()}  # the operator reads plain words, not codes (2026-12-18)
+        return {**c, "pairs": pairs, "scripts": scripts, "ballots": ballots, "lead": _read_json(folder / "lead.json"), "brief": brief,
                 "items": self.item_verdicts(cid)}
 
     # ---- the operator's verdict on one part of a script: a hook, the title, a line, a retention method -------------
@@ -453,6 +498,17 @@ class Board:
             out["dig"] = self.start("dig", cid)  # a chosen card gets the hound's full attention
         return 200, out
 
+    @staticmethod
+    def _refused(c: dict, letter: str) -> bool:
+        pair = (c.get("letters") or {}).get(letter.upper())
+        cur = _read_json(Path(c.get("folder") or "") / f"{pair}-current.json") if pair else None
+        return bool((cur or {}).get("blocking"))
+
+    def _accept_then_render(self, status: dict, cid: str, body: dict) -> dict:
+        out = self.jobs["contest_act"](status, cid, body)  # raises in plain words when the repair fails
+        out["render"] = self.start("render", cid)
+        return out
+
     def contest_action(self, cid: str, body: dict) -> tuple[int, dict]:
         action = str(body.get("action") or "")
         try:
@@ -470,6 +526,8 @@ class Board:
             if dropped:  # the operator's ✓ and ✗ marks travel with the note
                 body = {**body, "note": "\n\n".join(x for x in (str(body.get("note") or ""), dropped) if x)}
             return 200, self.start("contest_act", cid, body)
+        if action == "accept_all" or (action == "accept" and self._refused(c, str(body.get("letter") or ""))):
+            return 200, self.start("contest_accept", cid, body)  # its repair is a model call: the model slot, then render
         try:
             beat = int(body["beat"]) if body.get("beat") not in (None, "") else None
             out = contest.act(self.ledger, None, cid, action, letter=body.get("letter"), beat=beat,
@@ -657,6 +715,11 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 if slot not in ("hound", "upload"):
                     return self._json(400, {"error": "slot must be hound or upload"})
                 return self._json(*board.stop(slot))
+            if parts == ["api", "job", "retry"]:
+                slot = str(body.get("slot") or "")
+                if slot not in ("hound", "upload"):
+                    return self._json(400, {"error": "slot must be hound or upload"})
+                return self._json(*board.retry(slot))
             if parts == ["api", "idea"]:
                 text = str(body.get("text") or "").strip()[:2000]
                 return self._json(200, board.start("idea", text)) if text else self._json(400, {"error": "empty idea"})
