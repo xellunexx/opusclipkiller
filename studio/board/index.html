@@ -127,13 +127,21 @@ a{color:var(--blue)}
 <select id="ssort" title="Как да се подредят видеата." onchange="ssort=this.value;drawStats()"><option value="date">най-новите</option><option value="views">гледания</option><option value="score">оценка</option><option value="stayed">останали %</option><option value="avp">изгледано %</option></select></div>
 <table class="stab" id="stable"></table></div>
 <div id="sdetail"></div></section>
+
+<section class="tab" id="t-ask">
+<p class="help"><b>Стъпка 5 · Ask Studio.</b> Поставяш какво каза асистентът на YouTube Studio за видео и решаваш за всяка бележка: <b>поправка</b> на заглавието и описанието на живото видео (само тези две полета; таговете и останалото остават), <b>към сценаристите</b> (всеки нов конкурс я получава, докато я затвориш) или <b>отхвърляне</b>. Нищо не отива в YouTube без твоето „Смени в YouTube“.</p>
+<div class="card"><div class="row" style="align-items:center"><select id="askvid" title="Видеото, за което е бележката." style="max-width:100%" onchange="askSel=this.value;drawAsk()"></select></div>
+<textarea id="asktext" title="Постави тук какво каза Ask Studio за това видео. Една бележка = едно предложение." placeholder="постави коментара на Ask Studio за това видео"></textarea>
+<div class="row"><button class="btn go" title="Записва бележката към избраното видео. Нищо не се праща към YouTube." onclick="askAdd()">Запиши бележката</button>
+<label class="small" title="Показва бележките на всички видеа, не само на избраното."><input type="checkbox" id="askall" title="Показва бележките на всички видеа." onchange="drawAsk()"> всички видеа</label></div></div>
+<div id="asklist"></div></section>
 </main>
 <script>
 const T=new URLSearchParams(location.search).get('t')||'';
 function tokenWarn(){document.getElementById('tokenwarn').style.display='block'}
 if(!T)addEventListener('DOMContentLoaded',tokenWarn);
 // the work in its order; each step says what you do there (operator, 2026-12-18: order and flow of operations)
-const STEPS=[['topics','1 · Теми','хрътката намира, ти избираш'],['room','2 · Стая','сценаристи, критици, учени'],['render','3 · Рендер','процесът, видеото, качването'],['stats','4 · Статистики','какво направиха видеата']];
+const STEPS=[['topics','1 · Теми','хрътката намира, ти избираш'],['room','2 · Стая','сценаристи, критици, учени'],['render','3 · Рендер','процесът, видеото, качването'],['stats','4 · Статистики','какво направиха видеата'],['ask','5 · Ask Studio','бележки → поправки']];
 const ROLE={hook:'#e8a23a',setup:'#8a8f98',twist:'#e0605a',mechanism:'#6aa3e0',escalation:'#b07ad8',climax:'#e0605a',payoff:'#5cbf7a',loop:'#d9b44a'};
 const LEVER={curiosity_gap:['любопитство','празнина, която зрителят иска да запълни'],self_relevance:['за теб','засяга зрителя лично'],prediction_error:['изненада','обратното на очакваното'],threat:['заплаха','опасност, която държи вниманието'],open_task:['отворена задача','нещо недовършено, което мозъкът иска да затвори'],human_scale:['човешки мащаб','огромното, сравнено с нещо познато'],isolation:['самота','едно нещо само в празнотата'],awe:['страхопочитание','усещане за огромно'],share_value:['за споделяне','зрителят ще иска да го прати на някого'],strong_end:['силен край','финал, който остава']};
 const KIND={hound:'хрътка',combo:'комбинация',operator:'твоя идея',sky:'небе (SDSS)'};
@@ -150,7 +158,7 @@ function ageTxt(c){if(c.age_days==null)return c.kind==='combo'?'без дата 
  return d<1?'днес':d<2?'вчера':d<60?`преди ${Math.round(d)} дни`:d<730?`преди ${Math.round(d/30)} мес.`:`преди ${Math.round(d/365)} г.`}
 
 function show(t){tab=t;localStorage.setItem('tab',t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));if(t==='stats')loadStats()}
+ document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));if(t==='stats')loadStats();if(t==='ask')loadAsk()}
 document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
 function subShow(s){rsub=s;localStorage.setItem('rsub',s);document.querySelectorAll('#rsub button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
  document.getElementById('rdetail').hidden=s!=='overview';document.getElementById('hooks').hidden=s!=='hooks';document.getElementById('shots').hidden=s!=='shots'}
@@ -294,7 +302,7 @@ function jobHTML(slot,st,label){if(!st.running){if(st.error)return `<span class=
  const p=st.progress||{};const pct=p.frames?Math.round(100*p.frame/p.frames):p.of?Math.round(100*(p.stage-1)/p.of):0;
  return `<span class="job"><b>${label}</b> ${esc(st.now||st.job||'')}${p.of?`<span class="bar" title="етап ${p.stage}/${p.of}${p.frames?', кадър '+p.frame+'/'+p.frames:''}"><i style="width:${pct}%"></i></span>`:''}
   ${st.pid?`<button class="btn no sm" title="Спира процеса и всичко, което е пуснал (ffmpeg, node). Започнатото се губи." onclick="stopJob('${slot}')">Спри</button>`:''}</span>`}
-const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала',telemetry:'статистики'};
+const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала',telemetry:'статистики',metadata:'поправка в YouTube'};
 function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
  document.getElementById('ch').textContent='канал: '+S.channel;
  const qp=document.getElementById('quota');qp.textContent=`квота днес: ${q.used??'?'} / ${q.limit??'?'}`;qp.classList.toggle('low',(q.left??1e9)<2200);
@@ -304,7 +312,7 @@ function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
   +(ur&&u.job==='upload'?'<span class="pill on" title="Качено като private.">качено</span>':'')
   +(ur&&u.job==='upload'&&ur.thumbnail_error?`<span class="pill low" title="${esc(ur.thumbnail_error)}">миниатюрата не е приета</span><div class="small warn">${esc(THUMB403)}</div>`:'')
   +(ur&&u.job==='verify'?'<span class="pill on" title="Достъпът до канала работи и е същият канал.">връзката с канала: наред</span>':'');
- const upKey=u.running+'|'+u.started;if(UPKEY&&UPKEY!==upKey&&!u.running){if(R)loadRender(sel,true);if(tab==='stats')loadStats()}UPKEY=upKey;
+ const upKey=u.running+'|'+u.started;if(UPKEY&&UPKEY!==upKey&&!u.running){if(R)loadRender(sel,true);if(tab==='stats')loadStats();if(tab==='ask')loadAsk()}UPKEY=upKey;
  drawNav();drawInbox();
  const hp=document.getElementById('hpill');const hr=h.running&&['hound','dig','idea'].includes(h.job);hp.textContent=hr?'работи':'спи';hp.classList.toggle('on',!!hr);
  document.getElementById('hnow').textContent=h.running?(h.now||''):(h.error?'последна грешка: '+h.error:'');
@@ -520,6 +528,38 @@ function drawSDetail(){const v=(SX.videos||[]).find(x=>x.video_id===ssel),el=g('
  <div class="sec"><div class="lbl">откъде идват гледанията</div>${(v.traffic||[]).map(t=>`<div class="row small" style="align-items:center;gap:8px" title="${esc(t.source)}: ${num(t.views)} гледания"><span style="width:130px">${esc(SRC[t.source]||t.source)}</span><span style="display:inline-block;height:10px;width:${Math.max(2,Math.round(220*(t.views||0)/tv))}px;background:${BLUE};border-radius:0 4px 4px 0"></span><span>${num(t.views)}</span></div>`).join('')||'<div class="small mute">няма данни (аналитиката идва след 1–2 дни)</div>'}</div>
  <div class="sec"><div class="lbl">къде си тръгват (най-големите спадове)</div>${(v.drops||[]).map(d=>`<div class="small" style="margin:3px 0" title="На ${Math.round(d.from_ratio*100)}–${Math.round(d.to_ratio*100)}% от дължината; числото е спадът в дела на гледащите.">${fmt(d.t_start_sec)}–${fmt(d.t_end_sec)} · <span class="bad">−${(Math.abs(d.delta)*100).toFixed(1)} пункта гледащи</span>${d.words_at_drop?` · думи: „${esc(d.words_at_drop)}“`:''}${d.shot_index!=null?` · кадър ${d.shot_index+1}`:''}</div>`).join('')||'<div class="small mute">няма записани спадове за това видео</div>'}</div></div>`;
  lineChart('sline',v.series||[],{h:130})}
+
+// ---- step 5: Ask Studio (notes per video -> fix the live title/description, send to the writers, or reject) ----
+let ASKD=null,askSel='',askOpen=0;
+const ASKST={open:['чака решение','warn'],writers:['при сценаристите','ok'],fixed:['поправено в YouTube','ok'],rejected:['отхвърлена','mute'],closed:['затворена','mute']};
+const ASKP={TITLE_LENGTH:'заглавието трябва да е от 1 до 100 знака',DESCRIPTION_LENGTH:'описанието е над 5000 знака',ANGLE_BRACKETS:'YouTube не приема < и > в заглавие и описание',
+ PLACEHOLDER:'в текста остана { или }',NUMBER_UNPROVEN:'число, което го няма нито във видеото, нито в проверения му сценарий',NOTHING_CHANGED:'нищо не е сменено',
+ WRONG_CHANNEL:'видеото не е на проверения канал',FIXED:'тази бележка вече смени видеото'};
+const askWhy=p=>{const k=String(p).split(':')[0];return `<div class="small"><span class="bad">✗ ${esc(ASKP[k]||k)}</span> <span class="mute">${esc(p)}</span></div>`};
+async function loadAsk(){const r=await fetch('/api/askstudio');if(!r.ok)return;ASKD=await r.json();
+ const sel=g('askvid');if(!askSel&&ASKD.videos.length)askSel=ASKD.videos[0].video_id;
+ sel.innerHTML=ASKD.videos.map(v=>`<option value="${esc(v.video_id)}"${v.video_id===askSel?' selected':''}>${esc(v.title)} · ${num(v.views_data)} гледания${v.privacy!=='public'?' · '+esc(v.privacy||''):''}</option>`).join('');drawAsk()}
+function drawAsk(){if(!ASKD)return;const all=g('askall').checked,vt=Object.fromEntries(ASKD.videos.map(v=>[v.video_id,v]));
+ const ns=ASKD.notes.filter(n=>all||n.video_id===askSel);
+ g('asklist').innerHTML=ns.length?ns.map(n=>{const st=ASKST[n.status]||[n.status,''],v=vt[n.video_id]||{title:n.video_id,live:{title:'',description:''}};
+  const btn=(a,l,t,c='')=>`<button class="btn ${c}" title="${esc(t)}" onclick="askDecide(${n.id},'${a}')">${l}</button>`;
+  const acts=n.status==='fixed'?'':n.status==='open'?`<button class="btn go" title="Отваря заглавието и описанието на живото видео, за да ги смениш по бележката. Нищо не се праща, преди да натиснеш „Смени в YouTube“." onclick="askOpen=askOpen===${n.id}?0:${n.id};drawAsk()">Поправи заглавие/описание</button>${btn('writers','Към сценаристите','Всеки нов конкурс получава тази бележка като задължително желание, докато я затвориш.')}${btn('reject','Отхвърли','Бележката не се прилага никъде.','no')}`
+   :n.status==='writers'?btn('close','Затвори','Сценаристите спират да я получават.'):btn('reopen','Отвори пак','Връща бележката за решение.');
+  const res=n.result?`<div class="sec"><div class="lbl">поправено ${day(n.result.at)}</div><div class="small mute">преди: ${esc(n.result.before.title)}</div><div class="small">сега: <b>${esc(n.result.after.title)}</b></div></div>`:'';
+  const form=askOpen===n.id&&n.status==='open'?`<div class="sec"><div class="lbl">ново заглавие и описание</div>
+   <input id="askT" maxlength="100" style="width:100%" title="Новото заглавие (до 100 знака). Числата трябва вече да са във видеото или в проверения сценарий." value="${esc(v.live.title)}" oninput="g('askTn').textContent=this.value.length+'/100';g('askGo').disabled=true">
+   <div class="small mute"><span id="askTn">${v.live.title.length}/100</span> · последно синхронизирано заглавие и описание</div>
+   <textarea id="askD" rows="7" title="Новото описание (до 5000 знака)." oninput="g('askGo').disabled=true">${esc(v.live.description)}</textarea>
+   <div class="row"><button class="btn" title="Проверява текста: дължина, забранени знаци, числа без доказателство. Нищо не се праща." onclick="askCheck(${n.id})">Провери</button>
+   <button class="btn go" id="askGo" disabled title="Сменя заглавието и описанието на живото видео в YouTube (~${ASKD.fix_units} единици квота). Активно след чиста проверка." onclick="askFix(${n.id})">Смени в YouTube</button></div><div id="askP"></div></div>`:'';
+  return `<div class="card" style="margin-top:10px"><div class="top"><b>${esc(v.title)}</b><span class="chip ${st[1]}" title="Състояние на бележката">${st[0]}</span><span class="small mute">${day(n.created_at)}</span></div>
+  <div style="white-space:pre-wrap;margin:6px 0">${esc(n.note)}</div><div class="row">${acts}</div>${form}${res}</div>`}).join(''):'<div class="small mute" style="margin-top:10px">Няма бележки за това видео.</div>'}
+async function askAdd(){const t=g('asktext').value.trim();if(!t||!askSel)return;const j=await act('/api/askstudio/note',{video_id:askSel,text:t});if(j.id){g('asktext').value='';await loadAsk()}}
+async function askDecide(id,action){await act('/api/askstudio/note/'+id,{action});await loadAsk()}
+async function askCheck(id){const r=await fetch('/api/askstudio/note/'+id+'/check',{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify({title:g('askT').value,description:g('askD').value})});
+ const j=await r.json().catch(()=>({}));if(!r.ok){g('askP').innerHTML=askWhy(j.error||r.status);return}
+ g('askP').innerHTML=j.problems.length?j.problems.map(askWhy).join(''):'<div class="small ok">✓ може да отиде в YouTube</div>';g('askGo').disabled=j.problems.length>0}
+async function askFix(id){if(!confirm('Да сменя ли заглавието и описанието на живото видео в YouTube?'))return;askOpen=0;await act('/api/askstudio/note/'+id+'/fix',{title:g('askT').value,description:g('askD').value})}
 
 async function poll(){try{const r=await fetch('/api/state');if(r.ok){S=await r.json();draw();drawContestList();if(tab==='room')await loadContest()}}catch(e){}}
 show(tab);subShow(rsub);poll().then(()=>{if(sel)loadRender(sel)});setInterval(poll,2000);

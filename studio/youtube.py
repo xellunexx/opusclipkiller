@@ -13,6 +13,7 @@ from .vault import SCOPES, Vault, project_number
 
 WRITABLE_STATUS = ("privacyStatus", "license", "embeddable", "publicStatsViewable", "selfDeclaredMadeForKids",
                    "containsSyntheticMedia")
+WRITABLE_SNIPPET = ("title", "description", "tags", "categoryId", "defaultLanguage", "defaultAudioLanguage")
 
 
 class AuthMissing(RuntimeError):
@@ -219,6 +220,17 @@ class ChannelAPI:
             raise WrongChannel("verify() must pass before commenting")
         body = {"snippet": {"videoId": video_id, "topLevelComment": {"snippet": {"textOriginal": text}}}}
         return self._x("commentThreads.insert", 50, self.svc.commentThreads().insert(part="snippet", body=body))
+
+    def update_snippet(self, video_id: str, current_snippet: dict[str, Any], *, title: str,
+                       description: str) -> dict[str, Any]:
+        """Change a video's title and description (videos.update = 50 units). The update replaces the whole snippet,
+        so every other writable field is sent back as YouTube has it; a field left out would be wiped."""
+        if self.verified_id is None:
+            raise WrongChannel("verify() must pass before an update")
+        snippet = {k: current_snippet[k] for k in WRITABLE_SNIPPET if k in current_snippet}
+        snippet.update(title=title, description=description)
+        return self._x("videos.update", 50, self.svc.videos().update(part="snippet",
+                                                                       body={"id": video_id, "snippet": snippet}))
 
     def set_privacy(self, video_id: str, current_status: dict[str, Any], privacy: str) -> dict[str, Any]:
         if self.verified_id is None:

@@ -2,6 +2,29 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the board's Ask Studio tab: a pasted note becomes a fix of the live title, a wish for the writers, or nothing
+
+- Operator, 2026-12-18: "искам да има таб ASK STUDIO където аз всяко видео да мога да въвеждам коментарите на аск
+  студио и да задействам нужните корекции". Phase 6 of 6.
+- **`studio/ask_studio.py`** (new): table `ask_studio_notes` (open, writers, fixed, rejected, closed). A note needs a
+  video of this channel. `check_fix`: title 1-100, description up to 5000, no `<` `>` (YouTube refuses them), no
+  `{` `}`, something changed, and every number already in the video's live text or its render's checked script
+  (evidence gate v3: numbers are quoted or computed, never typed). `apply_fix`: refused when halted; `verify()`; the
+  live snippet is read and must belong to the verified channel; checked again against that live text; then only
+  title and description change. Before and after are kept on the note; `channel_archive` takes the new text.
+- **`ChannelAPI.update_snippet`** (new, videos.update = 50 units): videos.update replaces the whole snippet, so tags,
+  category and languages go back as YouTube has them (`WRITABLE_SNIPPET`); a field left out would be wiped.
+- **`contest.run_contest`**: notes sent to the writers join the brief's "Wishes" (honour every line) for every new
+  contest until the operator closes them. Checked: a note sent from the board appears there.
+- **Board**: `GET /api/askstudio`; `POST /api/askstudio/note`, `/note/<id> {action}`, `/note/<id>/check`,
+  `/note/<id>/fix` (job `metadata`, upload slot, ~52 units). Page step 5 · Ask Studio: pick a video, paste the note,
+  then per note "Поправи заглавие/описание" (the live text prefilled; "Смени в YouTube" enabled only after a clean
+  check, and it asks again), "Към сценаристите", "Отхвърли", "Затвори", "Отвори пак". Checked in the browser on the
+  ledger copy: a typed "47" refused with the button disabled, a clean title enables it; nothing sent to YouTube.
+- Not changed: publishing, the upload snippet, `build_snippet`, the evidence gates.
+- Tests: `tests/test_studio_ask_studio.py` (8 tests; they fail before the change: no module). Related modules: 535
+  tests, the same 6 pre-existing failures in `test_studio_ladder_v2` / `test_studio_shorts_v2` and no other.
+
 ## 2026-12-18: the board's Statistics tab; a video with no retention numbers is no longer called healthy
 
 - Operator, 2026-12-18: "искам да има таб "статистики" където цялата телеметрия от канала да се дърпа показва и

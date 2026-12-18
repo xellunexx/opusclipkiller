@@ -1210,6 +1210,14 @@ def _board_telemetry(name: str, ch, ledger: Ledger, status: dict) -> dict:
     return {k: res.get(k) for k in ("pulled_at", "analytics_status", "videos_count", "retention_drops_count", "notes")}
 
 
+def _board_metadata(name: str, ch, ledger: Ledger, nid: int, title: str, desc: str, status: dict) -> dict:
+    """Ask Studio's fix: the live video's title and description, behind verify() (studio/ask_studio.py)."""
+    from . import ask_studio
+
+    status.update(now="сменям заглавието и описанието в YouTube")
+    return ask_studio.apply_fix(ChannelAPI(name, ch, ledger), ledger, name, nid, title, desc)
+
+
 def _board_thumbnail(ledger: Ledger, rid: str, text: str, at: float, status: dict) -> dict:
     """The board's 'Нова миниатюра': a classroom film gets the frame at `at` with `text`; a Short gets the usual
     title card with `text` (or its own title). The video and its proofs are untouched."""
@@ -1567,6 +1575,7 @@ def cmd_board(a: argparse.Namespace) -> int:
         "thumb": lambda status, rid, text, at: _board_thumbnail(led, rid, text, at, status),
         "verify": lambda status: {"channel_id": ChannelAPI(a.channel, ch, led).verify()},
         "telemetry": lambda status: _board_telemetry(a.channel, ch, led, status),
+        "metadata": lambda status, nid, title, desc: _board_metadata(a.channel, ch, led, nid, title, desc, status),
     }
     token = board.stable_token(DATA / ".board_token")  # same link after a restart; git-ignored
     b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs, ch=ch)

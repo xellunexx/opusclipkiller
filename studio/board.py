@@ -17,7 +17,7 @@ from urllib.parse import unquote, urlsplit
 
 from datetime import datetime, timedelta, timezone
 
-from . import contest, ending, hound, hound_store, proc
+from . import ask_studio, contest, ending, hound, hound_store, proc
 from .config import DATA, channel
 from .ledger import Ledger
 
@@ -29,7 +29,7 @@ MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", "
 MAX_BODY = 64 * 1024
 QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
 NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
-UPLOAD_SLOT_JOBS = ("upload", "render", "thumb", "verify", "telemetry")  # jobs that touch the video or the channel, never the model
+UPLOAD_SLOT_JOBS = ("upload", "render", "thumb", "verify", "telemetry", "metadata")  # jobs that touch the video or the channel, never the model
 OPERATOR_LIMITS = {"title": 100, "description": 4500, "ask": 300}
 
 
@@ -514,6 +514,35 @@ class Board:
             return 400, {"error": "at must be a number of seconds"}
         return 200, self.start("thumb", rid, str(body.get("text") or "").strip()[:80], at)
 
+    # ---- Ask Studio: the operator's notes per video and what each one becomes ----
+    def askstudio(self) -> dict:
+        vids = [{k: v[k] for k in ("video_id", "title", "privacy", "views_data")} for v in self.stats()["videos"]]
+        for v in vids:
+            v.update(live=ask_studio.live_text(self.ledger, self.ch_name, v["video_id"]))
+        return {"videos": vids, "notes": ask_studio.notes(self.ledger, self.ch_name), "fix_units": ask_studio.FIX_UNITS}
+
+    def askstudio_post(self, rest: list[str], body: dict) -> tuple[int, dict]:
+        try:
+            if not rest:
+                return 200, {"id": ask_studio.add(self.ledger, self.ch_name, str(body.get("video_id") or ""),
+                                                  str(body.get("text") or ""))}
+            nid = int(rest[0])
+            if len(rest) == 1:
+                return 200, ask_studio.decide(self.ledger, self.ch_name, nid, str(body.get("action") or ""))
+            n = ask_studio.get(self.ledger, self.ch_name, nid)
+            title, desc = str(body.get("title") or ""), str(body.get("description") or "")
+            if rest[1] == "check":
+                return 200, {"problems": ask_studio.check_fix(self.ledger, self.ch_name, n["video_id"], title, desc)}
+            if rest[1] == "fix":
+                if self.ch is None:
+                    return 503, {"error": "the board runs without a channel"}
+                return 200, self.start("metadata", nid, title, desc)
+        except ask_studio.Refused as e:
+            return 400, {"error": str(e)}
+        except ValueError:
+            return 400, {"error": "note id must be a number"}
+        return 404, {"error": "not found"}
+
 
 def make_server(port: int, board: Board) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
@@ -553,6 +582,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(200, board.state())
             if parts == ["api", "stats"]:
                 return self._json(200, board.stats())
+            if parts == ["api", "askstudio"]:
+                return self._json(200, board.askstudio())
             if len(parts) == 3 and parts[:2] == ["api", "render"]:
                 d = board.render_detail(parts[2])
                 return self._json(200, d) if d else self._json(404, {"error": "no such render"})
@@ -650,6 +681,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(200, board.start("verify"))
             if parts == ["api", "stats", "pull"]:
                 return self._json(200, board.start("telemetry"))
+            if parts[:3] == ["api", "askstudio", "note"] and len(parts) <= 5:
+                return self._json(*board.askstudio_post(parts[3:], body))
             return self._json(404, {"error": "not found"})
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

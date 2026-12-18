@@ -15,7 +15,7 @@ from pathlib import Path
 from statistics import mean
 from typing import Any, Callable
 
-from . import ending, blueprints, diversity, factcheck, hound_store, sources, writer
+from . import ask_studio, ending, blueprints, diversity, factcheck, hound_store, sources, writer
 from .config import DATA, TOOLS, channel
 from .ledger import Ledger, utc_now
 
@@ -431,7 +431,8 @@ def run_contest(ledger: Ledger, runner, *, ch_name: str = "mode_b", card_id: str
         if pack is None:
             say("facts")
             pack = _fact_pack(ledger, runner, c["topic"], card, ch, ch_name)
-        brief = build_brief(pack, card, _card_notes(ledger, c["card_id"]) if card else [], operator_ideas)
+        brief = build_brief(pack, card, (_card_notes(ledger, c["card_id"]) if card else [])
+                            + ask_studio.writer_notes(ledger, ch_name), operator_ideas)
         _write(folder, "brief.md", brief)
         _write(folder, "pack.json", {"topic_key": pack.topic_key, "topic_query": pack.topic_query, "pillar_id": pack.pillar_id,
                                      "visual_mode": pack.visual_mode, "footage_query": pack.footage_query,
