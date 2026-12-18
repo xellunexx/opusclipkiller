@@ -348,6 +348,9 @@ def build_snippet(doc: dict, receipt: dict, ch) -> dict:
             lines.append(f["url"])
     profile = (receipt.get("qc") or {}).get("profile") or "classroom_16x9"
     lines += ["", PROFILES[profile]["credit"] + " Numbers are quoted from the sources above; not endorsed by NASA."]
+    if PROFILES[profile]["format"] == "short" and ch.append_hashtags:
+        from .publish import _targeted_hashtags  # the same #shorts line every studio Short carries
+        lines += ["", " ".join(_targeted_hashtags(ch))]
     desc = "\n".join(lines)
     if len(desc.encode("utf-8")) > MAX_DESC_BYTES:
         raise ValueError(f"DESCRIPTION_TOO_LONG:{len(desc.encode('utf-8'))} bytes > {MAX_DESC_BYTES}")

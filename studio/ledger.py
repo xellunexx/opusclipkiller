@@ -284,7 +284,7 @@ class Ledger:
         with self.connect() as con:
             row = con.execute(
                 """SELECT 1 FROM uploads u JOIN renders r ON r.render_id=u.render_id
-                   WHERE u.channel=? AND r.topic_key=? AND u.status NOT IN ('RELEASED_BEFORE_UPLOAD')""",
+                   WHERE u.channel=? AND r.topic_key=? AND u.status NOT IN ('RELEASED_BEFORE_UPLOAD', 'DELETED_BY_OPERATOR')""",
                 (channel, topic_key),
             ).fetchone()
             if row is not None:

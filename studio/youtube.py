@@ -240,6 +240,11 @@ class ChannelAPI:
         return self._x("videos.update", 50, self.svc.videos().update(part="status",
                                                                        body={"id": video_id, "status": status}))
 
+    def delete_video(self, video_id: str) -> dict[str, Any]:
+        if self.verified_id is None:
+            raise WrongChannel("verify() must pass before a delete")
+        return self._x("videos.delete", 50, self.svc.videos().delete(id=video_id)) or {}
+
 
 def utc_iso() -> str:
     return datetime.now(timezone.utc).isoformat()

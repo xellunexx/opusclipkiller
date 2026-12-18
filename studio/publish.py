@@ -449,6 +449,35 @@ def _snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel, lon
     return classroom.build_snippet(expanded, receipt, ch) if long_form else build_snippet(expanded, receipt, ch)
 
 
+DELETED = "DELETED_BY_OPERATOR"
+
+
+def delete_upload(name: str, ch: Channel, ledger: Ledger, video_id: str, *, log=print) -> dict[str, Any]:
+    """The operator deletes one of the channel's videos: off YouTube, and its upload row becomes
+    DELETED_BY_OPERATOR, so the sync does not take the missing video for a hazard (and halt the channel) and its
+    topic is free again."""
+    with ledger.connect() as con:
+        row = con.execute("SELECT upload_id, status FROM uploads WHERE channel=? AND video_id=?",
+                          (name, video_id)).fetchone()
+    if row is None:
+        raise ValueError(f"{video_id} is not an upload of {name!r} in this ledger")
+    api = ChannelAPI(name, ch, ledger)
+    api.verify()
+    try:
+        api.delete_video(video_id)
+        gone_before = False
+    except Exception as e:  # already deleted in YouTube Studio: YouTube answers 404 videoNotFound
+        if getattr(getattr(e, "resp", None), "status", None) != 404:
+            raise
+        gone_before = True
+    check = {"deleted_at": utc_now(), "from_status": row["status"], "already_gone": gone_before}
+    with ledger.connect(immediate=True) as con:
+        con.execute("UPDATE uploads SET status=?, last_check_json=? WHERE upload_id=?",
+                    (DELETED, json.dumps(check), row["upload_id"]))
+    log(f"  deleted {video_id} ({row['status']} -> {DELETED})")
+    return {"upload_id": row["upload_id"], "video_id": video_id, **check}
+
+
 def _claim_problems(con: sqlite3.Connection, name: str, ch: Channel, r: sqlite3.Row, *, force: bool,
                     hold: bool) -> list[str]:
     """Why this render may not take an upload row now (empty: it may). One list for the upload and its preview."""
@@ -460,6 +489,7 @@ def _claim_problems(con: sqlite3.Connection, name: str, ch: Channel, r: sqlite3.
     # operator 2026-12-18: --hold --force may upload a new version of a topic whose earlier uploads are all still
     # private (PRIVATE_HOLD); a topic seen in public, or any other publish, stays refused
     allowed = ("RELEASED_BEFORE_UPLOAD", "PRIVATE_HOLD") if (force and hold) else ("RELEASED_BEFORE_UPLOAD",)
+    allowed += (DELETED,)  # a video the operator deleted is no longer on the channel
     if con.execute(
         "SELECT 1 FROM uploads u JOIN renders r2 ON r2.render_id=u.render_id "
         f"WHERE u.channel=? AND r2.topic_key=? AND u.status NOT IN ({','.join('?' * len(allowed))})",
@@ -738,8 +768,8 @@ def reconcile_uploads(name: str, ch: Channel, ledger: Ledger, *, apply: bool = F
 
     with ledger.connect() as con:
         rows = list(con.execute(
-            "SELECT * FROM uploads WHERE channel=? AND video_id IS NOT NULL ORDER BY claimed_at DESC",
-            (name,),
+            "SELECT * FROM uploads WHERE channel=? AND video_id IS NOT NULL AND status<>? ORDER BY claimed_at DESC",
+            (name, DELETED),
         ))
 
     remote_list = api.list_uploads() if hasattr(api, "list_uploads") else []

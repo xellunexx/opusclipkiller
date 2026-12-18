@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -194,10 +195,49 @@ class ImportAndPublish(unittest.TestCase):
         self.assertEqual(out["privacy"], "private")
         self.assertIn("none is a photograph", sent["description"])
         self.assertNotIn("teacher", sent["description"])
+        self.assertIn("#shorts", sent["description"].splitlines()[-1] if CH.append_hashtags else "#shorts")
         with self.ledger.connect() as con:
             arm, meta = con.execute("SELECT length_arm, meta_json FROM experiments WHERE render_id=?",
                                     (res["render_id"],)).fetchone()
         self.assertEqual((arm, json.loads(meta)["picture_format"]), ("DEEP_70S", "drawn"))
+
+    def test_the_operator_deletes_an_upload_and_may_upload_the_topic_again(self):
+        deleted = []
+        FakeAPI.delete_video = lambda api, vid: deleted.append(vid) or {}
+        self.addCleanup(lambda: delattr(FakeAPI, "delete_video"))
+        first = self._import(CLAIMS)
+        publish.publish_render("mode_b", CH, self.ledger, first["render_id"], log=lambda *_: None, hold=True)
+        out = publish.delete_upload("mode_b", CH, self.ledger, "VID1", log=lambda *_: None)
+        self.assertEqual((deleted, out["from_status"]), (["VID1"], "PRIVATE_HOLD"))
+        with self.ledger.connect() as con:
+            self.assertEqual(con.execute("SELECT status FROM uploads WHERE video_id='VID1'").fetchone()[0],
+                             "DELETED_BY_OPERATOR")
+        time.sleep(1.1)  # render ids are stamped to the second
+        again = self._import(CLAIMS)
+        self.assertNotEqual(again["render_id"], first["render_id"], "two imports in one second share an id")
+        with self.ledger.connect() as con:
+            r = con.execute("SELECT * FROM renders WHERE render_id=?", (again["render_id"],)).fetchone()
+            self.assertEqual(publish._claim_problems(con, "mode_b", CH, r, force=True, hold=True), [])
+        self.assertFalse(self.ledger.topic_published_or_pending("mode_b", r["topic_key"]))
+        with self.assertRaises(ValueError):
+            publish.delete_upload("mode_b", CH, self.ledger, "NOT_OURS", log=lambda *_: None)
+
+    def test_a_video_already_deleted_in_studio_is_recorded_not_raised(self):
+        class NotFound(Exception):
+            resp = type("R", (), {"status": 404})()
+
+        def gone(api, vid):
+            raise NotFound("videoNotFound")
+
+        FakeAPI.delete_video = gone
+        self.addCleanup(lambda: delattr(FakeAPI, "delete_video"))
+        rid = self._import(CLAIMS)["render_id"]
+        publish.publish_render("mode_b", CH, self.ledger, rid, log=lambda *_: None, hold=True)
+        out = publish.delete_upload("mode_b", CH, self.ledger, "VID1", log=lambda *_: None)
+        self.assertTrue(out["already_gone"])
+        with self.ledger.connect() as con:
+            self.assertEqual(con.execute("SELECT status FROM uploads WHERE video_id='VID1'").fetchone()[0],
+                             "DELETED_BY_OPERATOR")
 
     def test_a_drawn_short_with_an_unclaimed_number_fails(self):
         engine = {"subs": [], "labels": ["1 YEAR = 8.5 HOURS"]}  # nobody claims 1 or 8.5

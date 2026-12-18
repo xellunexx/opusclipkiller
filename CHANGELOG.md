@@ -17,8 +17,21 @@ Free local tools for the YouTube channel. Claude Code learns them from the skill
   illustration drawn in code by this channel; none is a photograph" for a drawn Short).
 - **`studio/publish.py`:** the experiment record calls a drawn Short `picture_format: drawn` with its real length arm
   (78.8 s: `DEEP_70S`), not `classroom`/`LONG`.
-- Tests: `tests/test_studio_classroom.py` +3 (the 9x16 profile; a drawn Short uploads private with engine texts, a
-  720x1280 thumbnail, the drawn credit and `DEEP_70S`/`drawn`; an unclaimed number on a drawn Short fails).
+- A drawn Short's description ends with the same `#shorts` line every studio Short carries (`_targeted_hashtags`).
+  Operator: "Noo, delete it, and upload as short."
+- **`publish.delete_upload` (new), `ChannelAPI.delete_video` (new):** the operator deletes an upload: off YouTube,
+  and the row becomes `DELETED_BY_OPERATOR`. Found on the way: a video deleted only in YouTube Studio left its row
+  as uploaded, and the next sync would read the missing video as `VIDEO_MISSING`, mark it `HAZARD` and halt the
+  whole channel. The sync now skips `DELETED_BY_OPERATOR` rows, the topic guards (`_claim_problems`,
+  `Ledger.topic_published_or_pending`) treat the topic as free, and a video already gone (YouTube 404) is recorded,
+  not raised.
+- Live, 2026-12-19: `Vkm9ggaTJfE` (first upload, no `#shorts`) was already deleted in Studio; recorded with
+  `already_gone: true`. Re-uploaded private as `F0_FkYr4cn4`: title "Why Aliens Should Fear Earth 🦠", description
+  ending `#shorts #space #nasa`, captions, thumbnail "set". The ask comment was refused with 403 (comment permission
+  of this channel's login), as before.
+- Tests: `tests/test_studio_classroom.py` +5 (the 9x16 profile; a drawn Short uploads private with engine texts, a
+  720x1280 thumbnail, the drawn credit, `#shorts` and `DEEP_70S`/`drawn`; an unclaimed number on a drawn Short fails;
+  the operator deletes an upload and the topic may go up again; a video already deleted in Studio is recorded).
 
 ## 2026-12-18: where the archive has no picture that fits, one is generated
 
