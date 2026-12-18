@@ -29,7 +29,7 @@ MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", "
 MAX_BODY = 64 * 1024
 QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
 NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
-UPLOAD_SLOT_JOBS = ("upload", "render", "thumb", "verify")  # jobs that touch the video or the channel, never the model
+UPLOAD_SLOT_JOBS = ("upload", "render", "thumb", "verify", "telemetry")  # jobs that touch the video or the channel, never the model
 OPERATOR_LIMITS = {"title": 100, "description": 4500, "ask": 300}
 
 
@@ -274,6 +274,74 @@ class Board:
         return {"used": int(used), "limit": QUOTA_PER_DAY, "left": QUOTA_PER_DAY - int(used),
                 "resets_at": (start + timedelta(days=1)).astimezone(timezone.utc).isoformat()}
 
+    def stats(self) -> dict:
+        """The Statistics tab: the channel's pulled telemetry, read from the ledger (nothing is fetched here; the
+        'Дърпай сега' job pulls). Joins what the project already computes, one row per video: the latest numbers
+        (telemetry snapshots), the diagnosis and its prescription (telemetry.diagnose_channel), the score
+        (experiments.channel_report), the views over every pull, the deepest retention drops with the words and shot
+        on screen, and where the views came from."""
+        from . import experiments, telemetry
+
+        diag = telemetry.diagnose_channel(self.ch_name, self.ledger, limit=500)
+        rep = experiments.channel_report(self.ledger, self.ch_name)
+        scores = {v["video_id"]: v for v in rep.get("videos") or []}
+        with self.ledger.connect() as con:
+            snaps = [dict(r) for r in con.execute(
+                "SELECT * FROM video_telemetry_snapshots WHERE channel=? ORDER BY pulled_at", (self.ch_name,))]
+            titles = {r["video_id"]: r["title"] for r in con.execute(
+                "SELECT video_id, title FROM channel_archive WHERE channel=?", (self.ch_name,))}
+            ups = {r["video_id"]: dict(r) for r in con.execute(
+                "SELECT u.video_id, u.render_id, u.uploaded_at, r.video_path, e.length_arm, e.hook_archetype "
+                "FROM uploads u LEFT JOIN renders r ON r.render_id=u.render_id "
+                "LEFT JOIN experiments e ON e.video_id=u.video_id WHERE u.channel=? AND u.video_id IS NOT NULL",
+                (self.ch_name,))}
+            last_pull = {r["video_id"]: r["p"] for r in con.execute(
+                "SELECT video_id, MAX(pulled_at) p FROM video_retention_drops GROUP BY video_id")}
+            drops: dict[str, list] = {}
+            for r in con.execute("SELECT * FROM video_retention_drops WHERE delta<0 ORDER BY delta"):
+                if r["pulled_at"] == last_pull.get(r["video_id"]) and len(drops.setdefault(r["video_id"], [])) < 5:
+                    drops[r["video_id"]].append({k: r[k] for k in ("t_start_sec", "t_end_sec", "from_ratio", "to_ratio",
+                                                                   "delta", "words_at_drop", "shot_index")})
+        series: dict[str, list] = {}
+        latest: dict[str, dict] = {}
+        totals: dict[str, int] = {}
+        with_traffic: dict[str, str] = {}  # analytics can lag a pull: keep the newest traffic a video had
+        for s in snaps:
+            v = s["views_data"] or 0
+            series.setdefault(s["video_id"], []).append([s["pulled_at"], v])
+            latest[s["video_id"]] = s
+            if s.get("traffic_json") not in (None, "", "[]"):
+                with_traffic[s["video_id"]] = s["traffic_json"]
+            # a pull can miss some videos; each one counts with its last known views, so the total never dips
+            totals[s["pulled_at"]] = sum((x["views_data"] or 0) for x in latest.values())
+        dg = {v["video_id"]: v["diagnosis"] for v in diag.get("videos") or []}
+        videos = []
+        for vid, s in latest.items():
+            up = ups.get(vid) or {}
+            title = titles.get(vid)
+            if not title and up.get("video_path"):
+                title = (_read_json(Path(up["video_path"]).parent / "script.json") or {}).get("title")
+            d = dg.get(vid) or {}
+            try:
+                traffic = sorted(json.loads(with_traffic.get(vid) or "[]"), key=lambda t: -(t.get("views") or 0))
+            except ValueError:
+                traffic = []
+            videos.append({
+                "video_id": vid, "title": title or vid, "privacy": s["privacy_status"], "pulled_at": s["pulled_at"],
+                **{k: s[k] for k in ("views_data", "engaged_views", "stayed_rate_pct", "avd_sec", "avp_pct", "likes",
+                                     "comments", "shares", "subs_gained", "subs_lost", "shorts_feed_views")},
+                "score": (scores.get(vid) or {}).get("score"), "settled": (scores.get(vid) or {}).get("settled"),
+                "diagnosis": {k: d.get(k) for k in ("code", "severity", "prescription", "do_not")},
+                "series": series.get(vid, []), "drops": drops.get(vid, []),
+                "traffic": [{"source": t.get("insightTrafficSourceType"), "views": t.get("views")} for t in traffic[:6]],
+                "render_id": up.get("render_id"), "uploaded_at": up.get("uploaded_at"),
+                "arm": up.get("length_arm"), "archetype": up.get("hook_archetype")})
+        videos.sort(key=lambda v: v.get("uploaded_at") or v["pulled_at"], reverse=True)
+        return {"channel": self.ch_name, "pulled_at": snaps[-1]["pulled_at"] if snaps else None,
+                "pulls": len(totals), "baseline": diag.get("baseline"),
+                "directives": diag.get("next_script_directives") or [], "next_arm": rep.get("next_arm"),
+                "totals": sorted(totals.items()), "videos": videos}
+
     # ---- stopping --------------------------------------------------------------------------------
     def stop(self, slot: str) -> tuple[int, dict]:
         """Stops the process a job started (a render). A model job in the hound slot has no process to stop."""
@@ -483,6 +551,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             if parts == ["api", "state"]:
                 return self._json(200, board.state())
+            if parts == ["api", "stats"]:
+                return self._json(200, board.stats())
             if len(parts) == 3 and parts[:2] == ["api", "render"]:
                 d = board.render_detail(parts[2])
                 return self._json(200, d) if d else self._json(404, {"error": "no such render"})
@@ -578,6 +648,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(*board.thumbnail_action(parts[2], body))
             if parts == ["api", "channel", "verify"]:
                 return self._json(200, board.start("verify"))
+            if parts == ["api", "stats", "pull"]:
+                return self._json(200, board.start("telemetry"))
             return self._json(404, {"error": "not found"})
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

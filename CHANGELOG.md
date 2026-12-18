@@ -2,6 +2,34 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the board's Statistics tab; a video with no retention numbers is no longer called healthy
+
+- Operator, 2026-12-18: "искам да има таб "статистики" където цялата телеметрия от канала да се дърпа показва и
+  анализира". Phase 5 of 6.
+- **`Board.stats()`** + `GET /api/stats` (read from the ledger, nothing fetched): one row per video joining what the
+  project already computes: the latest snapshot, the diagnosis and its prescription (`telemetry.diagnose_channel`),
+  the score (`experiments.channel_report`), views at every pull, the five deepest drops of the last pull with the
+  words and shot on screen, the traffic sources; the title from `channel_archive`, else the render's own script.
+  The channel total at each pull counts every video with its last known views (measured: pulls covered 5 to 12 of
+  the 12 videos, and a plain sum per pull dipped from 5261 to 4617 although views never fall).
+- **`POST /api/stats/pull`** ("Дърпай сега"): the same read-only pull as `studio telemetry`, a job in the upload slot.
+- **Page**: step 4 · Статистики: tiles (views, public videos, median stayed and viewed, net subscribers), the advice
+  for the next script and the next length arm, the channel's views over time (hover shows each pull), a sortable table
+  with a views sparkline per video, and per video: the diagnosis in Bulgarian with what to change and what not to,
+  views over time, where the views come from, where viewers leave. Every control has a hover description.
+- **`telemetry.diagnose_video_behavior`**: a video that passes every check without stayed or viewed numbers is
+  `INSUFFICIENT_DATA`, not `HEALTHY_BASELINE`. Every problem check needs those numbers, so missing evidence fell
+  through to "healthy". Measured on the channel: all 6 videos called healthy had no retention numbers (642-1274
+  views, Analytics not in yet); after: 0 healthy, 13 insufficient data; the 2 next-script directives unchanged.
+- **Found while checking**: the stats script declared a second top-level `ST` (and `ARM`), and the browser dropped
+  the whole page script while every Python test passed. `tests/test_studio_board.py::PageScriptParses` now parses
+  the page script with `node --check` (skipped without node); it fails on a page with the clash.
+- Not changed: the pull itself, the scores, the other diagnosis codes and their thresholds.
+- Tests: `tests/test_studio_stats.py` (7 tests; the 5 board tests failed before the change, and the missing-retention
+  test returned HEALTHY_BASELINE before it), `PageScriptParses` (1). Board, upload-form and stats: 58 OK. Wider run
+  (29 modules, 522 tests): 6 fail in `test_studio_ladder_v2` / `test_studio_shorts_v2`, the same 6 on fe066a9 without
+  these changes (missing cache and research files in this worktree's data copy).
+
 ## 2026-12-18: the board's upload form shows exactly what goes to YouTube and what would stop it, before "Качи"
 
 - Operator, 2026-12-18: "искам да мога да натисна "качи" и видеото да се качва в канала със описание, готино

@@ -323,6 +323,15 @@ def diagnose_video_behavior(
             "do_not": "Do not mistake speed alone for information density.",
         }
 
+    if stayed is None and avp is None:  # every check above needs these: missing evidence is not a pass
+        return {
+            "code": "INSUFFICIENT_DATA",
+            "severity": "info",
+            "signals": signals,
+            "prescription": "No retention numbers yet (YouTube Analytics processes them 24-48h after upload); nothing to judge.",
+            "do_not": "Do not read a video without stayed/viewed numbers as healthy.",
+        }
+
     note = " Inspect retention spikes for rewatch vs viewer confusion." if spikes else ""
     return {
         "code": "HEALTHY_BASELINE",

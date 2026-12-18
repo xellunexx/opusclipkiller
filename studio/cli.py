@@ -1201,6 +1201,15 @@ def _make_thumbnail(work: Path, final: Path, title: str) -> dict:
         return {"file": None, "error": str(exc)[:300]}
 
 
+def _board_telemetry(name: str, ch, ledger: Ledger, status: dict) -> dict:
+    """The Statistics tab's 'Дърпай сега': the same read-only pull as `studio telemetry`; the page gets a summary."""
+    from .telemetry import pull_channel_telemetry
+
+    status.update(now="дърпам статистиките от YouTube")
+    res = pull_channel_telemetry(name, ch, ledger, include_retention=True)
+    return {k: res.get(k) for k in ("pulled_at", "analytics_status", "videos_count", "retention_drops_count", "notes")}
+
+
 def _board_thumbnail(ledger: Ledger, rid: str, text: str, at: float, status: dict) -> dict:
     """The board's 'Нова миниатюра': a classroom film gets the frame at `at` with `text`; a Short gets the usual
     title card with `text` (or its own title). The video and its proofs are untouched."""
@@ -1557,6 +1566,7 @@ def cmd_board(a: argparse.Namespace) -> int:
             force=force),
         "thumb": lambda status, rid, text, at: _board_thumbnail(led, rid, text, at, status),
         "verify": lambda status: {"channel_id": ChannelAPI(a.channel, ch, led).verify()},
+        "telemetry": lambda status: _board_telemetry(a.channel, ch, led, status),
     }
     token = board.stable_token(DATA / ".board_token")  # same link after a restart; git-ignored
     b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs, ch=ch)

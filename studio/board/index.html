@@ -28,6 +28,11 @@ main{padding:14px 20px 40px}.tab{display:none}.tab.on{display:block}
 .chip{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--card2);font-size:11px;margin:2px 4px 2px 0;color:var(--mute)}
 .chip.k-combo{color:var(--blue)}.chip.k-operator{color:var(--acc)}.chip.k-sky{color:#b07ad8}
 .age{padding:1px 8px;border-radius:99px;font-size:11px}.age.fresh{background:#1d3324;color:var(--ok)}.age.stale{background:#3a3214;color:var(--warn)}.age.old{background:#432221;color:#f0a19c}.age.unknown{background:var(--card2);color:var(--mute)}
+.stab{border-collapse:collapse;width:100%;font-size:12px}.stab th{color:var(--mute);font-weight:500;text-align:right;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stab td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.stab td.t,.stab th.t{text-align:left;white-space:normal;max-width:320px}
+.stab tr.on td{background:#2a2114}.stab tbody tr{cursor:pointer}.stab tbody tr:hover td{background:var(--card2)}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:130px}.tile b{display:block;font-size:22px}.tile span{font-size:11px;color:var(--mute)}
+.lc{position:relative}.lc .tip{position:absolute;pointer-events:none;background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-size:11px;white-space:nowrap;display:none}
 .sec{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}.sec>.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:4px}
 .journey{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.journey span{font-size:11px;padding:1px 8px;border-radius:6px;background:var(--card2);color:var(--mute)}.journey span.done{color:var(--ok)}.journey span.wait{color:var(--warn)}
 blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);color:#cfcac2;background:#161514;border-radius:0 6px 6px 0}
@@ -110,13 +115,25 @@ a{color:var(--blue)}
 <div class="sub" id="rsub"><button data-s="overview" title="Видео, етапи, проверки, решение">Преглед</button><button data-s="hooks" title="Куките на всяка реплика по време: какво се прилага и защо">Куки</button><button data-s="shots" title="Кадрите: какво е търсено и какво е намерено">Картина</button></div>
 <div id="rdetail"></div><div id="hooks" hidden></div><div id="shots" hidden></div></div>
 <div class="side player" id="player"></div></div></section>
+
+<section class="tab" id="t-stats">
+<p class="help"><b>Стъпка 4 · Статистики.</b> Какво направиха видеата в канала: гледания във времето, колко остават, докъде гледат, откъде идват, къде точно си тръгват (с думите и кадъра на екрана) и какво да се смени в следващия сценарий. Данните се дърпат от YouTube с бутона; тук само се четат.</p>
+<div class="row" style="align-items:center"><span id="spull" class="small mute"></span><span class="grow"></span>
+<button class="btn" title="Дърпа наново гледанията, задържането и източниците на всички видеа от YouTube (само четене; Data API и Analytics API). Отнема до минута." onclick="act('/api/stats/pull',{})">Дърпай сега</button></div>
+<div id="stiles" class="row" style="gap:10px;margin:10px 0"></div>
+<div id="snext"></div>
+<div class="card" style="margin-top:10px"><div class="small mute" title="При всяко дърпане: сборът от последното известно число гледания на всяко видео.">Гледания на целия канал във времето</div><div id="stotal"></div></div>
+<div class="card" style="margin-top:10px;overflow-x:auto"><div class="row small" style="align-items:center">Подреди:
+<select id="ssort" title="Как да се подредят видеата." onchange="ssort=this.value;drawStats()"><option value="date">най-новите</option><option value="views">гледания</option><option value="score">оценка</option><option value="stayed">останали %</option><option value="avp">изгледано %</option></select></div>
+<table class="stab" id="stable"></table></div>
+<div id="sdetail"></div></section>
 </main>
 <script>
 const T=new URLSearchParams(location.search).get('t')||'';
 function tokenWarn(){document.getElementById('tokenwarn').style.display='block'}
 if(!T)addEventListener('DOMContentLoaded',tokenWarn);
 // the work in its order; each step says what you do there (operator, 2026-12-18: order and flow of operations)
-const STEPS=[['topics','1 · Теми','хрътката намира, ти избираш'],['room','2 · Стая','сценаристи, критици, учени'],['render','3 · Рендер','процесът и готовото видео']];
+const STEPS=[['topics','1 · Теми','хрътката намира, ти избираш'],['room','2 · Стая','сценаристи, критици, учени'],['render','3 · Рендер','процесът, видеото, качването'],['stats','4 · Статистики','какво направиха видеата']];
 const ROLE={hook:'#e8a23a',setup:'#8a8f98',twist:'#e0605a',mechanism:'#6aa3e0',escalation:'#b07ad8',climax:'#e0605a',payoff:'#5cbf7a',loop:'#d9b44a'};
 const LEVER={curiosity_gap:['любопитство','празнина, която зрителят иска да запълни'],self_relevance:['за теб','засяга зрителя лично'],prediction_error:['изненада','обратното на очакваното'],threat:['заплаха','опасност, която държи вниманието'],open_task:['отворена задача','нещо недовършено, което мозъкът иска да затвори'],human_scale:['човешки мащаб','огромното, сравнено с нещо познато'],isolation:['самота','едно нещо само в празнотата'],awe:['страхопочитание','усещане за огромно'],share_value:['за споделяне','зрителят ще иска да го прати на някого'],strong_end:['силен край','финал, който остава']};
 const KIND={hound:'хрътка',combo:'комбинация',operator:'твоя идея',sky:'небе (SDSS)'};
@@ -133,7 +150,7 @@ function ageTxt(c){if(c.age_days==null)return c.kind==='combo'?'без дата 
  return d<1?'днес':d<2?'вчера':d<60?`преди ${Math.round(d)} дни`:d<730?`преди ${Math.round(d/30)} мес.`:`преди ${Math.round(d/365)} г.`}
 
 function show(t){tab=t;localStorage.setItem('tab',t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t))}
+ document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));if(t==='stats')loadStats()}
 document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
 function subShow(s){rsub=s;localStorage.setItem('rsub',s);document.querySelectorAll('#rsub button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
  document.getElementById('rdetail').hidden=s!=='overview';document.getElementById('hooks').hidden=s!=='hooks';document.getElementById('shots').hidden=s!=='shots'}
@@ -277,7 +294,7 @@ function jobHTML(slot,st,label){if(!st.running){if(st.error)return `<span class=
  const p=st.progress||{};const pct=p.frames?Math.round(100*p.frame/p.frames):p.of?Math.round(100*(p.stage-1)/p.of):0;
  return `<span class="job"><b>${label}</b> ${esc(st.now||st.job||'')}${p.of?`<span class="bar" title="етап ${p.stage}/${p.of}${p.frames?', кадър '+p.frame+'/'+p.frames:''}"><i style="width:${pct}%"></i></span>`:''}
   ${st.pid?`<button class="btn no sm" title="Спира процеса и всичко, което е пуснал (ffmpeg, node). Започнатото се губи." onclick="stopJob('${slot}')">Спри</button>`:''}</span>`}
-const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала'};
+const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала',telemetry:'статистики'};
 function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
  document.getElementById('ch').textContent='канал: '+S.channel;
  const qp=document.getElementById('quota');qp.textContent=`квота днес: ${q.used??'?'} / ${q.limit??'?'}`;qp.classList.toggle('low',(q.left??1e9)<2200);
@@ -287,7 +304,7 @@ function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
   +(ur&&u.job==='upload'?'<span class="pill on" title="Качено като private.">качено</span>':'')
   +(ur&&u.job==='upload'&&ur.thumbnail_error?`<span class="pill low" title="${esc(ur.thumbnail_error)}">миниатюрата не е приета</span><div class="small warn">${esc(THUMB403)}</div>`:'')
   +(ur&&u.job==='verify'?'<span class="pill on" title="Достъпът до канала работи и е същият канал.">връзката с канала: наред</span>':'');
- const upKey=u.running+'|'+u.started;if(UPKEY&&UPKEY!==upKey&&!u.running&&R)loadRender(sel,true);UPKEY=upKey;
+ const upKey=u.running+'|'+u.started;if(UPKEY&&UPKEY!==upKey&&!u.running){if(R)loadRender(sel,true);if(tab==='stats')loadStats()}UPKEY=upKey;
  drawNav();drawInbox();
  const hp=document.getElementById('hpill');const hr=h.running&&['hound','dig','idea'].includes(h.job);hp.textContent=hr?'работи':'спи';hp.classList.toggle('on',!!hr);
  document.getElementById('hnow').textContent=h.running?(h.now||''):(h.error?'последна грешка: '+h.error:'');
@@ -440,6 +457,69 @@ function drawShots(){const d=R,el=document.getElementById('shots');const sh=d.sh
  <td>${fmt(s.start)}<div class="mute small">${fmt(s.seconds||0)}</div></td><td>${esc(s.line)}</td>
  <td><span class="mute">${esc(s.query)}</span><div>${esc(s.title||s.asset)}</div></td>
  <td class="small"><span class="${s.fit==='match'?'ok':'warn'}">${esc(s.fit||'')}</span>${s.describe?`<div class="mute">видя: ${esc(s.describe)}</div>`:''}${s.hardware?'<div class="warn">техника</div>':''}<div class="mute">острота ${s.sharp_fraction??'?'}</div></td></tr>`).join('')}</table></div>`}
+
+// ---- step 4: statistics (read from the ledger; 'Дърпай сега' pulls from YouTube) ----
+let SX=null,ssel='',ssort='date';
+const BLUE='#338ced';  // dataviz series-1, dark step: checked >= 3:1 on the card surface
+const num=n=>n==null?'—':Number(n).toLocaleString('bg-BG');
+const DIAG={HEALTHY_BASELINE:['около средното на канала','ok'],INSUFFICIENT_DATA:['още малко данни','mute'],LOW_ENGAGED_TO_VIEW_RATIO:['много прелистват, малко остават','warn'],
+ LOW_EXPOSURE_DO_NOT_REWRITE_HOOK:['малко показвания: не пипай куката','warn'],MID_PACING_DRIFT:['средата губи темпо','warn'],
+ SATISFACTION_GAP_HIGH_APV_LOW_ACTION:['гледат докрай, но не реагират','warn'],SECOND_DECISION_DROP_10_20_PCT:['отпадат на второто решение (10–20%)','bad'],
+ WEAK_0_1S_STOP:['първата секунда не спира палеца','bad'],PENDING_ANALYTICS:['аналитиката още идва','mute'],SCOPE_MISSING:['няма достъп до аналитиката','bad']};
+const LENARM={SHORT:'кратко',STANDARD:'стандартно',DEEP_70S:'дълбоко ~70 s',LONG:'дълго видео'};
+const SRC={SHORTS:'Shorts лента',YT_SEARCH:'търсене',YT_OTHER_PAGE:'други страници',YT_CHANNEL:'каналът',EXT_URL:'външни сайтове',SUBSCRIBER:'абонати',
+ RELATED_VIDEO:'свързани видеа',BROWSE:'начало',NOTIFICATION:'известия',PLAYLIST:'плейлисти',NO_LINK_OTHER:'директно',END_SCREEN:'крайни екрани',HASHTAGS:'хаштагове'};
+async function loadStats(){const r=await fetch('/api/stats');if(r.ok){SX=await r.json();drawStats()}}
+function lineChart(id,pts,{h=150}={}){const el=g(id);if(!el)return;if(!pts.length){el.innerHTML='<div class="small mute">няма данни</div>';return}
+ const W=Math.max(320,el.clientWidth||600),H=h,L=56,Rm=14,Tp=10,B=22,xs=pts.map(p=>new Date(p[0]).getTime()),ys=pts.map(p=>p[1]);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y1=(Math.max(...ys)||1)*1.08;
+ const X=t=>L+(x1>x0?(t-x0)/(x1-x0):.5)*(W-L-Rm),Y=v=>Tp+(1-v/y1)*(H-Tp-B);
+ const path=pts.map((p,i)=>`${i?'L':'M'}${X(xs[i]).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join('');
+ const grid=[0,.5,1].map(f=>`<line x1="${L}" x2="${W-Rm}" y1="${Y(y1*f)}" y2="${Y(y1*f)}" stroke="#2e2c2a"/><text x="${L-6}" y="${Y(y1*f)+4}" text-anchor="end" fill="#9a958d" font-size="11">${num(Math.round(y1*f))}</text>`).join('');
+ el.innerHTML=`<div class="lc"><svg width="${W}" height="${H}" role="img" aria-label="Гледания от ${day(pts[0][0])} до ${day(pts[pts.length-1][0])}: от ${num(ys[0])} до ${num(ys[ys.length-1])}">${grid}
+ <path d="${path}" fill="none" stroke="${BLUE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+ <text x="${L}" y="${H-5}" fill="#9a958d" font-size="11">${day(pts[0][0])}</text><text x="${W-Rm}" y="${H-5}" text-anchor="end" fill="#9a958d" font-size="11">${day(pts[pts.length-1][0])}</text>
+ <line class="xh" y1="${Tp}" y2="${H-B}" stroke="#9a958d" stroke-dasharray="3 3" style="display:none"/><circle class="dot" r="4" fill="${BLUE}" stroke="#1b1a19" stroke-width="2" style="display:none"/>
+ <rect x="${L-8}" y="0" width="${W-L-Rm+16}" height="${H}" fill="transparent"/></svg><div class="tip"></div></div>`;
+ const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),xh=svg.querySelector('.xh'),dot=svg.querySelector('.dot');
+ svg.onmousemove=e=>{const mx=e.clientX-svg.getBoundingClientRect().left;let k=0,best=1e9;xs.forEach((t,i)=>{const dd=Math.abs(X(t)-mx);if(dd<best){best=dd;k=i}});
+  const px=X(xs[k]),py=Y(ys[k]);xh.setAttribute('x1',px);xh.setAttribute('x2',px);xh.style.display='';dot.setAttribute('cx',px);dot.setAttribute('cy',py);dot.style.display='';
+  tip.textContent=`${day(pts[k][0])} · ${num(ys[k])} гледания`;tip.style.display='block';tip.style.left=Math.min(px+10,W-170)+'px';tip.style.top=Math.max(py-30,0)+'px'};
+ svg.onmouseleave=()=>{xh.style.display='none';dot.style.display='none';tip.style.display='none'}}
+function spark(pts){if(pts.length<2)return '';const ys=pts.map(p=>p[1]),mx=Math.max(...ys)||1,W=80,H=20;
+ return `<svg width="${W}" height="${H}" aria-hidden="true"><path d="${ys.map((v,i)=>`${i?'L':'M'}${(1+i/(ys.length-1)*(W-2)).toFixed(1)},${(H-2-(v/mx)*(H-4)).toFixed(1)}`).join('')}" fill="none" stroke="${BLUE}" stroke-width="1.5"/></svg>`}
+function drawStats(){if(!SX)return;const b=SX.baseline||{},vs=SX.videos||[],na=SX.next_arm||{};
+ g('spull').textContent=SX.pulled_at?`последно дърпане: ${day(SX.pulled_at)} · ${SX.pulls} дърпания · ${vs.length} видеа`:'Още няма дърпане. Натисни „Дърпай сега“.';
+ const tot=vs.reduce((a,v)=>a+(v.views_data||0),0),subs=vs.reduce((a,v)=>a+(v.subs_gained||0)-(v.subs_lost||0),0);
+ g('stiles').innerHTML=[[num(tot),'гледания общо','Сборът от последното дърпане на всички видеа.'],[num(vs.filter(v=>v.privacy==='public').length),'публични видеа','Видеата, които се виждат в канала.'],
+  [b.median_stayed_rate_pct!=null?b.median_stayed_rate_pct+'%':'—','остават (медиана)','Колко от показаните в лентата остават да гледат. Медиана на канала.'],
+  [b.median_avp_pct!=null?b.median_avp_pct+'%':'—','изгледано (медиана)','Каква част от видеото се изглежда средно; над 100% значи, че го превъртат.'],
+  [num(subs),'нови абонати','Спечелени минус загубени, от всички видеа.']].map(([v,l,t])=>`<div class="tile" title="${esc(t)}"><b>${v}</b><span>${l}</span></div>`).join('');
+ g('snext').innerHTML=`<div class="card"><div class="small mute">За следващия сценарий (от спадовете и реакциите на зрителите)</div>${(SX.directives||[]).map(x=>{const m=/^\[([A-Z0-9_]+)\]\s*(.*)$/.exec(x)||[0,'',x];
+  return `<div class="small" style="margin:4px 0"><span class="chip" title="${esc(m[1])}">${esc((DIAG[m[1]]||[m[1]||'указание'])[0])}</span>${esc(m[2])}</div>`}).join('')||'<div class="small mute">Няма указания: видеата са около средното или данните са малко.</div>'}
+  ${na.recommended_arm?`<div class="small" style="margin-top:6px" title="Опитът с дължините: коя дължина да е следващото видео.">Следваща дължина: <b>${esc(LENARM[na.recommended_arm]||na.recommended_arm)}</b> (${(na.duration_range_sec||[]).join('–')} s) · оценени видеа: ${na.settled_count??0} · ${na.winning_arm?'печели '+esc(LENARM[na.winning_arm]||na.winning_arm):'още няма победител'}</div>`:''}</div>`;
+ lineChart('stotal',SX.totals||[]);
+ const key={date:v=>v.uploaded_at||v.pulled_at||'',views:v=>v.views_data||0,score:v=>v.score??-1,stayed:v=>v.stayed_rate_pct??-1,avp:v=>v.avp_pct??-1}[ssort];
+ const rows=[...vs].sort((a,c)=>key(a)<key(c)?1:key(a)>key(c)?-1:0);
+ g('stable').innerHTML=`<thead><tr><th class="t">видео</th><th title="Гледания (YouTube Data API).">гледания</th><th title="Как растат гледанията при всяко дърпане.">ход</th><th title="Колко от показаните остават да гледат.">остават</th>
+ <th title="Каква част от видеото се изглежда средно (над 100% = превъртат).">изгледано</th><th title="Средно гледане в секунди.">сек.</th><th title="Харесвания · коментари · споделяния.">♥ · 💬 · ↗</th><th title="Абонати: спечелени минус загубени.">абон.</th>
+ <th title="Оценка 0–100 от остават, изгледано, реакции и абонати; смята се след 72 часа.">оценка</th><th class="t" title="Какво казват числата.">диагноза</th></tr></thead><tbody>${rows.map(v=>{const dg=DIAG[(v.diagnosis||{}).code]||[(v.diagnosis||{}).code||'—',''];
+  return `<tr class="${v.video_id===ssel?'on':''}" onclick="spick('${esc(v.video_id)}')" title="Щракни за подробности: откъде идват, къде си тръгват, какво да се смени."><td class="t">${esc(v.title)}${v.privacy!=='public'?` <span class="chip">${esc(v.privacy||'')}</span>`:''}${v.arm?` <span class="chip" title="Дължина в опита">${esc(LENARM[v.arm]||v.arm)}</span>`:''}</td>
+  <td>${num(v.views_data)}</td><td>${spark(v.series||[])}</td><td>${v.stayed_rate_pct!=null?v.stayed_rate_pct.toFixed(1)+'%':'—'}</td><td>${v.avp_pct!=null?Math.round(v.avp_pct)+'%':'—'}</td><td>${v.avd_sec!=null?Math.round(v.avd_sec):'—'}</td>
+  <td>${num(v.likes)} · ${num(v.comments)} · ${num(v.shares)}</td><td>${num((v.subs_gained||0)-(v.subs_lost||0))}</td><td>${v.score!=null&&v.settled?Math.round(v.score):'<span class="mute" title="Оценката се смята след 72 часа.">—</span>'}</td>
+  <td class="t"><span class="${dg[1]}">${esc(dg[0])}</span></td></tr>`}).join('')}</tbody>`;
+ drawSDetail()}
+function spick(id){ssel=ssel===id?'':id;drawStats();if(ssel)g('sdetail').scrollIntoView({behavior:'smooth',block:'start'})}
+function drawSDetail(){const v=(SX.videos||[]).find(x=>x.video_id===ssel),el=g('sdetail');if(!v){el.innerHTML='';return}
+ const dg=v.diagnosis||{},lab=DIAG[dg.code]||[dg.code||'—',''],tv=Math.max(1,...(v.traffic||[]).map(t=>t.views||0));
+ el.innerHTML=`<div class="card" style="margin-top:12px"><h3 style="margin:0">${esc(v.title)}</h3>
+ <div class="small mute"><a href="https://youtu.be/${esc(v.video_id)}" target="_blank" rel="noopener" title="Отваря видеото в YouTube.">youtu.be/${esc(v.video_id)} ↗</a> · <a href="https://studio.youtube.com/video/${esc(v.video_id)}/analytics" target="_blank" rel="noopener" title="Пълната аналитика в YouTube Studio.">аналитика в Studio ↗</a>${v.render_id?` · <a href="#" title="Отваря рендера, от който е качено." onclick="pick('${esc(v.render_id)}');show('render');return false">рендерът</a>`:''}</div>
+ <div class="sec"><div class="lbl">диагноза</div><span class="${lab[1]}">${esc(lab[0])}</span> <span class="mute small">${esc(dg.code||'')}</span>
+ ${dg.prescription?`<div class="small" style="margin-top:4px">Какво да се смени: ${esc(dg.prescription)}</div>`:''}${dg.do_not?`<div class="small mute">Не прави: ${esc(Array.isArray(dg.do_not)?dg.do_not.join('; '):dg.do_not)}</div>`:''}</div>
+ <div class="sec"><div class="lbl">гледания във времето</div><div id="sline"></div></div>
+ <div class="sec"><div class="lbl">откъде идват гледанията</div>${(v.traffic||[]).map(t=>`<div class="row small" style="align-items:center;gap:8px" title="${esc(t.source)}: ${num(t.views)} гледания"><span style="width:130px">${esc(SRC[t.source]||t.source)}</span><span style="display:inline-block;height:10px;width:${Math.max(2,Math.round(220*(t.views||0)/tv))}px;background:${BLUE};border-radius:0 4px 4px 0"></span><span>${num(t.views)}</span></div>`).join('')||'<div class="small mute">няма данни (аналитиката идва след 1–2 дни)</div>'}</div>
+ <div class="sec"><div class="lbl">къде си тръгват (най-големите спадове)</div>${(v.drops||[]).map(d=>`<div class="small" style="margin:3px 0" title="На ${Math.round(d.from_ratio*100)}–${Math.round(d.to_ratio*100)}% от дължината; числото е спадът в дела на гледащите.">${fmt(d.t_start_sec)}–${fmt(d.t_end_sec)} · <span class="bad">−${(Math.abs(d.delta)*100).toFixed(1)} пункта гледащи</span>${d.words_at_drop?` · думи: „${esc(d.words_at_drop)}“`:''}${d.shot_index!=null?` · кадър ${d.shot_index+1}`:''}</div>`).join('')||'<div class="small mute">няма записани спадове за това видео</div>'}</div></div>`;
+ lineChart('sline',v.series||[],{h:130})}
 
 async function poll(){try{const r=await fetch('/api/state');if(r.ok){S=await r.json();draw();drawContestList();if(tab==='room')await loadContest()}}catch(e){}}
 show(tab);subShow(rsub);poll().then(()=>{if(sel)loadRender(sel)});setInterval(poll,2000);

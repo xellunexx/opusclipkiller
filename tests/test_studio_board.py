@@ -362,6 +362,28 @@ class HoverText(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class PageScriptParses(unittest.TestCase):
+    """2026-12-18: a second top-level `const ST` made the browser drop the whole script (no tab worked) while every
+    Python test passed. The page's script is now parsed on every run."""
+
+    def test_the_page_script_has_no_syntax_error(self):
+        import re
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
+        scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
+        self.assertTrue(scripts)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "page.js"
+            f.write_text("\n".join(scripts), encoding="utf-8")
+            r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+
+
 class ContestViewOrder(unittest.TestCase):
     """Operator, 2026-12-17: the scripts and their accept buttons sat under the event log and the brief."""
 
