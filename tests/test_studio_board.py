@@ -249,6 +249,45 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(d["status"], "awaiting_operator")
         self.assertEqual(d["scripts"]["A"]["doc"]["title"], "T")
 
+    def test_detail_shows_how_each_hook_came_to_be(self):
+        cid = self._awaiting_contest()
+        folder = Path(self.tmp.name) / "contests" / cid
+        cur = json.loads((folder / "script-current.json").read_text())
+        cur.update(slot={"opening_kind": "question", "lens": "swap", "levers": ["awe"]}, attacks=["too slow"],
+                   craft={"score": 80, "of": 100, "lines": [{"check": "length", "points": 4, "of": 4, "measured": "50s"}]})
+        (folder / "script-current.json").write_text(json.dumps(cur))
+        (folder / "script-draft.json").write_text(json.dumps({"doc": {"hook_text": "first try"}}))
+        s = self._json(f"/api/contest/{cid}")[1]["scripts"]["A"]
+        self.assertEqual((s["slot"]["opening_kind"], s["attacks"], s["draft_hook"]), ("question", ["too slow"], "first try"))
+        self.assertEqual(s["craft"]["lines"][0]["check"], "length")
+        self.assertTrue(s["drafted_at"] and s["checked_at"])
+
+    def test_item_verdicts_are_recorded_newest_wins_and_clear_removes(self):
+        cid = self._awaiting_contest()
+        url = f"/api/contest/{cid}/item"
+        self.assertEqual(self._req(url, body={"letter": "Z", "kind": "hook", "key": "hook", "verdict": "drop"})[0], 400)
+        self.assertEqual(self._req(url, body={"letter": "A", "kind": "nope", "key": "k", "verdict": "drop"})[0], 400)
+        self.assertEqual(self._req(url, body={"letter": "A", "kind": "hook", "key": "hook", "verdict": "drop"}, token=None)[0], 403)
+        self._req(url, body={"letter": "A", "kind": "hook", "key": "hook", "verdict": "take"})
+        code, j = self._json(url, body={"letter": "A", "kind": "hook", "key": "hook", "verdict": "drop", "note": "too vague"})
+        self.assertEqual((code, j["items"]["A:hook:hook"]["verdict"]), (200, "drop"))
+        self.assertEqual(self._json(f"/api/contest/{cid}")[1]["items"]["A:hook:hook"]["note"], "too vague")
+        j = self._json(url, body={"letter": "A", "kind": "hook", "key": "hook", "verdict": "clear"})[1]
+        self.assertNotIn("A:hook:hook", j["items"])
+
+    def test_send_back_carries_the_operators_marks_to_the_writers(self):
+        cid = self._awaiting_contest()
+        sent = []
+        self.b.jobs["contest_act"] = lambda status, c, body: sent.append(body) or {"ok": True}
+        self._req(f"/api/contest/{cid}/item", body={"letter": "A", "kind": "beat", "key": "3", "verdict": "drop", "note": "wrong number"})
+        self._req(f"/api/contest/{cid}/item", body={"letter": "A", "kind": "title", "key": "title", "verdict": "take"})
+        self._req(f"/api/contest/{cid}", body={"action": "send_back", "letter": "A", "note": "shorter"})
+        time.sleep(0.3)
+        note = sent[0]["note"]
+        self.assertTrue(note.startswith("shorter"))
+        self.assertIn("beat 3: wrong number", note)
+        self.assertIn("title title", note)
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -329,7 +368,8 @@ class ContestViewOrder(unittest.TestCase):
     def test_scores_and_scripts_come_before_the_pairs_log_and_brief(self):
         page = (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8")
         body = page[page.index("function drawContest()"):page.index("function pick(")]
-        self.assertLess(body.index("${tally}${scripts}"), body.index("<h2>Двойки</h2>"))
+        self.assertLess(body.index("${tally}"), body.index("${scripts}"))
+        self.assertLess(body.index("${scripts}"), body.index("<h2>Двойки</h2>"))
 
 
 class RenderProcess(unittest.TestCase):
@@ -472,3 +512,14 @@ class HoundDates(unittest.TestCase):
         self.assertEqual(hound.parse_published("2026-12-18T10:00:00Z").day, 18)
         self.assertIsNone(hound.parse_published(""))
         self.assertIsNone(hound.parse_published("soon"))
+
+
+class CraftRecord(unittest.TestCase):
+    """2026-12-18: the contest kept `score["total"]`, a key craft.combine never had, so every script's craft was None."""
+
+    def test_the_contest_keeps_the_methods_line_by_line(self):
+        from studio import craft
+        half = {"score": 30, "lines": [{"check": "length", "points": 4, "of": 4, "measured": "50s"}], "cliches": [], "hook_audit": {"beat1_sec": 2.1}}
+        rec = contest._craft_record(craft.combine(half, None))
+        self.assertEqual((rec["score"], rec["of"], rec["lines"][0]["check"], rec["hook_audit"]["beat1_sec"]), (60, 100, "length", 2.1))
+        self.assertIsNone(contest._craft_record(None))

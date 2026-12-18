@@ -230,7 +230,19 @@ def _check(draft: dict, slot: dict, pack, ch, ch_name: str, ledger: Ledger, runn
     return {"doc": doc, "blocking": blocking + (judged if claims_block else []), "advice": advice,
             "warnings": [] if claims_block else judged, "est_sec": est,
             "fact_check": {k: fc[k] for k in ("ran", "claims", "dropped", "cleared", "error")}, "seam": sj,
-            "craft": (score or {}).get("total") if isinstance(score, dict) else None}
+            "craft": _craft_record(score)}
+
+
+def _craft_record(score: Any) -> dict | None:
+    """The retention methods as measured on this draft (craft.combine's result), kept line by line so the board can
+    show how each method was applied. It used to keep `score["total"]`, a key combine never had, so it was always
+    None (found 2026-12-18)."""
+    if not isinstance(score, dict):
+        return None
+    half = score.get("script") or {}
+    return {"score": score.get("score"), "of": score.get("of"), "verdict": score.get("verdict"),
+            "lines": half.get("lines") or [], "cliches": score.get("cliches") or [],
+            "fixes": (score.get("fixes") or [])[:12], "hook_audit": score.get("hook_audit") or {}}
 
 
 def _seam_check(runner, doc: dict, pack, head: str = "") -> dict:

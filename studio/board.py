@@ -30,6 +30,14 @@ MAX_BODY = 64 * 1024
 QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
 NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
 STALE_DAYS, OLD_DAYS = 14, 60
+ITEM_KINDS = ("hook", "title", "beat", "method")
+
+
+def _mtime(p: Path) -> str | None:
+    try:
+        return datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat()
+    except OSError:
+        return None
 
 
 def stable_token(path: Path) -> str:
@@ -287,14 +295,56 @@ class Board:
         scripts = {}
         for letter, pair in c["letters"].items():
             cur = _read_json(folder / f"{pair}-current.json") or {}
+            draft = (_read_json(folder / f"{pair}-draft.json") or {}).get("doc") or {}
             scripts[letter] = {"pair": pair, "doc": cur.get("doc"), "blocking": cur.get("blocking", []),
                                "advice": cur.get("advice", []), "warnings": cur.get("warnings", []),
                                "facts_checked": (cur.get("fact_check") or {}).get("ran", False),
                                "seam": cur.get("seam"),
-                               "version": cur.get("version", 0)}
+                               "version": cur.get("version", 0),
+                               # how the hook came to be: the brief's slot, the first draft, the attack, the methods
+                               "slot": cur.get("slot"), "attacks": cur.get("attacks") or [], "repaired": cur.get("repaired"),
+                               "draft_hook": draft.get("hook_text"), "drafted_at": _mtime(folder / f"{pair}-draft.json"),
+                               "checked_at": _mtime(folder / f"{pair}-current.json"),
+                               "craft": cur.get("craft") if isinstance(cur.get("craft"), dict) else None}
         ballots = [b for b in (_read_json(f) for f in sorted(folder.glob("ballot-*.json"))) if b] if folder.is_dir() else []
         brief = (folder / "brief.md").read_text(encoding="utf-8") if (folder / "brief.md").is_file() else ""
-        return {**c, "scripts": scripts, "ballots": ballots, "lead": _read_json(folder / "lead.json"), "brief": brief}
+        return {**c, "scripts": scripts, "ballots": ballots, "lead": _read_json(folder / "lead.json"), "brief": brief,
+                "items": self.item_verdicts(cid)}
+
+    # ---- the operator's verdict on one part of a script: a hook, the title, a line, a retention method -------------
+    def item_verdicts(self, cid: str) -> dict[str, dict]:
+        """The latest verdict per item, keyed `<letter>:<kind>:<key>`."""
+        out: dict[str, dict] = {}
+        for d in reversed(hound_store.decisions(self.ledger, 2000)):  # oldest first, so the newest wins
+            if d["target_kind"] == "contest_item" and d["target_id"].startswith(cid + ":"):
+                key = d["target_id"][len(cid) + 1:]
+                if d["action"] == "clear":
+                    out.pop(key, None)
+                else:
+                    out[key] = {"verdict": d["action"], "note": d["note"], "ts": d["ts"]}
+        return out
+
+    def item_action(self, cid: str, body: dict) -> tuple[int, dict]:
+        try:
+            c = contest.load(self.ledger, cid)
+        except contest.ContestError:
+            return 404, {"error": "no such contest"}
+        letter, kind, key = str(body.get("letter") or ""), str(body.get("kind") or ""), str(body.get("key") or "")
+        verdict = str(body.get("verdict") or "")
+        if letter not in c["letters"] or kind not in ITEM_KINDS or verdict not in ("take", "drop", "clear") or not key or len(key) > 80:
+            return 400, {"error": "needs letter (one of the contest's), kind (hook|title|beat|method), key, verdict (take|drop|clear)"}
+        hound_store.decide(self.ledger, "contest_item", f"{cid}:{letter}:{kind}:{key}", verdict, str(body.get("note") or "")[:1000])
+        return 200, {"ok": True, "items": self.item_verdicts(cid)}
+
+    def verdict_note(self, cid: str, letter: str) -> str:
+        """What the operator kept and rejected in one script, as lines for the writers when it is sent back."""
+        mine = {k.split(":", 1)[1]: v for k, v in self.item_verdicts(cid).items() if k.startswith(letter + ":")}
+        out = []
+        for verdict, head in (("drop", "The operator rejected these; replace them:"), ("take", "The operator wants these kept as they are:")):
+            lines = [f"- {k.replace(':', ' ')}{': ' + v['note'] if v['note'] else ''}" for k, v in mine.items() if v["verdict"] == verdict]
+            if lines:
+                out.append(head + "\n" + "\n".join(lines))
+        return "\n\n".join(out)
 
     # ---- writes ----------------------------------------------------------------------------------
     def card_action(self, cid: str, body: dict) -> tuple[int, dict]:
@@ -327,6 +377,9 @@ class Board:
         if c["status"] != "awaiting_operator":
             return 409, {"error": f"contest is {c['status']}, not waiting for you"}
         if action == "send_back":  # a model call: runs in the model slot
+            dropped = self.verdict_note(cid, str(body.get("letter") or ""))
+            if dropped:  # the operator's ✓ and ✗ marks travel with the note
+                body = {**body, "note": "\n\n".join(x for x in (str(body.get("note") or ""), dropped) if x)}
             return 200, self.start("contest_act", cid, body)
         try:
             beat = int(body["beat"]) if body.get("beat") not in (None, "") else None
@@ -470,6 +523,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(200, board.start_contest(card_id, str(body.get("idea") or "")[:4000], choice))
             if len(parts) == 3 and parts[:2] == ["api", "contest"]:
                 return self._json(*board.contest_action(parts[2], body))
+            if len(parts) == 4 and parts[:2] == ["api", "contest"] and parts[3] == "item":
+                return self._json(*board.item_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "card"]:
                 return self._json(*board.card_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "render"]:

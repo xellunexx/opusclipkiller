@@ -2,6 +2,30 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the Room shows every proposed hook and every retention method, and takes a verdict on each part
+
+- Operator, 2026-12-18: "искам да виждам всички предложени куки, вида им, кога, защо, искам да виждам как е взета
+  предвид имплементацията на всички методи за задържане на внимание"; "да приемам отхвърлям на място всеки етап,
+  кука, решение, предложение". Phase 2 of 6.
+- Bug found and fixed: `contest._check` kept `score["total"]`, a key `craft.combine` never returns, so every
+  contest script's craft score was `None` and the methods were never visible. **`contest._craft_record`** now keeps
+  the score, verdict, each method line (`check`, `points`, `of`, `measured`, `fix`), the clichés, the fixes and the
+  hook audit. Contests from before this change have no lines; the board says so.
+- **`studio/board.py` `contest_detail`:** each script also carries its brief slot (opening kind, lens, levers,
+  blueprint, act guidance), the critics' attacks, whether it was repaired, its first-draft hook, and when it was
+  drafted and checked. New `POST /api/contest/<id>/item` (`item_action`): the operator's take/drop/clear on a hook,
+  the title, a line or a method, stored as operator decisions (`contest_item`); `items` in the detail gives the
+  latest per part. On "Върни с бележка" the board adds the kept and rejected parts to the operator's note
+  (`verdict_note`), so the writers get them.
+- **`studio/board/index.html`:** in the Room, under the blind scores: a "Куки" table (who, the hook, the first draft
+  if it changed, kind · lens · levers, why from the brief, when, the attacks, the ballots' hook mean and the lead's
+  score, words and seconds of the first line, the beat-2 drop risk) and a "Методи за задържане" matrix (each method
+  × each script, points of max, what was measured and the fix on hover, clichés). ✓/✗ on each hook, title, line
+  and method while the contest waits for the operator.
+- Not changed: the contest's own accept, edit, send back and reject; the brief, the writers and the ballots.
+- Tests: `tests/test_studio_board.py` (4 new tests, all failed before the change; the view-order test now checks
+  `${tally}` before `${scripts}` before the pairs). `tests.test_studio_board` + `tests.test_studio_contest`: 83 OK.
+
 ## 2026-12-18: the board shows the work in its order, says what waits for the operator, and can stop a render
 
 - Operator, 2026-12-18: overhaul the board "in terms of usefulness, readability, functionality, USER control and
