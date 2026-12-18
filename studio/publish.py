@@ -621,7 +621,10 @@ def publish_render(name: str, ch: Channel, ledger: Ledger, render_id: str, *, lo
         dur_mode = raw_sdoc.get("duration_mode") or "standard"
         bp_id = raw_sdoc.get("blueprint_id")
         pic_fmt = "flight" if receipt.get("flight") else "ladder" if receipt.get("ladder") else "compare" if raw_sdoc.get("compare") else "footage"
-        if long_form:
+        drawn_short = long_form and receipt.get("format") == "short"  # a code-drawn Short on the classroom path
+        if drawn_short:
+            pic_fmt = "drawn"
+        if long_form and not drawn_short:
             pic_fmt, len_arm = "classroom", "LONG"
         elif dur_mode == "deep_70s" or dur_v >= 58.0:
             len_arm = "DEEP_70S"

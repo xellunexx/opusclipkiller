@@ -104,6 +104,17 @@ class Qc(unittest.TestCase):
         self.assertEqual([p.split(":")[0] for p in classroom.qc_problems(bad)], ["QC_FPS", "QC_LOUDNESS", "QC_COLOR"])
 
 
+GOOD_SHORT = dict(GOOD_QC, width=1080, height=1920, fps=30.0, duration=78.8)
+
+
+class ShortProfile(unittest.TestCase):
+    def test_the_9x16_profile(self):
+        self.assertEqual(classroom.qc_problems(GOOD_SHORT, "short_9x16"), [])
+        self.assertEqual([p.split(":")[0] for p in classroom.qc_problems(GOOD_SHORT)], ["QC_SIZE", "QC_FPS"])
+        long = dict(GOOD_SHORT, duration=200.0)
+        self.assertEqual([p.split(":")[0] for p in classroom.qc_problems(long, "short_9x16")], ["QC_DURATION"])
+
+
 class ImportAndPublish(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -154,6 +165,48 @@ class ImportAndPublish(unittest.TestCase):
         self.assertNotIn("#shorts", sent["description"].lower())
         self.assertIn("https://science.nasa.gov/earth/facts/", sent["description"])
         self.assertEqual(FakeAPI.comments, [("VID1", "Which number surprised you?")])
+
+    def test_a_drawn_short_uses_the_texts_its_engine_recorded(self):
+        from PIL import Image
+
+        vert = self.d / "short.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=180x320:rate=30:duration=1",
+                        "-pix_fmt", "yuv420p", str(vert)], check=True)
+        engine = {"subs": [{"t0": 0.0, "t1": 0.9, "speaker": "N", "text": "Earth is 12,756 kilometers wide,"}],
+                  "labels": ["one of billions of galaxies.", "these two stars live together"]}
+        surfaces = {"title": "Why Aliens Should Fear Earth 🦠", "description": "Drawn in code.", "tags": ["space"]}
+        res = classroom.import_film(self.ledger, "mode_b", video=vert, source=self.d / "no-engine-here",
+                                    claims_doc={"facts": FACTS, "claims": CLAIMS}, surfaces=surfaces,
+                                    topic_key="hostile-worlds", renders_dir=self.d / "renders", fetch=fetch,
+                                    thumb_at=0.5, measure=lambda _p: GOOD_SHORT, profile="short_9x16", engine=engine)
+        self.assertEqual(res["status"], "QC_PASSED", res["problems"])
+        with Image.open(Path(res["folder"]) / "thumbnail.jpg") as im:
+            self.assertEqual(im.size, (720, 1280))
+        sent = {}
+        orig = FakeAPI.insert_private
+
+        def spy(api, path, snippet, **kw):
+            sent.update(snippet)
+            return orig(api, path, snippet, **kw)
+
+        with mock.patch.object(FakeAPI, "insert_private", spy):
+            out = publish.publish_render("mode_b", CH, self.ledger, res["render_id"], log=lambda *_: None, hold=True)
+        self.assertEqual(out["privacy"], "private")
+        self.assertIn("none is a photograph", sent["description"])
+        self.assertNotIn("teacher", sent["description"])
+        with self.ledger.connect() as con:
+            arm, meta = con.execute("SELECT length_arm, meta_json FROM experiments WHERE render_id=?",
+                                    (res["render_id"],)).fetchone()
+        self.assertEqual((arm, json.loads(meta)["picture_format"]), ("DEEP_70S", "drawn"))
+
+    def test_a_drawn_short_with_an_unclaimed_number_fails(self):
+        engine = {"subs": [], "labels": ["1 YEAR = 8.5 HOURS"]}  # nobody claims 1 or 8.5
+        res = classroom.import_film(self.ledger, "mode_b", video=self.video, source=self.d / "x",
+                                    claims_doc={"facts": FACTS, "claims": CLAIMS}, surfaces={"title": "Why Aliens Should Fear Earth"},
+                                    topic_key="hostile-worlds", renders_dir=self.d / "renders", fetch=fetch,
+                                    measure=lambda _p: GOOD_SHORT, profile="short_9x16", engine=engine)
+        self.assertEqual(res["status"], "QC_FAILED")
+        self.assertTrue(any(p.startswith("NUMBER_UNCLAIMED") for p in res["problems"]), res["problems"])
 
     def test_an_unproven_film_is_qc_failed_and_never_uploads(self):
         res = self._import(claims=CLAIMS[:3])  # "two" is on screen and nobody claims it

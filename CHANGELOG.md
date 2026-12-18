@@ -2,6 +2,24 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: a Short drawn in code goes up through the classroom path
+
+- Operator, 2026-12-19: the hostile-worlds Short sat for 10 hours in the picture search (its frame judge,
+  qwen3-vl:4b, is a thinking build: 223 tokens and 2.0 s per question against 57 tokens and 0.6 s for qwen3.5:4b,
+  measured on the same frame; that judge fix is designed, not applied). "cant u do it as u did the classroom?": the
+  Short was drawn entirely in code on the recorded voice instead (session folder `hostile-worlds/`), then "качвай
+  видеото private в канала, description, title, thumbnail".
+- **`studio/classroom.py`:** QC profiles: `classroom_16x9` (unchanged) and `short_9x16` (1080x1920, 30 fps,
+  15-180 s, same loudness, peak and Rec.709 rules). `import_film(profile=..., engine=...)`: an engine that records
+  what it drew passes `{"subs", "labels"}` instead of `timeline.py` + `text()` literals; every number in them is
+  still checked against its quote. The thumbnail keeps the film's shape (720x1280 for a portrait film); the board's
+  "Нова миниатюра" gets that too. The description's credit line comes from the profile ("Every picture is an
+  illustration drawn in code by this channel; none is a photograph" for a drawn Short).
+- **`studio/publish.py`:** the experiment record calls a drawn Short `picture_format: drawn` with its real length arm
+  (78.8 s: `DEEP_70S`), not `classroom`/`LONG`.
+- Tests: `tests/test_studio_classroom.py` +3 (the 9x16 profile; a drawn Short uploads private with engine texts, a
+  720x1280 thumbnail, the drawn credit and `DEEP_70S`/`drawn`; an unclaimed number on a drawn Short fails).
+
 ## 2026-12-18: where the archive has no picture that fits, one is generated
 
 - Operator, 2026-12-18: "как така програмата иска нещо, което не съществува?" ... "просто генерираме добра версия на

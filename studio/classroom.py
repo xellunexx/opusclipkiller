@@ -29,8 +29,19 @@ from .ledger import Ledger, utc_now
 from .script import MAX_DESC_BYTES
 
 EVIDENCE_VERSION = "classroom-1"
-QC = {"width": 1920, "height": 1080, "fps": 60.0, "min_sec": 30.0, "max_sec": 600.0, "lufs": (-16.5, -11.5),
-      "true_peak_max": -1.0}
+# operator 2026-12-19: a code-drawn 9:16 Short ("Why Aliens Should Fear Earth") goes up through this same path, with the
+# same proof of every number on screen; only the frame, the length and the credit line differ
+PROFILES = {
+    "classroom_16x9": {"width": 1920, "height": 1080, "fps": 60.0, "min_sec": 30.0, "max_sec": 600.0,
+                       "lufs": (-16.5, -11.5), "true_peak_max": -1.0, "format": "long",
+                       "credit": "Animation, illustrations, sound and music made in code by this channel. The teacher "
+                                 "and students are fictional."},
+    "short_9x16": {"width": 1080, "height": 1920, "fps": 30.0, "min_sec": 15.0, "max_sec": 180.0,
+                   "lufs": (-16.5, -11.5), "true_peak_max": -1.0, "format": "short",
+                   "credit": "Narration: synthetic voice. Every picture is an illustration drawn in code by this "
+                             "channel; none is a photograph. Animation and music made in code by this channel."},
+}
+QC = PROFILES["classroom_16x9"]
 THUMB_SIZE = (1280, 720)
 
 _WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
@@ -196,7 +207,8 @@ def probe(video: Path) -> dict:
     return out
 
 
-def qc_problems(m: dict) -> list[str]:
+def qc_problems(m: dict, profile: str = "classroom_16x9") -> list[str]:
+    QC = PROFILES[profile]
     p = []
     if (m.get("width"), m.get("height")) != (QC["width"], QC["height"]):
         p.append(f"QC_SIZE:{m.get('width')}x{m.get('height')}, want {QC['width']}x{QC['height']}")
@@ -216,10 +228,25 @@ def qc_problems(m: dict) -> list[str]:
 
 
 # ---- thumbnail -------------------------------------------------------------------------------------------------------
+def thumb_size(video: Path) -> tuple[int, int]:
+    """1280x720 for a landscape film, 720x1280 for a portrait one (a Short): the frame keeps its own shape."""
+    m = probe_size(video)
+    return THUMB_SIZE if m[0] >= m[1] else (THUMB_SIZE[1], THUMB_SIZE[0])
+
+
+def probe_size(video: Path) -> tuple[int, int]:
+    v = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=width,height", "-of", "json", str(video)],
+                                  capture_output=True, text=True, check=True).stdout)["streams"][0]
+    return int(v["width"]), int(v["height"])
+
+
 def thumbnail(video: Path, at: float, out: Path, text: str = "") -> None:
-    """A 1280x720 frame of the film at `at` seconds, with `text` (optional) set large on its left third."""
+    """A frame of the film at `at` seconds (1280x720, or 720x1280 for a portrait film), with `text` (optional) set
+    large on its left third."""
     from PIL import Image, ImageDraw, ImageFont
 
+    THUMB_SIZE = thumb_size(video)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{at:.3f}", "-i", str(video), "-frames:v", "1",
                           "-vf", f"scale={THUMB_SIZE[0]}:{THUMB_SIZE[1]}", "-f", "image2pipe", "-vcodec", "png", "-"],
                          capture_output=True, check=True).stdout
@@ -250,20 +277,25 @@ def thumbnail(video: Path, at: float, out: Path, text: str = "") -> None:
 # ---- import ----------------------------------------------------------------------------------------------------------
 def import_film(ledger: Ledger, ch_name: str, *, video: Path, source: Path, claims_doc: dict, surfaces: dict,
                 topic_key: str, renders_dir: Path, fetch: Callable[[str], sources.Page],
-                thumb_at: float = 0.0, thumb_text: str = "", measure: Callable[[Path], dict] = probe) -> dict:
+                thumb_at: float = 0.0, thumb_text: str = "", measure: Callable[[Path], dict] = probe,
+                profile: str = "classroom_16x9", engine: dict | None = None) -> dict:
     """Makes a render of a finished classroom film. `claims_doc`: {"facts": [...], "claims": [...]} (the texts are
-    read from `source`); `surfaces`: {"title", "description", "tags": [...], "ask"?}. Records QC_PASSED only when
-    the QC and the evidence both pass; either way the folder and the ledger row say why."""
+    read from `source`, or given as `engine` = {"subs": [...], "labels": [...]} by an engine that records what it
+    drew); `surfaces`: {"title", "description", "tags": [...], "ask"?}; `profile`: a key of PROFILES. Records
+    QC_PASSED only when the QC and the evidence both pass; either way the folder and the ledger row say why."""
+    if profile not in PROFILES:
+        raise ClassroomError(f"profile {profile!r}: one of {sorted(PROFILES)}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,80}", topic_key):
         raise ClassroomError(f"topic_key {topic_key!r}: lowercase letters, digits and dashes")
     title = str(surfaces.get("title") or "")
     if not 10 <= len(title) <= 100:
         raise ClassroomError(f"TITLE_LEN:{len(title)}")
-    eng = engine_texts(source)
+    eng = engine or engine_texts(source)
     texts = [s["text"] for s in eng["subs"]] + eng["labels"]
     ev = verify({"texts": texts, **claims_doc}, fetch)
     m = measure(video)
-    qc = {"measured": m, "problems": qc_problems(m), "profile": "classroom_16x9", "passed": not qc_problems(m),
+    fmt = PROFILES[profile]["format"]
+    qc = {"measured": m, "problems": qc_problems(m, profile), "profile": profile, "passed": not qc_problems(m, profile),
           "duration": m.get("duration")}
     stamp = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     rid = f"{ch_name}-{topic_key}-{stamp}"
@@ -275,14 +307,15 @@ def import_film(ledger: Ledger, ch_name: str, *, video: Path, source: Path, clai
     for p in sorted(source.glob("*.py")):
         shutil.copy2(p, work / "source" / p.name)
         src_sha[p.name] = media.sha256_file(p)
-    doc = {"path": "classroom", "format": "long", "channel": ch_name, "topic_key": topic_key, "title": title,
+    doc = {"path": "classroom", "format": fmt, "channel": ch_name, "topic_key": topic_key, "title": title,
            "texts": texts, "subs": eng["subs"], "labels": eng["labels"], **claims_doc, "surfaces": surfaces}
     raw = json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8")
     (work / "script.json").write_bytes(raw)
     (work / "captions.srt").write_text(srt(eng["subs"]), encoding="utf-8")
     thumbnail(film, thumb_at, work / "thumbnail.jpg", thumb_text)
-    receipt = {"path": "classroom", "format": "long", "evidence": ev, "source_sha256": src_sha, "qc": qc,
-               "created_at": utc_now(), "thumbnail": {"at": thumb_at, "text": thumb_text, "size": list(THUMB_SIZE)}}
+    receipt = {"path": "classroom", "format": fmt, "evidence": ev, "source_sha256": src_sha, "qc": qc,
+               "texts_from": "engine" if engine else "timeline.py + film.py text() literals",
+               "created_at": utc_now(), "thumbnail": {"at": thumb_at, "text": thumb_text, "size": list(thumb_size(film))}}
     (work / "receipt.json").write_text(json.dumps(receipt, ensure_ascii=False, indent=1), encoding="utf-8")
     (work / "checkpoint.json").write_text(json.dumps({"stages": {k: {"at": utc_now(), **({"video": "film.mp4"} if k == "mux_done" else {})}
                                                                  for k in ("voice_done", "footage_done", "mux_done", "qc_done")},
@@ -313,8 +346,8 @@ def build_snippet(doc: dict, receipt: dict, ch) -> dict:
         if f["url"] not in seen:
             seen.add(f["url"])
             lines.append(f["url"])
-    lines += ["", "Animation, illustrations, sound and music made in code by this channel. The teacher and students are "
-              "fictional. Numbers are quoted from the sources above; not endorsed by NASA."]
+    profile = (receipt.get("qc") or {}).get("profile") or "classroom_16x9"
+    lines += ["", PROFILES[profile]["credit"] + " Numbers are quoted from the sources above; not endorsed by NASA."]
     desc = "\n".join(lines)
     if len(desc.encode("utf-8")) > MAX_DESC_BYTES:
         raise ValueError(f"DESCRIPTION_TOO_LONG:{len(desc.encode('utf-8'))} bytes > {MAX_DESC_BYTES}")
