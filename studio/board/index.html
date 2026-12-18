@@ -145,8 +145,73 @@ async function act(path,body){const r=await fetch(path,{method:'POST',headers:{'
 function cardAct(id,action){let note='';if(action==='note'||action==='reject'){note=prompt(action==='note'?'Бележка към картата':'Защо я отхвърляш? (по желание)')??'';if(action==='note'&&!note)return}return act('/api/card/'+id,{action,note})}
 async function toRoom(id){const c=allCards().find(x=>x.card_id===id);if(c&&c.status!=='chosen')await cardAct(id,'choose');drawContestList();document.getElementById('ccard').value=id;show('room');document.getElementById('cidea').focus()}
 function sendIdea(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/idea',{text:t})}
-function renderAct(id,action){let note='';if(action==='approve_upload'&&!confirm('Да кача ли този рендер в YouTube като private с насрочено публикуване? Струва около 2100 единици квота.'))return;
- if(action!=='approve_upload')note=prompt(action==='reject'?'Защо го отхвърляш?':'Бележка')??'';act('/api/render/'+id,{action,note})}
+function renderAct(id,action){const note=prompt(action==='reject'?'Защо го отхвърляш?':'Бележка')??'';act('/api/render/'+id,{action,note})}
+
+// ---- the upload form: prefilled from the checked script, previewed by the server on every edit ----
+let UP={},upT,UPKEY='';
+const EMO=['🌍','✨','🚀','🌌','🪐','☀️','🔭','💫','🤯','👀'];
+const LINT={dash:'махни тирето; две къси изречения или запетая се четат по-бързо',no_emoji:'сложи 1-2 емоджи в края',too_many_emoji:'твърде много емоджи (1-2 стигат)',
+ long_words:'по-къси, познати думи',front_load:'първите 3 думи са служебни: започни със същината',shouting:'твърде много ГЛАВНИ думи',vague_adjectives:'размити прилагателни'};
+const PROB=[[/TOPIC_ALREADY_UPLOADED/,'Тази тема вече е качена или чака в канала.'],[/daily cap/,'Дневният лимит за качвания е стигнат.'],
+ [/MIN_GAP/,'Твърде скоро след последното качване.'],[/already has an upload row/,'Този рендер вече е качван.'],[/halted/,'Каналът е спрян (halt): първо виж защо.'],
+ [/NO_PIN/,'Каналът не е свързан (studio bind).'],[/OPERATOR_NUMBER_UNPROVEN/,'В текста ти има число, което проверката не е доказала.'],
+ [/TITLE_LEN/,'Заглавието трябва да е 10–100 знака.'],[/DESCRIPTION_TOO_LONG/,'Описанието е твърде дълго.'],[/evidence|not proven|EXPANDED_SHA/,'Доказателствата на рендера не са налице.']];
+const THUMB403='YouTube не прие миниатюрата. Най-честите причини: каналът не е потвърден с телефон (youtube.com/verify), или видеото е Short (Shorts не приемат своя миниатюра през API). Видеото е качено; миниатюрата се слага и в Studio.';
+const g=id=>document.getElementById(id);
+function upForm(d){const L=d.ledger||{},u=d.upload;
+ if(u)return `<div class="sec"><div class="lbl">Качване</div><span class="ok">${esc(u.status)}</span>${u.video_id?` · <a href="https://studio.youtube.com/video/${esc(u.video_id)}/edit" target="_blank" rel="noopener" title="Отваря видеото в YouTube Studio.">отвори в Studio ↗</a>`:''}${u.published_at?` · публикуване ${day(u.published_at)}`:''}</div>`;
+ if(L.status!=='QC_PASSED')return '<div class="small mute">Качването се отключва след минат QC.</div>';
+ if(UP.id!==d.id){UP={id:d.id,hold:true,at:106};setTimeout(upPreview,0)}else if(UP.last)setTimeout(()=>upShow(UP.last),0)
+ const c=UP.cur||{},long=d.path==='classroom';
+ return `<div class="sec" id="upl" style="border:1px solid #2a3a55;border-radius:10px;padding:12px">
+ <div class="lbl">Качване в YouTube: провери, поправи, натисни „Качи“</div>
+ <div class="small mute">Попълнено от проверения сценарий. Заглавието, въпросът и описанието са твои за промяна; число, което проверката не е доказала, не се приема.</div>
+ <div class="small" style="margin-top:6px">Заглавие <span id="upn" class="mute"></span></div>
+ <input id="upt" style="width:100%" maxlength="100" value="${esc(c.title||'')}" title="Заглавието в YouTube (10–100 знака; на телефон се виждат първите ~40)." oninput="upDirty('title',this.value)">
+ <div class="row">${EMO.map(e=>`<button class="btn" style="padding:2px 8px" title="Добавя ${e} в края на заглавието." onclick="upEmo('${e}')">${e}</button>`).join('')}</div>
+ <div id="uplint" class="small"></div>
+ <div class="small" style="margin-top:6px">Въпрос към зрителя</div>
+ <input id="upa" style="width:100%" maxlength="300" value="${esc(c.ask||'')}" title="Първият ред на описанието и първият коментар под видеото (закачаш го на ръка). Празно: без въпрос." oninput="upDirty('ask',this.value)">
+ <div class="small" style="margin-top:6px">Описание <span class="mute">(източниците и благодарностите се добавят отдолу сами)</span></div>
+ <textarea id="upd" rows="5" style="width:100%" title="Твоят текст за описанието." oninput="upDirty('description',this.value)">${esc(c.description||'')}</textarea>
+ <div class="row small"><label title="Видеото остава private, без час. Ти го правиш публично в YouTube Studio, когато решиш."><input type="radio" name="uph" title="Само private: ти публикуваш." ${UP.hold?'checked':''} onchange="upHold(true)"> само private (ти публикуваш)</label>
+ <label title="Видеото е private и YouTube сам го публикува в следващия пиков час на канала."><input type="radio" name="uph" title="Private, после YouTube го публикува в пиковия час." ${UP.hold?'':'checked'} onchange="upHold(false)"> private + насрочено публикуване</label></div>
+ ${UP.hold?`<label class="small" title="Пропуска дневния лимит и паузата между качванията. Само за видео, което остава private без час: ритъмът пази публичния график, а това видео не става публично само."><input type="checkbox" title="Качи въпреки ритъма на канала (само private)." ${UP.force?'checked':''} onchange="upForce(this.checked)"> качи въпреки ритъма на канала (дневен лимит, пауза между качванията)</label>`:''}
+ <div class="row" style="align-items:flex-end;gap:10px">${d.has_thumbnail?`<img src="/media/${encodeURIComponent(d.id)}/thumbnail.jpg?v=${Date.now()}" alt="миниатюра" title="Миниатюрата, която ще се качи." style="max-width:${long?260:120}px;border-radius:8px">`:'<span class="small bad">няма миниатюра</span>'}
+ <div class="small"><div>Нова миниатюра</div><input id="utt" placeholder="${long?'надпис (по желание)':'надпис (празно: заглавието)'}" title="Думите върху миниатюрата." style="width:200px">
+ ${long?`<input id="uta" type="number" min="0" step="0.5" value="${UP.at}" title="Секундата от филма, от която се взема кадърът." style="width:80px"> s`:''}
+ <button class="btn" title="Прави нова миниатюра. Видеото и проверките му не се променят." onclick="upThumb()">Нова миниатюра</button></div></div>
+ <div id="upcheck" class="small" style="margin-top:8px">проверявам…</div>
+ <details><summary class="small" title="Точният текст, който ще получи YouTube.">Точно какво ще отиде в YouTube</summary><pre id="upsnip" class="small" style="white-space:pre-wrap"></pre></details>
+ <div class="row"><button class="btn" title="Проверява дали достъпът до канала още работи и е същият канал (1 единица квота)." onclick="act('/api/channel/verify',{})">Провери връзката с канала</button>
+ <button id="upgo" class="btn cost" disabled title="Качва видеото като private с това заглавие, описание и миниатюра (около 2100 единици квота)." onclick="upGo()">Качи</button></div></div>`}
+function upChanged(){const o=UP.orig||{},c=UP.cur||{},out={};for(const k of ['title','description','ask'])if(c[k]!==undefined&&c[k]!==o[k])out[k]=c[k];return out}
+function upDirty(k,v){UP.cur[k]=v;clearTimeout(upT);upT=setTimeout(upPreview,400)}
+function upHold(h){UP.hold=h;if(!h)UP.force=false;drawRender();upPreview()}
+function upForce(f){UP.force=f;upPreview()}
+function upEmo(e){const t=g('upt');t.value=(t.value.trimEnd()+' '+e).slice(0,100);upDirty('title',t.value)}
+async function upPreview(){if(!R||UP.id!==R.id)return;const id=UP.id;
+ const r=await fetch('/api/render/'+encodeURIComponent(id)+'/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify({hold:UP.hold,force:!!UP.force,...upChanged()})});
+ const p=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();return}if(UP.id!==id)return;
+ if(!UP.orig&&p.surfaces){UP.orig={...p.surfaces};UP.cur={...p.surfaces};UP.last=p;drawRender();return}
+ UP.last=p;upShow(p)}
+function upShow(p){if(!g('upcheck'))return;const L=p.lint||{},t=(UP.cur||{}).title||'';
+ g('upn').textContent=`${t.length}/100 · на телефон: „${t.slice(0,40)}“`;
+ g('uplint').innerHTML=(L.warnings||[]).map(w=>`<div class="warn" title="${esc(w)}">съвет: ${esc(LINT[w.split(':')[0]]||w)}</div>`).join('');
+ const q=(S&&S.quota)||{},left=q.left??null,units=p.units||2101,low=left!=null&&left<units;
+ const bad=x=>`<div class="bad">✗ ${esc((PROB.find(([re])=>re.test(x))||[0,'Спира качването.'])[1])} <span class="mute">${esc(x)}</span></div>`;
+ if(p.refused){g('upcheck').innerHTML=(p.problems||[]).map(bad).join('');g('upsnip').textContent='—';g('upgo').disabled=true;return}
+ g('upcheck').innerHTML=[...(p.problems||[]).map(x=>`<div class="bad">✗ ${esc((PROB.find(([re])=>re.test(x))||[0,'Спира качването.'])[1])} <span class="mute">${esc(x)}</span></div>`),
+  `<div class="${low?'bad':'ok'}">${low?'✗':'✓'} квота: нужни ~${units}, остават ${left??'?'} днес (нулира се в 10:00 българско време)</div>`,
+  `<div class="${p.channel?'ok':'bad'}">${p.channel?'✓ канал: '+esc(p.channel.title):'✗ няма свързан канал'}</div>`,
+  `<div>${p.has&&p.has.thumbnail?'✓ миниатюра':'· без миниатюра'} · ${p.has&&p.has.captions?'✓ субтитри':'· без субтитри'} · ${p.long_form?'дълго видео 16:9':'Short 9:16'}</div>`,
+  `<div>${p.hold?'остава private: ти го публикуваш':(p.publish_at?'публикува се автоматично: '+day(p.publish_at):'private')}</div>`].join('');
+ const sn=p.snippet;g('upsnip').textContent=sn?`ЗАГЛАВИЕ\n${sn.title}\n\nОПИСАНИЕ\n${sn.description}\n\nТАГОВЕ\n${(sn.tags||[]).join(', ')}`:'—';
+ g('upgo').disabled=!p.ok||low}
+function upGo(){const p=UP.last||{};if(!p.ok)return;
+ if(!confirm(`Качвам „${(p.snippet||{}).title}“ като private${p.hold?'':' с насрочено публикуване'}${UP.force?', въпреки ритъма на канала':''}. Около ${p.units} единици квота. Продължавам?`))return;
+ act('/api/render/'+encodeURIComponent(UP.id),{action:'approve_upload',hold:UP.hold,force:!!UP.force,...upChanged()})}
+function upThumb(){if(g('uta'))UP.at=Number(g('uta').value)||0;act('/api/render/'+encodeURIComponent(UP.id)+'/thumbnail',{text:g('utt').value,at:UP.at})}
 function stopJob(slot){if(confirm('Да спра ли тази работа? Процесът и всичко, което е пуснал, спират веднага; започнатото се губи.'))act('/api/job/stop',{slot})}
 
 function copyCard(b){const c=b.closest('.card').cloneNode(true);c.querySelectorAll('button').forEach(x=>x.remove());c.querySelectorAll('.chip,.age').forEach(x=>x.append(' '));c.querySelectorAll(':scope > :not(.chip)').forEach(x=>x.append('\n'));  // the card as text, without its buttons
@@ -212,12 +277,17 @@ function jobHTML(slot,st,label){if(!st.running){if(st.error)return `<span class=
  const p=st.progress||{};const pct=p.frames?Math.round(100*p.frame/p.frames):p.of?Math.round(100*(p.stage-1)/p.of):0;
  return `<span class="job"><b>${label}</b> ${esc(st.now||st.job||'')}${p.of?`<span class="bar" title="етап ${p.stage}/${p.of}${p.frames?', кадър '+p.frame+'/'+p.frames:''}"><i style="width:${pct}%"></i></span>`:''}
   ${st.pid?`<button class="btn no sm" title="Спира процеса и всичко, което е пуснал (ffmpeg, node). Започнатото се губи." onclick="stopJob('${slot}')">Спри</button>`:''}</span>`}
-const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване'};
+const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала'};
 function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
  document.getElementById('ch').textContent='канал: '+S.channel;
  const qp=document.getElementById('quota');qp.textContent=`квота днес: ${q.used??'?'} / ${q.limit??'?'}`;qp.classList.toggle('low',(q.left??1e9)<2200);
  const E=S.ending_experiment||{},ep=document.getElementById('epill');ep.hidden=!E.on;if(E.on)ep.textContent=`опит с края: ${E.loop} превъртане / ${E.closed} цяло изречение готови`;
- document.getElementById('jobs').innerHTML=jobHTML('hound',h,JOBNAME[h.job]||'модел')+jobHTML('upload',u,JOBNAME[u.job]||'работа')+(!u.running&&!u.error&&u.result&&u.job==='upload'?'<span class="pill on">качено</span>':'');
+ const ur=(!u.running&&!u.error&&u.result)||null;
+ document.getElementById('jobs').innerHTML=jobHTML('hound',h,JOBNAME[h.job]||'модел')+jobHTML('upload',u,JOBNAME[u.job]||'работа')
+  +(ur&&u.job==='upload'?'<span class="pill on" title="Качено като private.">качено</span>':'')
+  +(ur&&u.job==='upload'&&ur.thumbnail_error?`<span class="pill low" title="${esc(ur.thumbnail_error)}">миниатюрата не е приета</span><div class="small warn">${esc(THUMB403)}</div>`:'')
+  +(ur&&u.job==='verify'?'<span class="pill on" title="Достъпът до канала работи и е същият канал.">връзката с канала: наред</span>':'');
+ const upKey=u.running+'|'+u.started;if(UPKEY&&UPKEY!==upKey&&!u.running&&R)loadRender(sel,true);UPKEY=upKey;
  drawNav();drawInbox();
  const hp=document.getElementById('hpill');const hr=h.running&&['hound','dig','idea'].includes(h.job);hp.textContent=hr?'работи':'спи';hp.classList.toggle('on',!!hr);
  document.getElementById('hnow').textContent=h.running?(h.now||''):(h.error?'последна грешка: '+h.error:'');
@@ -323,13 +393,16 @@ function drawRender(){const d=R,q=(d.ledger||{}).qc||{},rc=d.receipt||{},va=rc.v
  <div class="small mute">${esc(d.id)} · ${stat((d.ledger||{}).status)}</div>
  <div class="journey" title="Етапите на рендера и кога е завършил всеки.">${STG.map(([k,l])=>`<span class="${cp[k]?'done':''}">${cp[k]?'✓':'·'} ${l}${cp[k]&&cp[k].at?' '+when(cp[k].at):''}</span>`).join('<span class=mute>→</span>')}</div>
  <div class="row small"><span class="chip">QC ${q.passed?'<span class=ok>мина</span>':'<span class=bad>не мина</span>'}</span>
- <span class="chip">глас ${va.duration_sec??'?'} s · ${va.wpm??'?'} думи/мин</span><span class="chip" title="Оценка на занаята (съвет, не спира нищо)">занаят ${(rc.craft||{}).score??'?'} ${esc((rc.craft||{}).verdict||'')}</span>
- <span class="chip" title="Сила на звука след мастеринг">звук ${esc((rc.loudness||{}).after??'')}</span></div>
+ ${d.path==='classroom'?(mm=>`<span class="chip" title="Училищната стая: дълго видео 16:9, всяко число на екрана доказано с цитат.">училищна стая</span>
+ <span class="chip" title="Измерено във файла.">${mm.width}×${mm.height} · ${mm.fps} кадъра/с · ${fmt(mm.duration||0)}</span>
+ <span class="chip" title="Сила на звука (цел −16,5…−11,5 LUFS) и връх (най-много −1 dBTP).">звук ${mm.lufs} LUFS · връх ${mm.true_peak} dBTP</span>`)(q.measured||{})
+ :`<span class="chip">глас ${va.duration_sec??'?'} s · ${va.wpm??'?'} думи/мин</span><span class="chip" title="Оценка на занаята (съвет, не спира нищо)">занаят ${(rc.craft||{}).score??'?'} ${esc((rc.craft||{}).verdict||'')}</span>
+ <span class="chip" title="Сила на звука след мастеринг">звук ${esc((rc.loudness||{}).after??'')}</span>`}</div>
  ${d.has_thumbnail?`<div class="sec"><div class="lbl">миниатюра</div><img src="${m}thumbnail.jpg" alt="миниатюра" style="max-width:180px;border-radius:8px"></div>`:''}
  <h2>Откази (истина и годност)</h2>${probs.length?probs.map(p=>`<div class="bad small">${esc(p)}</div>`).join(''):'<div class="ok small">няма</div>'}
  <h2>Съвети (вкус — не спират нищо)</h2>${adv.length?adv.map(p=>`<div class="warn small">${esc(typeof p==='string'?p:JSON.stringify(p))}</div>`).join(''):'<div class="mute small">няма</div>'}
- <div class="row">${(d.ledger||{}).status==='QC_PASSED'?`<button class="btn cost" title="Качва видеото в YouTube като private с насрочен час (около 2100 единици квота). Публикуването остава насрочено, не веднага." onclick="renderAct('${esc(d.id)}','approve_upload')">Качи (private, насрочено)</button>`:'<span class="small mute">качване само след минат QC</span>'}
- <button class="btn no" title="Отказваш този рендер. Не се качва." onclick="renderAct('${esc(d.id)}','reject')">Откажи</button><button class="btn" title="Бележка към рендера (какво да се поправи)." onclick="renderAct('${esc(d.id)}','note')">Бележка</button>
+ ${upForm(d)}
+ <div class="row"><button class="btn no" title="Отказваш този рендер. Не се качва." onclick="renderAct('${esc(d.id)}','reject')">Откажи</button><button class="btn" title="Бележка към рендера (какво да се поправи)." onclick="renderAct('${esc(d.id)}','note')">Бележка</button>
  ${d.has_xray?`<a class="btn" style="text-decoration:none" href="${m}hook_xray.html" target="_blank" rel="noopener" title="Подробният рентген на куките в нов раздел.">Рентген на куките ↗</a>`:''}</div>
  ${(d.decisions||[]).map(x=>`<div class="small mute">${when(x.ts)} ${esc(x.action)} ${esc(x.note)}</div>`).join('')}
  ${d.description?`<details><summary>Описание за YouTube</summary><pre class="small" style="white-space:pre-wrap">${esc(d.description)}</pre></details>`:''}

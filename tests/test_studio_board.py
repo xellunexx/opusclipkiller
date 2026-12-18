@@ -36,7 +36,7 @@ class BoardTests(unittest.TestCase):
 
         self.b = board.Board(self.ledger, renders_dir=self.renders, token=TOKEN, ch_name="mode_b",
                              jobs={"hound": slow_hound, "dig": lambda status, cid: {}, "idea": lambda status, text: "hc-x",
-                                   "upload": lambda status, rid: self.published.append(rid) or {"ok": True},
+                                   "upload": lambda status, rid, *rest: self.published.append(rid) or {"ok": True},
                                    "contest": lambda status, card_id, idea, cid: self.contests.append((card_id, idea, cid)) or cid,
                                    "contest_act": lambda status, cid, body: {"ok": True},
                                    "render": lambda status, cid: self.rendered.append(cid) or {"ok": True}},

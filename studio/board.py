@@ -29,6 +29,19 @@ MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", "
 MAX_BODY = 64 * 1024
 QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
 NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
+UPLOAD_SLOT_JOBS = ("upload", "render", "thumb", "verify")  # jobs that touch the video or the channel, never the model
+OPERATOR_LIMITS = {"title": 100, "description": 4500, "ask": 300}
+
+
+def _force(body: dict) -> bool:
+    """Skip the posting rhythm (daily cap, min gap) only for a video that stays private with no publish time, the
+    same rule as `studio publish --hold --force`: the rhythm guards what goes public, and this never does by itself."""
+    return bool(body.get("force")) and bool(body.get("hold"))
+
+
+def operator_fields(body: dict) -> dict[str, str]:
+    """The upload form's own title / description / question, only those the page sent, cut to YouTube's sizes."""
+    return {k: str(body[k])[:n] for k, n in OPERATOR_LIMITS.items() if isinstance(body.get(k), str)}
 STALE_DAYS, OLD_DAYS = 14, 60
 ITEM_KINDS = ("hook", "title", "beat", "method")
 
@@ -69,8 +82,9 @@ def _read_json(p: Path) -> Any:
 
 class Board:
     def __init__(self, ledger: Ledger, *, renders_dir: Path, token: str, ch_name: str,
-                 jobs: dict[str, Callable[..., Any]], scripts_dir: Path | None = None):
+                 jobs: dict[str, Callable[..., Any]], scripts_dir: Path | None = None, ch: Any = None):
         self.ledger, self.renders_dir, self.token, self.ch_name, self.jobs = ledger, Path(renders_dir), token, ch_name, jobs
+        self.ch = ch  # the channel's settings (config.Channel); the upload preview needs them
         self.scripts_dir = scripts_dir
         self.status: dict[str, Any] = {"running": False, "now": "idle"}
         self.upload_status: dict[str, Any] = {"running": False, "now": "idle"}
@@ -80,7 +94,7 @@ class Board:
 
     # ---- jobs ------------------------------------------------------------------------------------
     def start(self, name: str, *args: Any) -> dict:
-        slot = "upload" if name in ("upload", "render") else "hound"  # one model job, one render-or-upload job
+        slot = "upload" if name in UPLOAD_SLOT_JOBS else "hound"  # one model job, one render-or-upload job
         with self._lock:
             if self._busy.get(slot):
                 return {"started": False, "busy": slot}
@@ -174,7 +188,14 @@ class Board:
             "has_contact_sheet": (folder / "contact_sheet.jpg").is_file(),
             "has_thumbnail": (folder / "thumbnail.jpg").is_file(), "has_xray": (folder / "hook_xray.html").is_file(),
             "decisions": [d for d in hound_store.decisions(self.ledger, 200) if d["target_id"] == rid],
+            "path": receipt.get("path") or "shorts", "upload": self._upload_row(rid),
         }
+
+    def _upload_row(self, rid: str) -> dict | None:
+        with self.ledger.connect() as con:
+            row = con.execute("SELECT status, video_id, published_at FROM uploads WHERE render_id=? "
+                              "AND status<>'RELEASED_BEFORE_UPLOAD' ORDER BY claimed_at DESC LIMIT 1", (rid,)).fetchone()
+        return dict(row) if row else None
 
     def media_path(self, rid: str, name: str) -> Path | None:
         if not (_safe_name(rid) and _safe_name(name)):
@@ -398,10 +419,32 @@ class Board:
             return 404, {"error": "no such render"}
         if action not in ("approve_upload", "reject", "note"):
             return 400, {"error": f"unknown action {action!r}"}
+        surfaces = operator_fields(body)
+        if action == "approve_upload" and surfaces:  # what the operator changed is in the decision log too
+            note = (note + " " + json.dumps(surfaces, ensure_ascii=False)).strip()[:2000]
         hound_store.decide(self.ledger, "render", rid, action, note)
         if action == "approve_upload":
-            return 200, self.start("upload", rid)
+            return 200, self.start("upload", rid, surfaces or None, bool(body.get("hold")), _force(body))
         return 200, {"ok": True}
+
+    def upload_preview(self, rid: str, body: dict) -> tuple[int, dict]:
+        """What 'Качи' would send and every gate it would meet (publish.preview): nothing sent, nothing written."""
+        if self.render_detail(rid) is None:
+            return 404, {"error": "no such render"}
+        if self.ch is None:
+            return 503, {"error": "the board was started without the channel's settings"}
+        from . import publish
+        return 200, publish.preview(self.ch_name, self.ch, self.ledger, rid, surfaces=operator_fields(body) or None,
+                                    hold=bool(body.get("hold")), force=_force(body))
+
+    def thumbnail_action(self, rid: str, body: dict) -> tuple[int, dict]:
+        if self.render_detail(rid) is None:
+            return 404, {"error": "no such render"}
+        try:
+            at = max(0.0, float(body.get("at") or 0))
+        except (TypeError, ValueError):
+            return 400, {"error": "at must be a number of seconds"}
+        return 200, self.start("thumb", rid, str(body.get("text") or "").strip()[:80], at)
 
 
 def make_server(port: int, board: Board) -> ThreadingHTTPServer:
@@ -529,6 +572,12 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(*board.card_action(parts[2], body))
             if len(parts) == 3 and parts[:2] == ["api", "render"]:
                 return self._json(*board.render_action(parts[2], body))
+            if len(parts) == 4 and parts[:2] == ["api", "render"] and parts[3] == "preview":
+                return self._json(*board.upload_preview(parts[2], body))
+            if len(parts) == 4 and parts[:2] == ["api", "render"] and parts[3] == "thumbnail":
+                return self._json(*board.thumbnail_action(parts[2], body))
+            if parts == ["api", "channel", "verify"]:
+                return self._json(200, board.start("verify"))
             return self._json(404, {"error": "not found"})
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)

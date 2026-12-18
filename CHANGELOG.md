@@ -2,6 +2,37 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-18: the board's upload form shows exactly what goes to YouTube and what would stop it, before "Качи"
+
+- Operator, 2026-12-18: "искам да мога да натисна "качи" и видеото да се качва в канала със описание, готино
+  заглавие, емот иконки, thumbnail И т.н."; "искам всички методи и бутони да имат ясен descriptor". Phase 4 of 6.
+- **`publish.preview`** (new): the snippet an upload would send, the title lint, the publish time, the channel it is
+  bound to, the thumbnail and captions it carries, the quota it costs (`UPLOAD_UNITS` = 2101), and every gate that
+  would stop it. No API call, nothing written. `publish_render` and `preview` now share `_load` (the render's proofs),
+  `_claim_problems` (halt, one row per render, topic, daily cap, min gap: same order, same messages) and `_publish_at`.
+- **`publish.operator_surfaces`** (new): the operator's own title, description and question replace the writer's before
+  the snippet is built, so they pass the same limits and guard. Only those three fields; a number in them that the
+  proven texts never said is refused (`OPERATOR_NUMBER_UNPROVEN`, evidence gate v3: numbers are quoted or computed,
+  never typed). The fields and their sha256 are kept in the render's `surfaces_operator.json` and in the upload result.
+- **Board**: `POST /api/render/<id>/preview`, `POST /api/render/<id>/thumbnail {text, at}` (a new thumbnail: the chosen
+  frame for a classroom film, the title card for a Short; video and proofs untouched), `POST /api/channel/verify` (one
+  `channels.list`). `approve_upload` takes the form's fields, `hold`, and `force`, which counts only with `hold`
+  (same rule as `studio publish --hold --force`: the rhythm guards what goes public, and a held video never goes public
+  by itself). The render view: the form prefilled from the checked script, emoji buttons, title count and the mobile
+  first 40 characters, title advice in Bulgarian, each problem in Bulgarian beside its raw reason, the exact text
+  YouTube gets, the thumbnail with "Нова миниатюра", "Провери връзката с канала", and "Качи" enabled only when the
+  preview passes and the quota covers it. An uploaded render shows its status and a link to YouTube Studio. A refused
+  thumbnail is explained in plain words (unverified channel, or a Short). A classroom render shows its measured size,
+  frame rate, duration, loudness and peak instead of the Shorts' voice chips.
+- Found by the preview on the ledger copy: the classroom film is stopped today by the channel's rhythm (daily cap 7/1,
+  next upload allowed 2026-12-19 16:02 UTC); without the hold-only skip the button would have stayed dead.
+- Checked in the browser (worktree board, ledger copy, nothing uploaded): the form fills from the script; a typed "47"
+  shows only its refusal and keeps "Качи" disabled; with the rhythm skip the remaining checks pass and "Качи" enables.
+- Not changed: every publish gate and its order; Shorts snippets. Not built: a custom publish time (the scheduled
+  option uses the channel's next peak slot).
+- Tests: `tests/test_studio_upload_form.py` (9 tests; all failed before the change). `tests/test_studio_board.py`: the
+  fake upload job takes the new arguments.
+
 ## 2026-12-18: the classroom path, a finished 16:9 classroom film becomes a render that uploads through the same gates
 
 - Operator, 2026-12-18: "дяволски мн харесвам училищната стая -=> да се качи в канала със описание, thumbnail и т.н.";

@@ -1201,6 +1201,26 @@ def _make_thumbnail(work: Path, final: Path, title: str) -> dict:
         return {"file": None, "error": str(exc)[:300]}
 
 
+def _board_thumbnail(ledger: Ledger, rid: str, text: str, at: float, status: dict) -> dict:
+    """The board's 'Нова миниатюра': a classroom film gets the frame at `at` with `text`; a Short gets the usual
+    title card with `text` (or its own title). The video and its proofs are untouched."""
+    from . import classroom
+
+    r = ledger.get_render(rid)
+    if r is None:
+        raise ValueError(f"unknown render {rid}")
+    work, video = Path(r["video_path"]).parent, Path(r["video_path"])
+    status.update(now=f"миниатюра: {rid}")
+    if json.loads(r["receipt_json"]).get("path") == "classroom":
+        classroom.thumbnail(video, at, work / "thumbnail.jpg", text)
+        return {"ok": True, "file": "thumbnail.jpg", "at": at, "text": text}
+    title = text or json.loads((work / "expanded.json").read_text(encoding="utf-8"))["surfaces"]["title"]
+    info = _make_thumbnail(work, video, title)
+    if info["file"] is None:
+        raise RuntimeError(info.get("error") or "thumbnail not made")
+    return {"ok": True, **info}
+
+
 def cmd_thumbnail(a: argparse.Namespace) -> int:
     """Remake a render's thumbnail (a new title) without a re-render; --upload sends it to the render's video."""
     ch, ledger = channel(a.channel), Ledger()
@@ -1504,6 +1524,7 @@ def cmd_board(a: argparse.Namespace) -> int:
 
     from . import board, contest, hound, hound_store
     from .publish import publish_render
+    from .youtube import ChannelAPI
 
     ch = channel(a.channel)
     led = Ledger()
@@ -1531,10 +1552,14 @@ def cmd_board(a: argparse.Namespace) -> int:
         "hound": run_hound,
         "dig": lambda status, cid: hound.dig(led, runner(), cid, domains=domains, status=status),
         "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
-        "upload": lambda status, rid: publish_render(a.channel, ch, led, rid, log=lambda m: status.update(now=str(m)[:300])),
+        "upload": lambda status, rid, surfaces=None, hold=False, force=False: publish_render(
+            a.channel, ch, led, rid, log=lambda m: status.update(now=str(m)[:300]), surfaces=surfaces, hold=hold,
+            force=force),
+        "thumb": lambda status, rid, text, at: _board_thumbnail(led, rid, text, at, status),
+        "verify": lambda status: {"channel_id": ChannelAPI(a.channel, ch, led).verify()},
     }
     token = board.stable_token(DATA / ".board_token")  # same link after a restart; git-ignored
-    b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs)
+    b = board.Board(led, renders_dir=DATA / "renders", token=token, ch_name=a.channel, jobs=jobs, ch=ch)
     srv = board.make_server(int(a.port), b)
     print(f"studio board: http://127.0.0.1:{srv.server_address[1]}/?t={token}  (Ctrl+C stops it)", flush=True)
     try:
