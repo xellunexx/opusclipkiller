@@ -46,6 +46,8 @@ def movie(film_doc: dict, words: list[dict], out: Path, workers: int = 8, log=pr
            "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart",
            str(out)]
     out.parent.mkdir(parents=True, exist_ok=True)
+    from .bodies import prewarm
+    prewarm(film_doc)  # the workers then only read textures; they never race to make one
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
         with Pool(workers, initializer=_init, initargs=(film_doc, words)) as pool:

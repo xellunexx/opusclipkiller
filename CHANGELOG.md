@@ -2,6 +2,17 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: frame workers no longer race to make the same new texture
+
+- The vanishing-Sun Short crashed while drawing: `PermissionError` in `np.load` (bodies.py `_texture`). Every frame
+  worker that first needs a new body makes its texture, and on Windows a file another process is renaming into place
+  cannot be opened for an instant. The earlier fix (temp file + rename) protected writers from each other, not
+  readers. Reproduced with 10 processes asking for the same new texture at once: 72 of 400 calls failed.
+- Now `render.movie` makes every texture the film document names before the workers start (`bodies.prewarm`,
+  `bodies_in`), so workers only read finished files. A read that still meets a swap (a body made inside the engine,
+  or an antivirus scan) is retried 20 × 50 ms (`bodies._load`). Same repro after the fix, without the prewarm:
+  0 of 400. Tests: `TextureCacheRace` (3).
+
 ## 2026-12-19: the writer keeps every film in the space niche
 
 - The writer's recipe said "Space is the topic of roughly one film in five". That misread the operator: "every

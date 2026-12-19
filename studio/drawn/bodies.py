@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import os
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -256,12 +257,56 @@ def _texture(key: str, body_json: str):
         if emit is not None:
             _save_whole(emit_p, np.clip(emit, 0, 2).astype(np.float16))
         _save_whole(alb_p, np.clip(alb, 0, 1).astype(np.float16))
-    alb = np.load(alb_p).astype(np.float32)
-    return alb, (np.load(emit_p).astype(np.float32) if emit_p.exists() else None)
+    alb = _load(alb_p).astype(np.float32)
+    return alb, (_load(emit_p).astype(np.float32) if emit_p.exists() else None)
+
+
+def _load(path, tries: int = 20, wait: float = 0.05):
+    """np.load that waits out a swap: on Windows a file another process is renaming into place cannot be opened for
+    an instant (PermissionError). `prewarm` keeps workers from making files at all; this covers what it cannot see."""
+    for k in range(tries):
+        try:
+            return np.load(path)
+        except PermissionError:
+            if k == tries - 1:
+                raise
+            time.sleep(wait)
 
 
 def texture(body):
     return _texture(key_of(body), json.dumps(body, sort_keys=True))
+
+
+def bodies_in(doc) -> list:
+    """Every body a film document names (any value under a "body" key), in order, without repeats."""
+    out, seen = [], set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "body" and isinstance(v, (str, dict)):
+                    key = json.dumps(v, sort_keys=True)
+                    if key not in seen:
+                        seen.add(key)
+                        out.append(v)
+                else:
+                    walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(doc)
+    return out
+
+
+def prewarm(doc) -> None:
+    """Make every texture a film uses before its frame workers start, so they only ever read finished files (they
+    raced to create the same new texture and crashed a render, 2026-12-19). A body the engine will refuse is left
+    for the engine to refuse, with its frame."""
+    for body in bodies_in(doc):
+        try:
+            texture(body)
+        except (ValueError, KeyError):
+            pass
 
 
 @lru_cache(8)

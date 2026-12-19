@@ -362,3 +362,44 @@ class EmojiSpec(unittest.TestCase):
         film = load({"format": "short_9x16", "scenes": [{"at": 0, "items": [
             {"kind": "emoji", "ch": "🫴", "flip": True, "color": [0.9, 0.1, 0.1]}]}]})
         self.assertTrue(film.scenes[0].items[0].flip)
+
+
+class TextureCacheRace(unittest.TestCase):
+    """Frame workers that create the same new texture at once crashed a render (2026-12-19, the vanishing-Sun Short:
+    PermissionError in np.load while another worker swapped the file in; 72 of 400 calls in a 10-process repro)."""
+    BODY = {"base": "rock", "colors": [[0.3, 0.2, 0.1], [0.6, 0.5, 0.4]], "seed": 424242, "clouds": 0.0}
+
+    def test_every_body_in_a_film_is_found(self):
+        from studio.drawn import bodies
+        doc = {"scenes": [{"items": [{"kind": "body", "body": self.BODY},
+                                     {"kind": "row", "cells": [{"body": "earth"}, {"ch": "🌍"}]}]}]}
+        self.assertEqual(bodies.bodies_in(doc), [self.BODY, "earth"])
+
+    def test_prewarm_makes_the_files_before_the_workers_start(self):
+        import tempfile
+        from unittest import mock
+
+        from studio.drawn import bodies
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(bodies, "TEX", Path(d)):
+            bodies._texture.cache_clear()
+            bodies.prewarm({"scenes": [{"items": [{"kind": "body", "body": self.BODY}, {"kind": "body", "body": "no-such"}]}]})
+            self.assertTrue((Path(d) / f"{bodies.key_of(self.BODY)}.npy").is_file())
+        bodies._texture.cache_clear()
+
+    def test_a_read_during_a_swap_is_retried(self):
+        from unittest import mock
+
+        import numpy as np
+
+        from studio.drawn import bodies
+        calls = []
+
+        def flaky(p):
+            calls.append(p)
+            if len(calls) < 3:
+                raise PermissionError(13, "Permission denied")
+            return np.zeros((2, 2, 3), np.float16)
+
+        with mock.patch.object(bodies.np, "load", flaky), mock.patch.object(bodies.time, "sleep", lambda s: None):
+            self.assertEqual(bodies._load(Path("x.npy")).shape, (2, 2, 3))
+        self.assertEqual(len(calls), 3)
