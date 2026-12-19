@@ -161,6 +161,41 @@ class TextureCache(unittest.TestCase):
             self.assertEqual(sorted(x.name for x in Path(d).iterdir()), ["inv-x.npy"])
 
 
+class Length(unittest.TestCase):
+    def test_the_length_is_measured_and_cut_until_it_fits(self):
+        """The cosmology Short was asked for 67 s, written to an estimated 210 words, and ran 78.5 s."""
+        asked = []
+        lengths = {210: 78.5, 179: 69.0, 172: 66.6}
+
+        def measure(d, w):
+            return lengths[sum(len(b.split()) for b in d["narration"])]
+
+        def doc_of(n):
+            d = copy.deepcopy(BENCH)
+            d["narration"] = [" ".join(["word"] * n)]
+            return d
+
+        def rewrite(instruction, d):
+            asked.append(instruction)
+            return doc_of(179 if len(asked) == 1 else 172)
+
+        doc, dur = make.fit_length(doc_of(210), 67, Path("unused"), ch=None, rewrite=rewrite, log=lambda m: None,
+                                   measure=measure)
+        self.assertEqual(dur, 66.6)
+        self.assertEqual(len(asked), 2)
+        self.assertIn("about 179 words", asked[0])
+        self.assertIn("Drop or trim", asked[0])
+
+    def test_a_failed_rewrite_keeps_the_closest_good_document(self):
+        def measure(d, w):
+            return 50.0
+
+        doc, dur = make.fit_length(copy.deepcopy(BENCH), 67, Path("unused"), ch=None, rewrite=lambda i, d: None,
+                                   log=lambda m: None, measure=measure)
+        self.assertEqual(dur, 50.0)
+        self.assertEqual(doc["topic_key"], BENCH["topic_key"])
+
+
 class WriterFromDoc(unittest.TestCase):
     def test_a_cut_starts_from_the_given_document(self):
         seen = []

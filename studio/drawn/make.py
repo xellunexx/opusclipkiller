@@ -82,6 +82,39 @@ def voice_film(narration: list[str], work: Path, ch) -> list[dict]:
     return words
 
 
+def voiced_length(doc: dict, work: Path, ch) -> float:
+    """The film's length as the voice speaks it: last word plus the end pad (pauses between beats included)."""
+    words = voice_film(doc["narration"], work, ch)
+    return round(float(words[-1]["end"]) + load(doc["film"]).end_pad, 2)
+
+
+def fit_length(doc: dict, seconds: float, work: Path, *, ch, rewrite: Callable[[str, dict], dict | None],
+               log: Callable[[str], None] = print, tol: float = 1.5, rounds: int = 3,
+               measure: Callable[[dict, Path], float] | None = None) -> tuple[dict, float]:
+    """Voice the narration, measure it, and have the writer cut or extend the same document until the film runs
+    `seconds` ± `tol`. Words per second is not a constant (15 short beats ran 210 words to 78.5 s; 11 beats ran 211
+    words to 67.3 s), so the length is measured, never estimated. Returns the closest document and its length."""
+    measure = measure or (lambda d, w: voiced_length(d, w, ch))
+    best: tuple[float, dict, float] | None = None
+    for n in range(rounds + 1):
+        dur = measure(doc, work / f"length{n}")
+        log(f"length: {dur:.1f} s voiced, want {seconds:.0f} s")
+        if best is None or abs(dur - seconds) < best[0]:
+            best = (abs(dur - seconds), doc, dur)
+        if abs(dur - seconds) <= tol or n == rounds:
+            break
+        n_words = sum(len(b.split()) for b in doc["narration"])
+        new = rewrite(f"LENGTH: this film, voiced, runs {dur:.1f} s with {n_words} spoken words. It must run "
+                      f"{seconds:.0f} s: make the narration about {round(n_words * seconds / dur)} words. "
+                      + ("Drop or trim whole lines" if dur > seconds else "Add a line or two in the same voice")
+                      + ", keep every other line, fact, quote and drawing word for word, and keep every cue a phrase "
+                      "of the narration.", doc)
+        if new is None:  # the writer's version failed its check: keep the last good one
+            break
+        doc = new
+    return best[1], best[2]
+
+
 def build(doc: dict, work: Path, *, ch, ch_name: str, ledger, renders_dir: Path, fetch: Callable,
           workers: int = 8, log: Callable[[str], None] = print) -> dict:
     """The film as a render row (QC_PASSED or QC_FAILED, with reasons), ready for the board's upload button."""

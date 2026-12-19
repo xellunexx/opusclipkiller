@@ -1297,6 +1297,18 @@ def cmd_drawn(a: argparse.Namespace) -> int:
         if not wr["ok"]:
             return _out({"ok": False, "stage": "write", "doc": str(docs / f"{stem}.json"),
                          "problems": wr["problems"]})
+    if a.seconds:
+        def rewrite(instruction: str, d: dict) -> dict | None:
+            wr = writer.write(f"{instruction}\n\nTHE FILM'S IDEA:\n{d.get('idea') or ''}",
+                              runner=writer.runner_with_web(a.model or None), domains=ch.source_domains, fetch=fetch,
+                              log=_log, base=d)
+            return wr["doc"] if wr["ok"] else None
+
+        lw = DATA / "cache" / "drawn" / "length" / f"{doc.get('topic_key')}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+        doc, measured = make.fit_length(doc, float(a.seconds), lw, ch=ch, rewrite=rewrite, log=_log)
+        doc.setdefault("idea", "")
+        stem = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{doc.get('topic_key') or 'draft'}-{round(measured)}s"
+        (docs / f"{stem}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     if a.write_only:
         return _out({"ok": True, "stage": "write", "doc": doc})
     work = DATA / "cache" / "drawn" / "work" / f"{doc.get('topic_key')}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
@@ -2070,6 +2082,8 @@ def build_parser() -> argparse.ArgumentParser:
     src.add_argument("--doc", help="a written film document (docs/drawn-films.md) to build as it is")
     dr.add_argument("--from-doc", help="with --idea: start from this film document and change only what the idea asks "
                     "(a shorter cut, another ending); its facts and quotes carry over")
+    dr.add_argument("--seconds", type=float, help="the film's length: the narration is voiced and measured first, and "
+                    "the writer cuts or extends the same document until it runs this long (±1.5 s)")
     dr.add_argument("--write-only", action="store_true", help="write and check the document, make no film")
     dr.add_argument("--model", default="claude-opus-5-5", help="the writer's model ('' = the CLI's default)")
     dr.add_argument("--workers", type=int, default=8, help="processes drawing frames")

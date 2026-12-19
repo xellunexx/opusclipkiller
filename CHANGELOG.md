@@ -2,13 +2,20 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
-## 2026-12-19: a drawn film can be cut from another one
+## 2026-12-19: a drawn film can be cut from another one, to a measured length
 
 - **`studio drawn --idea "…" --from-doc PATH`** (`writer.write(..., base=doc)`): the writer starts from an existing
   film document and changes only what the idea asks, keeping lines, facts, quotes, claims and drawings word for
   word where it can. For length variants of one script (the operator asked for the cosmology Short at 67 s and at
   41 s, "as close as possible script"). The check, voice, drawing and QC are unchanged. Test: the first prompt
   carries the document; without `--from-doc` it does not.
+- **`studio drawn --seconds N`** (`make.fit_length`): the narration is voiced and measured before anything is drawn;
+  when it misses N by more than 1.5 s, the writer cuts or extends the same document toward the measured words-per-
+  second, and it is voiced and measured again (up to 3 rewrites; the closest good document wins). Cause: the
+  cosmology Short was asked for 67 s and written to 210 words, an estimate from the benchmark's speed; 15 short beats
+  (more pauses than the benchmark's 11) ran 78.5 s. Words per second is not a constant, so the length is measured.
+  Tests: the loop converges on a measured length and asks for "about 179 words"; a failed rewrite keeps the closest
+  good document.
 
 ## 2026-12-19: the rig follows the operator's recipe: every film drawn, any idea, no length or count frame
 
