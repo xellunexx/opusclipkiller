@@ -2,6 +2,15 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: a chrome-looking wrapper no longer drops the page's main text
+
+- arXiv wraps every abstract page in `<div class="flex-wrap-footer">`; the extractor read "footer" as page chrome and
+  dropped everything inside it, `<main>` and the abstract included, so every arXiv abstract read as an empty page
+  (third simulation run: `PAGE_UNREADABLE` for Gates 0806.0051 and Beane 1210.1847). What sits above the innermost
+  `<main>`/`<article>` no longer drops it; chrome inside `<main>` is still dropped. Same class as the 2026-12-04
+  `has-header-image` fix on `<body>`. Measured on the two stored pages: 0 → 15 blocks each.
+  Test: `test_a_chrome_looking_wrapper_does_not_drop_the_main_text`.
+
 ## 2026-12-19: a citation marker after a full stop ends the sentence
 
 - `sources.split_sentences` did not split "textbooks.[14] In short, when the apparatus/observer acquires…"

@@ -459,6 +459,15 @@ class Sources(unittest.TestCase):
         self.assertTrue(any(p.startswith("SOURCE_NO_TEXT:") for p in probs), probs)
         self.assertFalse(any(p.startswith("QUOTE_NOT_ON_PAGE:") for p in probs))
 
+    def test_a_chrome_looking_wrapper_does_not_drop_the_main_text(self):
+        # arXiv abstract pages: <div class="flex-wrap-footer"> wraps <main> and the abstract
+        raw = ('<html><body><div class="flex-wrap-footer"><nav><p>Menu item.</p></nav><main><div>'
+               '<blockquote class="abstract">Adinkras are graphs. They carry codes.</blockquote>'
+               '<div class="share"><p>Share this.</p></div></div></main><footer><p>Footer text.</p></footer>'
+               '</div></body></html>')
+        texts = [b.text for b in sources.extract_blocks(raw, "text/html")]
+        self.assertEqual(texts, ["Adinkras are graphs. They carry codes."])
+
     def test_a_citation_marker_after_the_full_stop_ends_the_sentence(self):
         # ar5iv 1606.09442 (2026-12-19): "...textbooks.[14] In short, when the apparatus/observer acquires ..."
         text = ("Treatments can be found in textbooks.[14] In short, when the observer acquires information the "

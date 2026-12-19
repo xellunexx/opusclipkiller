@@ -95,7 +95,10 @@ class _Blocks(HTMLParser):
             self.mscripts.pop()
 
     def _dropped(self) -> bool:
-        return any(d for _, d in self.stack)
+        # what is above the innermost <main>/<article> cannot drop it: arXiv wraps its whole page, abstract included,
+        # in <div class="flex-wrap-footer"> (2026-12-19, every abstract page read as empty)
+        start = max((i for i, (t, _) in enumerate(self.stack) if t in ("main", "article")), default=0)
+        return any(d for _, d in self.stack[start:])
 
     def handle_starttag(self, tag, attrs):
         if tag in VOID_TAGS:
