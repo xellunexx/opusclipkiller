@@ -500,7 +500,7 @@ def _claim_problems(con: sqlite3.Connection, name: str, ch: Channel, r: sqlite3.
         since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
         n = con.execute("SELECT COUNT(*) FROM uploads WHERE channel=? AND claimed_at>=? "
                         "AND status<>'RELEASED_BEFORE_UPLOAD'", (name, since)).fetchone()[0]
-        if n >= ch.daily_cap:
+        if ch.daily_cap and n >= ch.daily_cap:  # 0 = no cap (recipe, 2026-12-19)
             out.append(f"daily cap reached ({n}/{ch.daily_cap})")
         slot = _slot(con, name, ch)
         if not slot["due"]:

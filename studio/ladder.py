@@ -466,9 +466,9 @@ def resolve(script, ex) -> tuple[list[Step], list[str]]:
     for a, b in zip(far, far[1:]):
         if float(b.km) <= float(a.km):
             probs.append(f"LADDER_NOT_BIGGER:{b.id} is not farther than {a.id}: every rung zooms out")
-    from .gate import is_feed_guess
-    # a broken ladder has no steps; one that only breaks a format guess keeps them, so a `--test` render can draw it
-    return ([], probs) if any(not is_feed_guess(p) for p in probs) else (steps, probs)
+    from .gate import is_feed_guess, is_taste
+    # a broken ladder has no steps; one that only breaks advice or a format guess keeps them, so it can be drawn
+    return ([], probs) if any(not (is_taste(p) or is_feed_guess(p)) for p in probs) else (steps, probs)
 
 
 FLASH_MIN_GAP_SEC = 1.2  # WCAG 2.3.1: at most 3 flashes a second; a hit is a rise and a fall, so hits flash this far apart

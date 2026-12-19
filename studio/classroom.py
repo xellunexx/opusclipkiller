@@ -142,7 +142,11 @@ def verify(doc: dict, fetch: Callable[[str], sources.Page]) -> dict:
             if not any(c.get("exempt") or bool(c.get("over")) == n["over"] for c in mine):
                 unclaimed.append({"text": t, "says": n["says"], "over": n["over"]})
     for u in unclaimed:
-        problems.append(f"NUMBER_UNCLAIMED:{u['says']!r} in {u['text'][:80]!r}")
+        why = ""
+        if by_says.get(_norm(u["says"])):  # claimed, but not as the text shows it: say how, or the claim is re-sent
+            why = (": shown as a lower bound ('over', 'at least'), so its claim needs \"over\": true" if u["over"] else
+                   ": shown as an exact number, but its only claim is a lower bound (\"over\": true)")
+        problems.append(f"NUMBER_UNCLAIMED:{u['says']!r} in {u['text'][:80]!r}{why}")
     return {"version": EVIDENCE_VERSION, "ok": not problems, "facts": list(facts.values()), "claims": claims,
             "unclaimed": unclaimed, "problems": problems, "texts_sha256": texts_sha(doc.get("texts") or [])}
 
@@ -304,7 +308,7 @@ def import_film(ledger: Ledger, ch_name: str, *, video: Path, source: Path, clai
     film = work / "film.mp4"
     shutil.copy2(video, film)
     src_sha = {}
-    for p in sorted(source.glob("*.py")):
+    for p in sorted([*source.glob("*.py"), *source.glob("film.json")]):  # a drawn film's source is its document
         shutil.copy2(p, work / "source" / p.name)
         src_sha[p.name] = media.sha256_file(p)
     doc = {"path": "classroom", "format": fmt, "channel": ch_name, "topic_key": topic_key, "title": title,

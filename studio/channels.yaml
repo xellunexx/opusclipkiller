@@ -34,9 +34,9 @@ channels:
       enabled: true
       since: 2026-12-17
     ladder_renderer: hyperframes   # zoom-out ladders drawn by studio/hf (2026-12-15); remove the line for the painter
-    daily_cap: 1
+    daily_cap: 0             # recipe 2026-12-19: no upload-count frame (was 1)
     soak_hours: 24
-    min_gap_hours: 24        # was 40 (operator 2026-12-04); Jarvis 2026-12-12 on Xel's "upload the yt video" order, fits the daily job
+    min_gap_hours: 0         # recipe 2026-12-19: no upload-count frame (was 24)
     allow_manual_public: true
     enforce_beat1_punch: true
     soak_mode: scheduled_publish_at
@@ -64,6 +64,23 @@ channels:
       arxiv.org: "arXiv Astrophysics Preprints"
       culturenow.org: "CultureNOW (New York history)"      # operator 2026-12-18: the magician opener's history
       gothamist.com: "Gothamist (WNYC)"
+      nih.gov: "U.S. National Institutes of Health"
+      cdc.gov: "U.S. Centers for Disease Control"
+      usgs.gov: "U.S. Geological Survey"
+      nist.gov: "U.S. National Institute of Standards and Technology"
+      si.edu: "Smithsonian Institution"
+      epa.gov: "U.S. Environmental Protection Agency"
+      energy.gov: "U.S. Department of Energy"
+      usda.gov: "U.S. Department of Agriculture"
+      nps.gov: "U.S. National Park Service"
+      who.int: "World Health Organization"
+      britannica.com: "Encyclopaedia Britannica"
+      nature.com: "Nature"
+      science.org: "Science (AAAS)"
+      ox.ac.uk: "University of Oxford"
+      cam.ac.uk: "University of Cambridge"
+      mit.edu: "MIT"
+      stanford.edu: "Stanford University"
   original:
     kind: original
     label: "OLD channel (former factory channel); original content"

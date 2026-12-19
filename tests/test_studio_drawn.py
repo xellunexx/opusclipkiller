@@ -1,0 +1,258 @@
+"""The drawn path: a film document is checked before any voice is made, compiled against the spoken words, drawn, and
+an idea goes back to the writer with the check's problems until it passes."""
+import copy
+import json
+import unittest
+from pathlib import Path
+
+from studio import gate
+from studio.config import channel
+from studio.drawn import make, writer
+from studio.drawn.clock import Clock
+from studio.drawn.spec import compile_film, load
+
+BENCH = json.loads((Path(__file__).resolve().parents[1] / "studio/drawn/examples/hostile_worlds.json")
+                   .read_text(encoding="utf-8"))
+
+
+def spoken(narration: list[str], gap: float = 0.3) -> list[dict]:
+    """Words as the aligner returns them, one every `gap` seconds."""
+    words = " ".join(narration).split()
+    return [{"word": w, "start": round(i * gap, 3), "end": round(i * gap + gap * 0.8, 3)} for i, w in enumerate(words)]
+
+
+class Check(unittest.TestCase):
+    def test_benchmark_passes(self):
+        self.assertEqual(make.check(BENCH, None), [])
+
+    def test_cue_never_said_is_named(self):
+        doc = copy.deepcopy(BENCH)
+        doc["film"]["scenes"][1]["items"][3]["at"] = "purple elephant"
+        self.assertEqual(make.check(doc, None), ["CUE_NOT_SPOKEN: 'purple elephant' is not a phrase of the narration"])
+
+    def test_item_missing_its_field_is_named(self):
+        doc = copy.deepcopy(BENCH)
+        del doc["film"]["scenes"][3]["items"][5]["lines"]  # the spa card
+        probs = make.check(doc, None)
+        self.assertEqual(len(probs), 1)
+        self.assertIn("card needs ['lines']", probs[0])
+
+    def test_numbers_are_proven_by_their_quotes(self):
+        from studio import sources
+        pages = {}
+        for f in BENCH["facts"]:
+            pages[f["url"]] = pages.get(f["url"], "") + "\n" + f["quote"]
+
+        def fetch(url, drop=""):
+            text = pages[url].replace(drop, "") if drop else pages[url]
+            return sources.Page(url, url, "sha-" + url[-12:], "2026-12-19T00:00:00+00:00",
+                                sources.extract_blocks(text, "text/plain"))
+
+        self.assertEqual(make.check(BENCH, fetch), [])
+        k78 = next(f for f in BENCH["facts"] if f["id"] == "k78")
+        probs = make.check(BENCH, lambda url: fetch(url, drop=k78["quote"]))
+        self.assertTrue(probs)
+        self.assertTrue(all("k78" in p or "8.5" in p for p in probs), probs)
+
+
+class Compile(unittest.TestCase):
+    def test_every_cue_gets_a_time_in_order(self):
+        comp = compile_film(load(BENCH["film"]), Clock(spoken(BENCH["narration"])))
+        starts = [sh.start for sh in comp.shots]
+        self.assertEqual(starts, sorted(starts))
+        self.assertEqual(len(comp.shots), len(BENCH["film"]["scenes"]))
+        self.assertIn("Why", " ".join(BENCH["surfaces"]["title"].split()))
+        self.assertIn("1 YEAR = 8.5 HOURS ⏱️", comp.texts())
+
+    def test_unspoken_cue_fails_with_its_place(self):
+        film = copy.deepcopy(BENCH["film"])
+        film["scenes"][2]["items"][0]["at"] = "never said"
+        with self.assertRaisesRegex(ValueError, r"scene 2 item 0 \(body\)"):
+            compile_film(load(film), Clock(spoken(BENCH["narration"])))
+
+
+class Draw(unittest.TestCase):
+    def test_a_frame_is_drawn_at_the_film_size(self):
+        from studio.drawn.engine import render_frame
+        comp = compile_film(load(BENCH["film"]), Clock(spoken(BENCH["narration"])))
+        img = render_frame(comp, comp.shots[3].start + 1.0)
+        self.assertEqual(img.shape, (1920, 1080, 4))
+        self.assertGreater(float(img[..., :3].std()), 10.0)  # not a blank frame
+
+
+class Captions(unittest.TestCase):
+    def test_a_caption_never_splits_a_number_phrase(self):
+        """The writer's coffee film passed its check, then failed import: the caption drew 'That was 13.8' and
+        'billion years ago.' apart, so the screen showed a number nobody claimed."""
+        from studio.drawn.clock import Clock
+        ws = "That was 13.8 billion years ago. It holds at least 1200 times more.".split()
+        sp = [{"word": w, "start": k * 0.3, "end": k * 0.3 + 0.25} for k, w in enumerate(ws)]
+        sp[3]["start"] += 2.0  # a long pause before 'billion' must not split it either
+        caps = [" ".join(ws[i] for i in idx) for _, _, idx in Clock(sp).chunks()]
+        self.assertIn("That was 13.8 billion", caps)
+        self.assertTrue(any(c.endswith("at least 1200") or c.startswith("at least 1200") for c in caps), caps)
+
+    def test_the_check_reads_the_captions_the_import_will_draw(self):
+        """Whatever the captions draw is checked before the voice is made, not first at import."""
+        from unittest import mock
+
+        from studio import sources
+        from studio.drawn.clock import Clock
+        doc = copy.deepcopy(BENCH)
+        quote = "It is 4 billion years old."
+        doc["narration"] = [quote]
+        doc["film"]["scenes"] = [{"at": "It is", "items": []}]
+        doc["thumb_at"] = "It is"
+        doc["facts"] = [{"id": "q", "url": "https://science.nasa.gov/x", "quote": quote}]
+        doc["claims"] = [{"says": "4 billion", "fact": "q"}]
+        page = sources.Page("u", "u", "sha", "2026-12-19T00:00:00+00:00", sources.extract_blocks(quote, "text/plain"))
+        self.assertEqual(make.check(doc, lambda url: page), [])
+        split = [(0.0, 0.5, [0, 1, 2]), (0.6, 1.0, [3, 4, 5])]  # 'It is 4' | 'billion years old.'
+        with mock.patch.object(Clock, "chunks", lambda self, **k: split):
+            probs = make.check(doc, lambda url: page)
+        self.assertTrue(any(p.startswith("NUMBER_UNCLAIMED:'4'") for p in probs), probs)
+
+
+class Glyphs(unittest.TestCase):
+    def test_every_character_goes_to_a_font_that_has_it(self):
+        """'ICE ➜ GAS 👀' drew ➜ as an empty box: it sits in an emoji block that the emoji font does not cover."""
+        import skia
+        from studio.drawn import kit
+        for s in ("ICE ➜ GAS 👀", "1 YEAR = 8.5 HOURS ⏱️", "NASA: “trillions” → ✅", "Café ☕ ½ π"):
+            for run, fam in kit.runs(s):
+                tf = skia.Typeface.MakeFromName(fam, skia.FontStyle())
+                missing = [c for c in run if not c.isspace() and not tf.unicharToGlyph(ord(c))]
+                self.assertEqual(missing, [], (s, run, fam))
+        self.assertEqual([f for _, f in kit.runs("ICE ➜ GAS 👀")],
+                         ["Segoe UI", "Segoe UI Symbol", "Segoe UI", "Segoe UI Emoji"])
+
+
+class Labels(unittest.TestCase):
+    def test_a_long_source_label_stays_inside_the_frame(self):
+        """The writer's coffee film drew 'Harvard CfA: “…”' wider than the frame and lost its 'H'."""
+        import numpy as np
+        import skia
+        from studio.drawn import kit
+        s = "Harvard CfA: “...the solar system's water therefore predates the Sun, and even the solar system”"
+        surf = skia.Surface(1080, 400)
+        c = surf.getCanvas()
+        c.clear(skia.ColorBLACK)
+        kit.pill(c, 540, 200, s, size=34, bg=(1, 1, 1))
+        a = surf.makeImageSnapshot().toarray()
+        lit = np.where(a[:, :, :3].max(axis=2).max(axis=0) > 128)[0]
+        self.assertGreater(lit.min(), 20)
+        self.assertLess(lit.max(), 1060)
+
+
+class TextureCache(unittest.TestCase):
+    def test_a_texture_file_appears_whole_and_leaves_no_temp(self):
+        """Ten frame workers built the same new body at once and one read a half-written file (EOFError, first
+        coffee build); a texture file now appears only when it is whole."""
+        import tempfile
+
+        import numpy as np
+        from studio.drawn.bodies import _save_whole
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "inv-x.npy"
+            a = np.arange(12, dtype=np.float16).reshape(2, 2, 3)
+            _save_whole(p, a)
+            _save_whole(p, a)  # a second worker arriving late replaces it with the same bytes
+            self.assertTrue((np.load(p) == a).all())
+            self.assertEqual(sorted(x.name for x in Path(d).iterdir()), ["inv-x.npy"])
+
+
+class Writer(unittest.TestCase):
+    def test_problems_go_back_until_the_document_passes(self):
+        bad = copy.deepcopy(BENCH)
+        bad["film"]["scenes"][0]["at"] = "not in the narration"
+        prompts = []
+
+        class Runner:
+            def __init__(self):
+                self.docs = [bad, copy.deepcopy(BENCH)]
+
+            def complete_json(self, prompt, *, system="", timeout_sec=0):
+                prompts.append((prompt, system))
+                return self.docs.pop(0)
+
+        res = writer.write("the hostile worlds", runner=Runner(), domains={"nasa.gov": "NASA"}, fetch=None, log=lambda m: None)
+        self.assertTrue(res["ok"])
+        self.assertEqual(len(res["rounds"]), 2)
+        self.assertIn("CUE_NOT_SPOKEN", prompts[1][0])
+        self.assertIn("nasa.gov", prompts[0][1])
+        self.assertIn("one film in five", prompts[0][1])
+
+    def test_a_drifted_quote_gets_the_pages_own_sentence(self):
+        from studio import sources
+        real = "Kepler-78b is a planet that orbits its star every 8.5 hours."
+        text = "Exoplanets are many. " + real + " It is very hot."
+
+        def fetch(url):
+            return sources.Page(url, url, "sha", "2026-12-19T00:00:00+00:00", sources.extract_blocks(text, "text/plain"))
+
+        doc = {"facts": [{"id": "k", "url": "https://science.nasa.gov/k", "quote": "Kepler-78b orbits its star in 8.5 hours"}]}
+        out = writer.page_hints(["QUOTE_NOT_ON_PAGE:k: the quote is not 1-3 whole sentences of x"], doc, fetch)
+        self.assertEqual(out[1], f"  the page's closest sentence: {real!r}")
+
+    def test_a_lower_bound_claimed_as_exact_says_what_is_missing(self):
+        from studio import classroom, sources
+        quote = "The disc contains at least 1200 times the amount of water in all Earth's oceans."
+
+        def fetch(url):
+            return sources.Page(url, url, "sha", "2026-12-19T00:00:00+00:00", sources.extract_blocks(quote, "text/plain"))
+
+        doc = {"texts": ["That disc holds at least 1200 times the water in all Earth's oceans."],
+               "facts": [{"id": "k", "url": "https://www.eso.org/x", "quote": quote}]}
+        res = classroom.verify({**doc, "claims": [{"says": "1200", "fact": "k"}]}, fetch)
+        self.assertEqual(len(res["problems"]), 1)
+        self.assertIn('needs "over": true', res["problems"][0])
+        res = classroom.verify({**doc, "claims": [{"says": "1200", "fact": "k", "over": True}]}, fetch)
+        self.assertEqual(res["problems"], [])
+        self.assertIn('"over": true', writer.RULES)
+
+    def test_gives_up_after_its_rounds_with_the_last_problems(self):
+        bad = copy.deepcopy(BENCH)
+        bad["topic_key"] = "Bad Key"
+
+        class Runner:
+            def complete_json(self, prompt, *, system="", timeout_sec=0):
+                return copy.deepcopy(bad)
+
+        res = writer.write("x", runner=Runner(), domains={}, fetch=None, log=lambda m: None, rounds=2)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["rounds"]), 2)
+        self.assertTrue(res["problems"][0].startswith("TOPIC_KEY"))
+
+    def test_a_repair_that_makes_it_worse_keeps_the_better_round(self):
+        one = copy.deepcopy(BENCH)
+        one["topic_key"] = "Bad Key"
+        worse = copy.deepcopy(one)
+        worse["film"]["scenes"][0]["at"] = "never said"
+        worse["film"]["scenes"][1]["at"] = "never said either"
+
+        class Runner:
+            docs = [one, worse]
+
+            def complete_json(self, prompt, *, system="", timeout_sec=0):
+                return self.docs.pop(0)
+
+        res = writer.write("x", runner=Runner(), domains={}, fetch=None, log=lambda m: None, rounds=2)
+        self.assertIs(res["doc"], one)
+        self.assertEqual(len(res["problems"]), 1)
+
+
+class Recipe(unittest.TestCase):
+    def test_length_and_pacing_are_advice_truth_still_refuses(self):
+        blocking, advice = gate.split(["NARRATION_LENGTH:70s", "SHOT_TOO_LONG:9s", "QUOTE_NOT_ON_PAGE:f1",
+                                       "LOOP_FRAGMENT:end"])
+        self.assertEqual(blocking, ["QUOTE_NOT_ON_PAGE:f1", "LOOP_FRAGMENT:end"])
+        self.assertEqual(advice, ["NARRATION_LENGTH:70s", "SHOT_TOO_LONG:9s"])
+
+    def test_channel_has_no_upload_count_frame(self):
+        ch = channel("mode_b")
+        self.assertEqual((ch.daily_cap, ch.min_gap_hours), (0, 0.0))
+        self.assertIn("nih.gov", ch.source_domains)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -357,10 +357,21 @@ class Cadence(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_real_channels_wait_24_hours(self):
+    def test_real_channels_gap(self):
+        """The recipe of 2026-12-19 dropped the upload-count frame on mode_b; the original channel keeps 24 h."""
         from studio.config import load_channels
-        self.assertEqual({n: c.min_gap_hours for n, c in load_channels().items()},
-                         {"mode_b": 24.0, "original": 24.0})
+        chs = load_channels()
+        self.assertEqual({n: c.min_gap_hours for n, c in chs.items()}, {"mode_b": 0.0, "original": 24.0})
+        self.assertEqual({n: c.daily_cap for n, c in chs.items()}, {"mode_b": 0, "original": 1})
+
+    def test_daily_cap_zero_is_no_cap(self):
+        ch = self.ch.model_copy(update={"daily_cap": 0, "min_gap_hours": 0.0})
+        for k in range(3):
+            fake_upload(self.ledger, f"z{k}", hours_ago=1)
+        with self.ledger.connect() as con:
+            probs = publish._claim_problems(con, "mode_b", ch, {"render_id": "new", "topic_key": "fresh-topic"},
+                                            force=False, hold=False)
+        self.assertFalse([p for p in probs if "daily cap" in p], probs)
 
     def test_no_upload_yet_is_due(self):
         s = publish.next_slot(self.ledger, "mode_b", self.ch)

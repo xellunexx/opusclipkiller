@@ -905,9 +905,7 @@ def cmd_render(a: argparse.Namespace) -> int:
     # verify EVERY audio input (voice + any music bed/effects) against hash & music library policy,
     # plus pre-caption blackdetect & burned-caption word parity
     # Always verify burned-in captions against the FULL spoken script (`cap_words`, never `burned_cap_words`)
-    qc_max_sec = (ch.deep_70s.max_sec + 2.0) if (is_deep70s and ch.deep_70s is not None) else qc.MAX_SEC
-    if getattr(a, "test", False):
-        qc_max_sec = qc.SHORTS_PLATFORM_MAX_SEC   # a test keeps only YouTube's own limit
+    qc_max_sec = qc.SHORTS_PLATFORM_MAX_SEC  # recipe, 2026-12-19: no length frame but YouTube's own Shorts limit
     result = qc.check(final, expected_audio_inputs=len(audio_inputs), audio_inputs=audio_inputs,
                       policy_path=MUSIC_FILE, raw_video=shown, ass_path=ass,
                       expected_words=None if silent else [w["word"] for w in cap_words],
@@ -1275,6 +1273,40 @@ def cmd_classroom_import(a: argparse.Namespace) -> int:
     return _out(res)
 
 
+def cmd_drawn(a: argparse.Namespace) -> int:
+    """An idea (or a written film document) to a drawn film render: write, check every cue and number, voice, draw,
+    mix, QC and import. The render waits on the board for the operator's upload."""
+    from datetime import datetime, timezone
+
+    from . import sources
+    from .drawn import make, writer
+
+    ch, ledger = channel(a.channel), Ledger()
+    fetch = lambda url: sources.fetch_page(ledger, url, allowed_domains=ch.source_domains)
+    docs = DATA / "drawn" / a.channel
+    docs.mkdir(parents=True, exist_ok=True)
+    if a.doc:
+        doc = json.loads(Path(a.doc).read_text(encoding="utf-8"))
+    else:
+        wr = writer.write(a.idea, runner=writer.runner_with_web(a.model or None), domains=ch.source_domains,
+                          fetch=fetch, log=_log)
+        doc = wr["doc"]
+        stem = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{doc.get('topic_key') or 'draft'}"
+        (docs / f"{stem}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        if not wr["ok"]:
+            return _out({"ok": False, "stage": "write", "doc": str(docs / f"{stem}.json"),
+                         "problems": wr["problems"]})
+    if a.write_only:
+        return _out({"ok": True, "stage": "write", "doc": doc})
+    work = DATA / "cache" / "drawn" / "work" / f"{doc.get('topic_key')}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    try:
+        res = make.build(doc, work, ch=ch, ch_name=a.channel, ledger=ledger, renders_dir=DATA / "renders", fetch=fetch,
+                         workers=int(a.workers), log=_log)
+    except make.DrawnError as exc:
+        return _out({"ok": False, "stage": "build", "problems": exc.problems})
+    return _out(res)
+
+
 def cmd_publish(a: argparse.Namespace) -> int:
     from .publish import Refused, publish_render
 
@@ -1489,6 +1521,25 @@ def _render_contest_proc(ledger: Ledger, ch_name: str, contest_id: str, status: 
             "problems": [x for d in docs for x in (d.get("problems") or [])]}
 
 
+def _drawn_proc(ch_name: str, idea: str, status: dict) -> dict:
+    """The board's "Нарисувай филм": `studio drawn --idea` as its own process, so the page sees its progress and the
+    stop button can end it."""
+    from datetime import datetime, timezone
+    from . import proc
+
+    log_base = DATA / "board_jobs" / f"drawn-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    p = proc.spawn(proc.python_cmd("drawn", "--channel", ch_name, "--idea", idea), cwd=TOOLS, log_base=log_base)
+    status.update(pid=p.pid, log=log_base.with_suffix(".err").name, now="рисуван филм: пише се сценарият")
+    rc = proc.follow(p, log_base.with_suffix(".err"), status)
+    try:
+        doc = json.loads(log_base.with_suffix(".out").read_text(encoding="utf-8") or "{}")
+    except (OSError, ValueError):
+        doc = {}
+    if status.get("stopped"):
+        return {"ok": False, "stopped": True, "problems": ["stopped by the operator"], "log": status["log"]}
+    return doc or {"ok": False, "problems": [f"studio drawn exited with code {rc} and no result; see {status['log']}"]}
+
+
 def _auto_contest(ledger: Ledger, ch_name: str, topic: str | None, *, render) -> tuple[dict | None, dict]:
     """The contest step of `studio auto`: (a render to publish, or None; the report). It never waits in-process and
     never starts a contest: only the operator does, from the board or `studio contest` (operator, 2026-12-17: "no
@@ -1582,6 +1633,7 @@ def cmd_board(a: argparse.Namespace) -> int:
         "contest": run_contest,
         "contest_act": contest_act,
         "render": lambda status, cid: _render_contest_proc(led, a.channel, cid, status),
+        "drawn": lambda status, text: _drawn_proc(a.channel, text, status),
         "hound": run_hound,
         "dig": lambda status, cid: hound.dig(led, runner(), cid, domains=domains, status=status),
         "idea": lambda status, text: hound.operator_idea(led, runner(), text, domains=domains, status=status),
@@ -2010,6 +2062,15 @@ def build_parser() -> argparse.ArgumentParser:
     ci.add_argument("--thumb-at", type=float, default=0.0, help="second of the film the thumbnail is taken from")
     ci.add_argument("--thumb-text", default="", help="words set large on the thumbnail (optional)")
     ci.set_defaults(fn=cmd_classroom_import)
+    dr = sub.add_parser("drawn", help="an idea to a film drawn in code: write, prove every number, voice, draw, QC, import")
+    dr.add_argument("--channel", default="mode_b")
+    src = dr.add_mutually_exclusive_group(required=True)
+    src.add_argument("--idea", help="the idea, in any words; the writer finds and quotes the facts")
+    src.add_argument("--doc", help="a written film document (docs/drawn-films.md) to build as it is")
+    dr.add_argument("--write-only", action="store_true", help="write and check the document, make no film")
+    dr.add_argument("--model", default="claude-opus-5-5", help="the writer's model ('' = the CLI's default)")
+    dr.add_argument("--workers", type=int, default=8, help="processes drawing frames")
+    dr.set_defaults(fn=cmd_drawn)
     th = sub.add_parser("thumbnail", help="remake a render's thumbnail.jpg (no re-render); --upload sends it to its video")
     th.add_argument("--channel", default="mode_b")
     th.add_argument("--render", required=True)

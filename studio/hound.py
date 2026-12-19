@@ -48,8 +48,8 @@ def triage(runner, items: list[radar.RadarItem], *, read_first_max: int = 20) ->
     raw = runner.complete_json(f"""TRIAGE. These are today's headlines from observatories and the science press:
 {listing}
 
-1. Drop only what is not a story about space, astronomy or physics of the cosmos that a viewer could care about:
-   admin and conference notices, award or art contests, welcome posts, and science that is not about space.
+1. Drop only what is not a story a viewer could care about: admin and conference notices, award or art contests,
+   welcome posts. Any science or everyday idea that can be told at the scale of the cosmos is a story.
    Give each drop a short reason. When in doubt, keep it.
 2. Pick up to {read_first_max} to read first, the ones most likely to stop a scroll, best first.
 Return JSON: {{"read_first": ["I-ids"], "drop": [{{"id": "I-id", "reason": "..."}}]}}""", system=SNIFF_SYSTEM)

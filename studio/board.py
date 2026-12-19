@@ -29,7 +29,7 @@ MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", "
 MAX_BODY = 64 * 1024
 QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
 NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
-UPLOAD_SLOT_JOBS = ("upload", "render", "thumb", "verify", "telemetry", "metadata")  # jobs that touch the video or the channel, never the model
+UPLOAD_SLOT_JOBS = ("upload", "render", "drawn", "thumb", "verify", "telemetry", "metadata")  # jobs that touch the video or the channel, never the model
 OPERATOR_LIMITS = {"title": 100, "description": 4500, "ask": 300}
 
 
@@ -720,6 +720,9 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 if slot not in ("hound", "upload"):
                     return self._json(400, {"error": "slot must be hound or upload"})
                 return self._json(*board.retry(slot))
+            if parts == ["api", "drawn"]:  # an idea straight to a film drawn in code (recipe, 2026-12-19)
+                text = str(body.get("text") or "").strip()[:4000]
+                return self._json(200, board.start("drawn", text)) if text else self._json(400, {"error": "empty idea"})
             if parts == ["api", "idea"]:
                 text = str(body.get("text") or "").strip()[:2000]
                 return self._json(200, board.start("idea", text)) if text else self._json(400, {"error": "empty idea"})

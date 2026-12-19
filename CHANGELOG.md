@@ -2,6 +2,80 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: the rig follows the operator's recipe: every film drawn, any idea, no length or count frame
+
+- Operator, 2026-12-19, the recipe for every video from now on: an original story (any idea, everyday ones included)
+  told at the scale of the cosmos; facts stay facts; no media from anywhere, everything drawn; humour, tension and
+  reward, provoke the viewer; no frame on length, on upload count, or on what may be drawn or said; the hounds and the
+  clinic stay, without refusals for arbitrary parameters; the male voice of the hostile-planets Short (Kokoro
+  `am_michael`); that Short is the benchmark. Then: "now, full overhaul of the rig. greenlit."
+- **`studio/drawn/` (new): a film is a document, not code.** `spec.py` defines the film as JSON: scenes, and items of
+  16 kinds (body, emoji, text, card, row, grid, swarm, particles, shock, line, meter, counter, ring, darken, glow,
+  source), each appearing and leaving on a spoken phrase. `clock.py` turns phrases into times from the aligned
+  words. `engine.py` draws a frame. `bodies.py` and `kit.py` hold the procedural planets and drawing helpers lifted
+  from the hostile-worlds film. `render.py` writes the picture and mixes voice and music. `make.py` checks a document
+  before any voice is made (every cue is a phrase of the narration, and every number is proven by its quote), then
+  voices, draws, mixes and imports it through the classroom path (`short_9x16` QC, evidence receipt, thumbnail,
+  captions). `writer.py` turns an idea into a document with `claude -p` allowed web search and fetch, so the facts
+  are real pages it quotes. What fails the check goes back to it with the problems, at most 3 rounds. Its web
+  reader summarises pages, so its first quotes drift from the page's words (first real run: 29 problems, nearly all
+  QUOTE_NOT_ON_PAGE). Every quote the check cannot find goes back with the page's own closest sentences, read by
+  the same fetcher the check uses, to copy from (second run: 17 problems, then 1). The writer's rules now say what
+  the check does: every number needs a claim, in digits or in words, and a quoted number is written in digits (the
+  prompt had said numbers in words need none; the third round wrote "twelve hundred" and failed 5 times). When no
+  round passes, the round with the fewest problems is kept, not the last.
+- **`classroom.verify`:** a number that is claimed, but not the way the text shows it, now says why: "shown as a
+  lower bound ('over', 'at least'), so its claim needs "over": true", or the reverse. Third writer run: "at least
+  1200" stayed NUMBER_UNCLAIMED for two rounds with a correct `{"says": "1200", "fact": …}` claim, because nothing
+  told the writer that lower bounds need `over`. The writer's rules and `docs/drawn-films.md` now teach it.
+- **`studio/drawn/bodies.py`:** a texture file appears only whole (temp file, then rename; the glow file before the
+  colour file). The first coffee build died with `EOFError: No data left in file`: ten frame workers built the same
+  new invented body, and one read the file while another was still writing it.
+- **`studio/drawn/kit.py`:** every character of drawn text goes to a font that has it: colour emoji, then Segoe UI,
+  then Skia's own fallback (`family_of`). The first writer-made film drew "ICE ➜ GAS" with an empty box: U+279C sits
+  in a range the code treated as emoji, but neither Segoe UI nor Segoe UI Emoji has it (Segoe UI Symbol does).
+  Measured on the redrawn frame. A symbol with no colour glyph is now drawn white.
+- **`studio/drawn/clock.py` + `make.check`:** a caption chunk never splits a number phrase (a number and its scale
+  word, or "at least / more than / over / above" and its number), not even at a pause. The check now verifies the
+  caption chunks the import will draw. The writer's own coffee film passed its check, then failed import because the
+  captions drew "That was 13.8" and "billion years ago." apart, so the screen showed numbers nobody claimed.
+- **`studio/drawn/render.py` mux:** after the single-pass loudnorm, the delivered file goes through the studio's
+  existing `assemble.normalize_loudness` (measured gain, 192 kHz true-peak limiter, kept only under −1.0 dBTP). The
+  writer's coffee film came out at −0.6 dBTP (QC_TRUE_PEAK). On a copy of that file: −15.7 LUFS / −0.6 dBTP →
+  −14.1 LUFS / −1.3 dBTP, bt709 tags kept, QC clean.
+- **`studio/drawn/kit.py` pill:** a label shrinks its type until it fits the frame around its own centre. The
+  writer's film drew 'Harvard CfA: "…"' wider than 1080 px and lost the "H"; the ESO quotes touched both edges.
+- **Proof, the writer alone:** the third writer run (no hand edit) passed its check in round 2 (10 → 0 problems) and
+  built QC_PASSED once the caption and peak fixes were in: 1080×1920, 30 fps, 81.1 s, −14.1 LUFS, −1.1 dBTP, bt709,
+  8 facts proven on live pages, 6 numbers claimed. Render `mode_b-coffee-older-than-the-sun-20261219T001814Z` (test
+  ledger; built before the label fix).
+- **Proof on a writer-made film:** the coffee draft (one claim marked `over` by hand, recorded in the document)
+  built QC_PASSED: 98.1 s, −15.8 LUFS, peak −1.4 dBFS, 14 facts proven on live pages, 6 numbers claimed.
+  `docs/drawn-films.md` is the vocabulary the writer reads. `studio/drawn/examples/hostile_worlds.json` is the
+  benchmark written as a document; its cues and its 10 numbers pass the check.
+- **`studio drawn --idea "…"` / `--doc film.json`** (`studio/cli.py`). The document is kept in
+  `studio_data/drawn/<channel>/`, and the render waits for the operator's upload.
+- **Board:** "🎨 Нарисувай филм" next to the idea box (`POST /api/drawn`, job `drawn` in the render slot, run as its
+  own process, so the stop button ends it).
+- **Gates (`studio/gate.py`):** length and pacing are advice in every render: DURATION_MODE, NARRATION_LENGTH,
+  NARRATION_MEASURED, VISUAL_HOLD, SHOT_TOO_LONG, LADDER_HOLD, LADDER_MOTION_FREEZE, LADDER_TOO_SHORT.
+  LOOP_FRAGMENT (the operator's own never-end-mid-sentence rule) still refuses outside a test render. Truth, fit and
+  safety are unchanged. The render QC's length cap is YouTube's own Shorts limit (180 s) for every render.
+  `ladder.resolve` keeps a ladder's rungs when every problem is advice or a feed guess (it read only feed guesses,
+  so moving LADDER_TOO_SHORT to advice made a short ladder lose its rungs; caught by the full suite).
+- **Cadence:** mode_b `daily_cap: 0` (new meaning: no cap) and `min_gap_hours: 0`. The original channel keeps 1 / 24 h.
+- **Hound:** triage drops only what is no story at all (notices, contests, welcome posts). Science that is not about
+  space is no longer dropped.
+- **Sources:** mode_b's allowlist adds primary sources for everyday ideas: nih.gov, cdc.gov, usgs.gov, nist.gov,
+  si.edu, epa.gov, energy.gov, usda.gov, nps.gov, who.int, britannica.com, nature.com, science.org, ox.ac.uk,
+  cam.ac.uk, mit.edu, stanford.edu. Every number is still quoted from its page.
+- `classroom.import_film` keeps a drawn film's document (`film.json`) with the render, next to any `*.py` source.
+- Not changed: the footage path and its `--generated` (Muapi) fallback are still in the code. The recipe's
+  "everything drawn" holds because the board's new button and `studio drawn` draw everything, not because the old
+  path was removed.
+- Tests: `tests/test_studio_drawn.py` (11), and a board test that the button starts a drawn job beside the hound. The three tests that pinned the 24 h gap and the refusing length rules now
+  pin the new rules, plus a test that `daily_cap: 0` is no cap.
+
 ## 2026-12-19: a Short drawn in code goes up through the classroom path
 
 - Operator, 2026-12-19: the hostile-worlds Short sat for 10 hours in the picture search (its frame judge,

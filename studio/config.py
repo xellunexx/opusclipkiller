@@ -63,7 +63,7 @@ class Channel(BaseModel):
     theme: str
     voice: str
     speed: float = Field(ge=0.8, le=1.3)
-    daily_cap: int = Field(ge=0, le=5)
+    daily_cap: int = Field(ge=0, le=5)  # uploads per 24 h; 0 = no cap
     soak_hours: float = Field(ge=1.0)
     # least hours between two upload claims of this channel; 0 = only daily_cap limits (publish.next_slot)
     min_gap_hours: float = Field(default=0.0, ge=0.0)

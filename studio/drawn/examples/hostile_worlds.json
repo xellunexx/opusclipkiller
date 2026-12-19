@@ -1,0 +1,960 @@
+{
+ "topic_key": "hostile-worlds-drawn",
+ "idea": "The most hostile planets we know, ranked, and the twist that Earth is the scariest of all to aliens.",
+ "narration": [
+  "The last planet on this list could stop an alien invasion. You carry the weapon.",
+  "Neptune is dark, cold, and whipped by supersonic winds. Lose your hat there, and it breaks the sound barrier.",
+  "This scorching alien world possibly rains glass—sideways—in its howling winds. The forecast is cloudy, with a chance of windows.",
+  "Venus comes with dense clouds composed of sulfuric acid, heat that melts lead, and crushing air. It's a spa: acid peel, hot stones, and a very firm massage.",
+  "Kepler-78b whizzes around its host star every 8.5 hours. That's its whole year. You'd have birthday cake at every meal. And the floor is lava.",
+  "NASA calls the next planet a Hulk. You’d be about three times your weight on Earth. Standing up counts as leg day.",
+  "Uranus revealed itself to be the coldest planet known in our solar system. No, I won't make the joke. The comments will. Quick: pick the planet you'd survive. Locked in?",
+  "Did I mention? None of them has air you could breathe.",
+  "Earth does. Aliens might find it the scariest of all.",
+  "Each human body is home to trillions of microbes. That's your weapon. For aliens, a handshake could be fatal.",
+  "Forget the army. Send the guy at work who never washes his hands."
+ ],
+ "facts": [
+  {
+   "id": "nep_s",
+   "url": "https://science.nasa.gov/neptune/facts/",
+   "quote": "Dark, cold, and whipped by supersonic winds, ice giant Neptune is more than 30 times as far from the Sun as Earth."
+  },
+  {
+   "id": "glass_t",
+   "url": "https://www.nasa.gov/image-article/rains-of-terror-exoplanet-hd-189733b/",
+   "quote": "This scorching alien world possibly rains glass—sideways—in its howling winds."
+  },
+  {
+   "id": "v_acid",
+   "url": "https://science.nasa.gov/venus/venus-facts/",
+   "quote": "The atmosphere is mostly carbon dioxide — the same gas drives the greenhouse effect on both Venus and Earth — with dense clouds composed of sulfuric acid."
+  },
+  {
+   "id": "k78",
+   "url": "https://science.nasa.gov/resource/kepler-78b/",
+   "quote": "Kepler-78b whizzes around its host star every 8.5 hours, making it a blazing inferno and not suitable for life as we know it."
+  },
+  {
+   "id": "hulk",
+   "url": "https://science.nasa.gov/universe/exoplanets/discovery-alert-massive-planet-is-a-hulk-among-super-earths/",
+   "quote": "You’d be about three times your weight on Earth."
+  },
+  {
+   "id": "ur",
+   "url": "https://www.nasa.gov/solar-system/voyager-mission-celebrates-30-years-since-uranus/",
+   "quote": "Uranus revealed itself to be the coldest planet known in our solar system, even though it’s not the farthest from the sun."
+  },
+  {
+   "id": "mic",
+   "url": "https://magazine.hms.harvard.edu/articles/decoding-chemistry-microbiome",
+   "quote": "Each human body is home to trillions of microbes, whose combined cells may outnumber human cells."
+  }
+ ],
+ "claims": [
+  {
+   "says": "78",
+   "fact": "k78"
+  },
+  {
+   "says": "8.5",
+   "fact": "k78"
+  },
+  {
+   "says": "three",
+   "fact": "hulk"
+  },
+  {
+   "says": "3",
+   "fact": "hulk"
+  },
+  {
+   "says": "trillions",
+   "fact": "mic"
+  },
+  {
+   "says": "1",
+   "exempt": "the list rank #1, and '1 YEAR': one orbit is one year by definition (narration: 'That's its whole year')"
+  },
+  {
+   "says": "2",
+   "exempt": "the list rank #2"
+  },
+  {
+   "says": "4",
+   "exempt": "the list rank #4"
+  },
+  {
+   "says": "5",
+   "exempt": "the list rank #5"
+  },
+  {
+   "says": "6",
+   "exempt": "the list rank #6"
+  }
+ ],
+ "surfaces": {
+  "title": "Why Aliens Should Fear Earth 🦠",
+  "ask": "Next: iron rain or black as coal? 👇",
+  "description": "A tour of the most hostile worlds we have found: supersonic winds on Neptune, a planet where it possibly rains glass, acid clouds on Venus, a lava world with a very short year, a planet NASA calls a Hulk, and frozen Uranus. Then the twist: for aliens, Earth might be the scariest planet of all 👽\n\nThe microbe ending is a playful what-if borrowed from H. G. Wells' The War of the Worlds, not a scientific finding.",
+  "tags": [
+   "space",
+   "planets",
+   "exoplanets",
+   "Neptune",
+   "Venus",
+   "Uranus",
+   "aliens",
+   "funny space facts",
+   "astronomy"
+  ]
+ },
+ "thumb_at": "scariest of all",
+ "film": {
+  "format": "short_9x16",
+  "ask": {
+   "text": "Next: iron rain 🌧️ or black as coal ⚫? 👇",
+   "sec": 4.0
+  },
+  "scenes": [
+   {
+    "at": "The last planet",
+    "tint": [
+     0.1,
+     0.12,
+     0.3
+    ],
+    "transition": "slide",
+    "items": [
+     {
+      "kind": "text",
+      "text": "Planets that hate us 👽",
+      "style": "title",
+      "y": 330,
+      "enter": "pop"
+     },
+     {
+      "kind": "row",
+      "y": 860,
+      "size": 230,
+      "step": 0.12,
+      "cells": [
+       {
+        "body": "neptune"
+       },
+       {
+        "body": "glass"
+       },
+       {
+        "body": "venus"
+       },
+       {
+        "body": "lava"
+       }
+      ]
+     },
+     {
+      "kind": "emoji",
+      "ch": "🛸",
+      "at": "alien",
+      "x": 540,
+      "y": 560,
+      "size": 240,
+      "enter": "fly_left",
+      "motion": "bob"
+     },
+     {
+      "kind": "darken",
+      "at": "weapon",
+      "delay": -0.3,
+      "amount": 0.6
+     },
+     {
+      "kind": "emoji",
+      "ch": "🫵",
+      "at": "weapon",
+      "y": 860,
+      "size": 330
+     }
+    ]
+   },
+   {
+    "at": "Neptune is dark",
+    "tint": [
+     0.06,
+     0.14,
+     0.45
+    ],
+    "title": {
+     "text": "NEPTUNE",
+     "sub": "Dark · Cold · Supersonic winds 💨",
+     "rank": "#1"
+    },
+    "items": [
+     {
+      "kind": "body",
+      "body": "neptune",
+      "y": 860,
+      "size": 780,
+      "spin": 0.25,
+      "enter": "none"
+     },
+     {
+      "kind": "particles",
+      "particles": "streaks",
+      "y": 860,
+      "radius": 320,
+      "n": 14
+     },
+     {
+      "kind": "source",
+      "text": "NASA: “whipped by supersonic winds”",
+      "y": 1290,
+      "delay": 0.6,
+      "enter": "fade"
+     },
+     {
+      "kind": "emoji",
+      "ch": "🎩",
+      "at": "hat",
+      "y": 700,
+      "size": 150,
+      "motion": "across",
+      "dur": 0.7,
+      "enter": "none"
+     },
+     {
+      "kind": "shock",
+      "at": "breaks",
+      "x": 920,
+      "y": 580,
+      "ch": "💥"
+     },
+     {
+      "kind": "text",
+      "text": "SOUND BARRIER: BROKEN",
+      "at": "breaks",
+      "delay": 0.1,
+      "y": 1150,
+      "bg": [
+       0.9,
+       0.18,
+       0.1
+      ],
+      "size": 44
+     }
+    ]
+   },
+   {
+    "at": "This scorching alien",
+    "tint": [
+     0.12,
+     0.08,
+     0.4
+    ],
+    "title": {
+     "text": "THE GLASS-RAIN WORLD",
+     "sub": "Scorching · Howling winds",
+     "rank": "#2"
+    },
+    "items": [
+     {
+      "kind": "body",
+      "body": "glass",
+      "y": 860,
+      "size": 780,
+      "spin": 0.35,
+      "enter": "none"
+     },
+     {
+      "kind": "particles",
+      "particles": "sideways",
+      "y": 860,
+      "radius": 360,
+      "n": 46
+     },
+     {
+      "kind": "source",
+      "text": "NASA: “possibly rains glass — sideways”",
+      "y": 1290,
+      "delay": 0.6,
+      "enter": "fade"
+     },
+     {
+      "kind": "text",
+      "text": "FORECAST: ☁️ cloudy 🪟",
+      "at": "forecast",
+      "y": 1130,
+      "bg": [
+       0.95,
+       0.96,
+       1.0
+      ],
+      "color": [
+       0.1,
+       0.12,
+       0.2
+      ],
+      "size": 46
+     },
+     {
+      "kind": "swarm",
+      "ch": "🪟",
+      "at": "windows",
+      "n": 7,
+      "radius": 380,
+      "size": 90,
+      "y": 760
+     }
+    ]
+   },
+   {
+    "at": "Venus comes with",
+    "tint": [
+     0.42,
+     0.3,
+     0.1
+    ],
+    "title": {
+     "text": "VENUS",
+     "rank": "#3"
+    },
+    "items": [
+     {
+      "kind": "body",
+      "body": "venus",
+      "y": 860,
+      "size": 780,
+      "spin": 0.12,
+      "enter": "none",
+      "until": "spa"
+     },
+     {
+      "kind": "text",
+      "text": "🧪 Sulfuric acid clouds",
+      "at": "acid",
+      "y": 1060,
+      "size": 42,
+      "until": "spa"
+     },
+     {
+      "kind": "text",
+      "text": "🔥 Heat that melts lead",
+      "at": "melts",
+      "y": 1160,
+      "size": 42,
+      "until": "spa"
+     },
+     {
+      "kind": "text",
+      "text": "🗜️ Crushing air",
+      "at": "crushing",
+      "y": 1260,
+      "size": 42,
+      "until": "spa"
+     },
+     {
+      "kind": "body",
+      "body": "venus",
+      "at": "spa",
+      "y": 600,
+      "size": 460,
+      "spin": 0.12,
+      "enter": "fade"
+     },
+     {
+      "kind": "card",
+      "title": "💆 VENUS SPA",
+      "at": "spa",
+      "y": 1130,
+      "lines": [
+       {
+        "text": "Acid peel",
+        "at": "peel"
+       },
+       {
+        "text": "Hot stones",
+        "at": "stones"
+       },
+       {
+        "text": "Very firm massage",
+        "at": "massage"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "at": "Kepler-78b whizzes",
+    "tint": [
+     0.45,
+     0.14,
+     0.04
+    ],
+    "title": {
+     "text": "KEPLER-78b",
+     "sub": "A lava world hugging its star",
+     "rank": "#4"
+    },
+    "items": [
+     {
+      "kind": "glow",
+      "x": 60,
+      "y": 520,
+      "size": 520,
+      "color": [
+       1.0,
+       0.6,
+       0.15
+      ],
+      "enter": "fade"
+     },
+     {
+      "kind": "body",
+      "body": "lava",
+      "y": 900,
+      "size": 560,
+      "spin": 0.3,
+      "motion": "orbit",
+      "radius": 280,
+      "dur": 0.5,
+      "enter": "none"
+     },
+     {
+      "kind": "text",
+      "text": "1 YEAR = 8.5 HOURS ⏱️",
+      "at": "8.5",
+      "y": 1130,
+      "bg": [
+       0.9,
+       0.35,
+       0.05
+      ],
+      "size": 52
+     },
+     {
+      "kind": "row",
+      "at": "cake",
+      "y": 1270,
+      "size": 110,
+      "step": 0.18,
+      "cells": [
+       {
+        "ch": "🎂",
+        "label": "Breakfast"
+       },
+       {
+        "ch": "🎂",
+        "label": "Lunch"
+       },
+       {
+        "ch": "🎂",
+        "label": "Dinner"
+       }
+      ]
+     },
+     {
+      "kind": "glow",
+      "at": "floor",
+      "x": 540,
+      "y": 1920,
+      "size": 620,
+      "color": [
+       1.0,
+       0.3,
+       0.02
+      ],
+      "enter": "fade"
+     },
+     {
+      "kind": "emoji",
+      "ch": "🌋",
+      "at": "floor",
+      "x": 930,
+      "y": 1400,
+      "size": 140
+     }
+    ]
+   },
+   {
+    "at": "NASA calls the",
+    "tint": [
+     0.14,
+     0.26,
+     0.12
+    ],
+    "title": {
+     "text": "THE “HULK”",
+     "sub": "NASA's nickname for a heavy super-Earth",
+     "rank": "#5"
+    },
+    "items": [
+     {
+      "kind": "body",
+      "body": "hulk",
+      "x": 600,
+      "y": 860,
+      "size": 780,
+      "spin": 0.15,
+      "enter": "grow",
+      "dur": 1.2
+     },
+     {
+      "kind": "body",
+      "body": "earth",
+      "x": 170,
+      "y": 1190,
+      "size": 140,
+      "spin": 0.4,
+      "enter": "fade"
+     },
+     {
+      "kind": "text",
+      "text": "Earth",
+      "style": "plain",
+      "x": 170,
+      "y": 1290,
+      "size": 34,
+      "enter": "fade"
+     },
+     {
+      "kind": "text",
+      "text": "⚖️ YOU WEIGH ×3",
+      "at": "three",
+      "x": 660,
+      "y": 1330,
+      "bg": [
+       0.15,
+       0.55,
+       0.2
+      ],
+      "size": 60
+     },
+     {
+      "kind": "emoji",
+      "ch": "🏋️",
+      "at": "leg",
+      "x": 870,
+      "y": 1000,
+      "size": 150,
+      "motion": "wobble"
+     }
+    ]
+   },
+   {
+    "at": "Uranus revealed",
+    "tint": [
+     0.1,
+     0.34,
+     0.4
+    ],
+    "title": {
+     "text": "URANUS",
+     "rank": "#6",
+     "until": "pick"
+    },
+    "items": [
+     {
+      "kind": "body",
+      "body": "uranus",
+      "y": 860,
+      "size": 780,
+      "spin": 0.2,
+      "tilt": 1.4,
+      "enter": "none",
+      "until": "pick"
+     },
+     {
+      "kind": "meter",
+      "at": "coldest",
+      "x": 110,
+      "y": 790,
+      "size": 450,
+      "level_from": 0.9,
+      "level_to": 0.05,
+      "dur": 0.6,
+      "until": "pick"
+     },
+     {
+      "kind": "text",
+      "text": "🥶 Coldest planet in our solar system",
+      "at": "coldest",
+      "y": 1180,
+      "size": 42,
+      "until": "pick"
+     },
+     {
+      "kind": "emoji",
+      "ch": "🙊",
+      "at": "joke",
+      "x": 910,
+      "y": 640,
+      "size": 170,
+      "until": "pick"
+     },
+     {
+      "kind": "row",
+      "at": "comments",
+      "y": 1330,
+      "size": 110,
+      "step": 0.12,
+      "until": "pick",
+      "cells": [
+       {
+        "ch": "💬"
+       },
+       {
+        "ch": "💬"
+       },
+       {
+        "ch": "💬"
+       },
+       {
+        "ch": "💬"
+       }
+      ]
+     },
+     {
+      "kind": "text",
+      "text": "PICK ONE TO LIVE ON",
+      "style": "title",
+      "at": "pick",
+      "y": 330,
+      "until": "air"
+     },
+     {
+      "kind": "grid",
+      "at": "pick",
+      "y": 900,
+      "cols": 2,
+      "size": 220,
+      "step": 0.07,
+      "until": "Earth",
+      "cells": [
+       {
+        "body": "neptune",
+        "label": "Neptune"
+       },
+       {
+        "body": "glass",
+        "label": "Glass rain"
+       },
+       {
+        "body": "venus",
+        "label": "Venus"
+       },
+       {
+        "body": "lava",
+        "label": "Kepler-78b"
+       },
+       {
+        "body": "hulk",
+        "label": "The Hulk"
+       },
+       {
+        "body": "uranus",
+        "label": "Uranus"
+       }
+      ]
+     },
+     {
+      "kind": "ring",
+      "at": "pick",
+      "until": "Locked",
+      "y": 750,
+      "size": 100
+     }
+    ]
+   },
+   {
+    "at": "Did I mention",
+    "tint": [
+     0.3,
+     0.04,
+     0.06
+    ],
+    "transition": "fade",
+    "items": [
+     {
+      "kind": "emoji",
+      "ch": "❌",
+      "at": "air",
+      "delay": -0.5,
+      "x": 300,
+      "y": 580,
+      "size": 190,
+      "enter": "slam"
+     },
+     {
+      "kind": "emoji",
+      "ch": "❌",
+      "at": "air",
+      "delay": -0.37,
+      "x": 780,
+      "y": 580,
+      "size": 190,
+      "enter": "slam"
+     },
+     {
+      "kind": "emoji",
+      "ch": "❌",
+      "at": "air",
+      "delay": -0.24,
+      "x": 300,
+      "y": 880,
+      "size": 190,
+      "enter": "slam"
+     },
+     {
+      "kind": "emoji",
+      "ch": "❌",
+      "at": "air",
+      "delay": -0.11,
+      "x": 780,
+      "y": 880,
+      "size": 190,
+      "enter": "slam"
+     },
+     {
+      "kind": "emoji",
+      "ch": "❌",
+      "at": "air",
+      "delay": 0.02,
+      "x": 300,
+      "y": 1180,
+      "size": 190,
+      "enter": "slam"
+     },
+     {
+      "kind": "emoji",
+      "ch": "❌",
+      "at": "air",
+      "delay": 0.15,
+      "x": 780,
+      "y": 1180,
+      "size": 190,
+      "enter": "slam"
+     },
+     {
+      "kind": "text",
+      "text": "NO BREATHABLE AIR",
+      "at": "air",
+      "y": 330,
+      "bg": [
+       0.85,
+       0.1,
+       0.1
+      ],
+      "size": 58
+     }
+    ]
+   },
+   {
+    "at": "Earth does",
+    "tint": [
+     0.05,
+     0.18,
+     0.4
+    ],
+    "items": [
+     {
+      "kind": "body",
+      "body": "earth",
+      "y": 860,
+      "size": 780,
+      "spin": 0.2,
+      "enter": "grow",
+      "dur": 0.7
+     },
+     {
+      "kind": "body",
+      "body": "earth",
+      "at": "scariest",
+      "delay": -0.1,
+      "y": 860,
+      "size": 780,
+      "spin": 0.2,
+      "color": [
+       1.0,
+       0.05,
+       0.05
+      ],
+      "enter": "fade"
+     },
+     {
+      "kind": "text",
+      "text": "EARTH: AIR YOU CAN BREATHE ✅",
+      "y": 330,
+      "delay": 0.2,
+      "bg": [
+       0.1,
+       0.4,
+       0.2
+      ],
+      "size": 46
+     },
+     {
+      "kind": "emoji",
+      "ch": "👽",
+      "at": "scariest",
+      "x": 290,
+      "y": 1240,
+      "size": 150
+     },
+     {
+      "kind": "emoji",
+      "ch": "😱",
+      "at": "scariest",
+      "delay": 0.12,
+      "x": 790,
+      "y": 1240,
+      "size": 150
+     }
+    ]
+   },
+   {
+    "at": "Each human body",
+    "tint": [
+     0.1,
+     0.28,
+     0.12
+    ],
+    "transition": "fade",
+    "items": [
+     {
+      "kind": "emoji",
+      "ch": "✋",
+      "y": 860,
+      "size": 520,
+      "enter": "fade",
+      "until": "handshake"
+     },
+     {
+      "kind": "swarm",
+      "ch": "microbe",
+      "y": 860,
+      "n": 60,
+      "radius": 380,
+      "size": 52,
+      "dur": 0.7
+     },
+     {
+      "kind": "text",
+      "text": "TRILLIONS",
+      "style": "big",
+      "at": "trillions",
+      "y": 340,
+      "color": [
+       0.5,
+       1.0,
+       0.5
+      ],
+      "enter": "fade"
+     },
+     {
+      "kind": "source",
+      "text": "Harvard Medical School: “trillions of microbes”",
+      "y": 1250,
+      "delay": 0.6,
+      "enter": "fade"
+     },
+     {
+      "kind": "darken",
+      "at": "handshake",
+      "delay": -0.1
+     },
+     {
+      "kind": "emoji",
+      "ch": "🤝",
+      "at": "handshake",
+      "y": 820,
+      "size": 300
+     },
+     {
+      "kind": "emoji",
+      "ch": "👽",
+      "at": "handshake",
+      "delay": 0.1,
+      "x": 260,
+      "y": 560,
+      "size": 160
+     },
+     {
+      "kind": "emoji",
+      "ch": "☠️",
+      "at": "fatal",
+      "x": 820,
+      "y": 560,
+      "size": 160
+     }
+    ]
+   },
+   {
+    "at": "Forget the army",
+    "tint": [
+     0.2,
+     0.16,
+     0.3
+    ],
+    "transition": "fade",
+    "items": [
+     {
+      "kind": "emoji",
+      "ch": "🪖",
+      "y": 700,
+      "size": 260,
+      "until": "guy"
+     },
+     {
+      "kind": "line",
+      "at": "army",
+      "x": 380,
+      "y": 560,
+      "x2": 700,
+      "y2": 840,
+      "width": 22,
+      "until": "guy"
+     },
+     {
+      "kind": "emoji",
+      "ch": "👨",
+      "at": "guy",
+      "y": 900,
+      "size": 300
+     },
+     {
+      "kind": "emoji",
+      "ch": "👔",
+      "at": "guy",
+      "y": 1100,
+      "size": 170
+     },
+     {
+      "kind": "swarm",
+      "ch": "microbe",
+      "at": "hands",
+      "delay": -0.6,
+      "y": 980,
+      "n": 10,
+      "radius": 300,
+      "size": 52,
+      "dur": 0.2
+     },
+     {
+      "kind": "text",
+      "text": "EARTH'S SECRET WEAPON",
+      "at": "guy",
+      "delay": 0.2,
+      "y": 330,
+      "bg": [
+       0.15,
+       0.55,
+       0.2
+      ],
+      "size": 54
+     }
+    ]
+   }
+  ]
+ }
+}

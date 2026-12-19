@@ -17,12 +17,12 @@ class TasteIsAdvice(unittest.TestCase):
 
     def test_truth_fit_and_the_operators_format_rules_still_refuse(self):
         hard = ["QUOTE_NOT_ON_PAGE:x", "SPAN_END_NOT_CLAUSE:x", "INSERT_FIGURE_UNQUOTED:x", "SOURCE_UNREACHABLE:x",
-                "SCRIPT_SCHEMA:x", "NARRATION_LENGTH:x", "NARRATION_MEASURED:x", "HUD_CLIP:x",
-                "WCAG_FLASH_VIOLATION:x", "ADVICE_OR_POLITICS:x", "ENDORSEMENT_LEXICON:x",
-                "LOOP_FRAGMENT:x", "DURATION_MODE:x"]
-        blocking, advice = gate.split(hard + ["IDEA_TOO_FEW:x"])
+                "SCRIPT_SCHEMA:x", "HUD_CLIP:x", "WCAG_FLASH_VIOLATION:x", "ADVICE_OR_POLITICS:x",
+                "ENDORSEMENT_LEXICON:x", "LOOP_FRAGMENT:x"]
+        length = ["NARRATION_LENGTH:x", "NARRATION_MEASURED:x", "DURATION_MODE:x"]  # recipe, 2026-12-19: advice
+        blocking, advice = gate.split(hard + length + ["IDEA_TOO_FEW:x"])
         self.assertEqual(blocking, hard)
-        self.assertEqual(advice, ["IDEA_TOO_FEW:x"])
+        self.assertEqual(advice, length + ["IDEA_TOO_FEW:x"])
 
 
 class TestMode(unittest.TestCase):
@@ -33,11 +33,14 @@ class TestMode(unittest.TestCase):
                "LADDER_TOO_SHORT:2 jump(s)"]
 
     def test_feed_guesses_become_advice_only_in_test_mode(self):
-        blocking, _ = gate.split(self.GUESSES)
-        self.assertEqual(blocking, self.GUESSES)
+        """Since the recipe of 2026-12-19 length and pacing are advice in every render; only the ending rule
+        (LOOP_FRAGMENT) still needs a test render to be bypassed."""
+        blocking, advice = gate.split(self.GUESSES)
+        self.assertEqual(blocking, ["LOOP_FRAGMENT:x"])
+        self.assertEqual(advice, [g for g in self.GUESSES if g != "LOOP_FRAGMENT:x"])
         blocking, advice = gate.split(self.GUESSES, test=True)
         self.assertEqual(blocking, [])
-        self.assertEqual(advice, [f"TEST_BYPASS:{g}" for g in self.GUESSES])
+        self.assertIn("TEST_BYPASS:LOOP_FRAGMENT:x", advice)
 
     def test_truth_and_fit_still_refuse_in_test_mode(self):
         hard = ["QUOTE_NOT_ON_PAGE:x", "INSERT_FIGURE_UNQUOTED:x", "SCRIPT_SCHEMA:x", "HUD_CLIP:x",

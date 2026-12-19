@@ -1,0 +1,122 @@
+"""A drawn film from its document to a render the board can upload: check, voice, draw, mix, import.
+
+The document (written by `writer.write` or by hand):
+  {"topic_key", "idea", "narration": [beat, ...], "facts": [{"id", "url", "quote"}],
+   "claims": [{"says", "fact"} | {"says", "exempt"}], "surfaces": {"title", "description", "tags", "ask"},
+   "thumb_at": spoken phrase (optional), "film": <spec.Film>}
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+from typing import Callable
+
+from pydantic import ValidationError
+
+from .clock import Clock, NotSpoken, norm
+from .spec import FORMATS, load
+
+PROFILE = {"short_9x16": "short_9x16", "long_16x9": "classroom_16x9"}
+
+
+class DrawnError(RuntimeError):
+    def __init__(self, problems: list[str]):
+        super().__init__("; ".join(problems[:6]))
+        self.problems = problems
+
+
+def _words(text: str) -> list[str]:
+    return [w for w in (norm(x) for x in re.split(r"[\s—–-]+", text)) if w]
+
+
+def _said(phrase: str, words: list[str]) -> bool:
+    want = _words(phrase)
+    return bool(want) and any(words[i:i + len(want)] == want for i in range(len(words) - len(want) + 1))
+
+
+def check(doc: dict, fetch: Callable[[str], object] | None) -> list[str]:
+    """Everything that can be known before the voice is made: the film parses, every cue is a phrase of the
+    narration, the surfaces are there, and (with `fetch`) every number spoken or drawn is proven by a quote."""
+    problems: list[str] = []
+    narration = doc.get("narration") or []
+    if not narration or not all(isinstance(b, str) and b.strip() for b in narration):
+        problems.append("NARRATION: a list of spoken beats is required")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,80}", str(doc.get("topic_key") or "")):
+        problems.append("TOPIC_KEY: lowercase letters, digits and dashes, 3-81 characters")
+    surf = doc.get("surfaces") or {}
+    for k in ("title", "description"):
+        if not str(surf.get(k) or "").strip():
+            problems.append(f"SURFACES: {k} is required")
+    try:
+        film = load(doc.get("film") or {})
+    except ValidationError as e:
+        return problems + [f"FILM: {x['loc']}: {x['msg']}" for x in e.errors()[:12]]
+    words = _words(" ".join(narration))
+    problems += [f"CUE_NOT_SPOKEN: {c!r} is not a phrase of the narration" for c in film.cues() if not _said(c, words)]
+    if doc.get("thumb_at") and not _said(str(doc["thumb_at"]), words):
+        problems.append(f"CUE_NOT_SPOKEN: thumb_at {doc['thumb_at']!r}")
+    if fetch is not None and not problems:
+        from .. import classroom
+        # the import checks the caption chunks as they are drawn, so the check reads them too
+        spoken = [{"word": w, "start": k * 0.3, "end": k * 0.3 + 0.25}
+                  for k, w in enumerate(" ".join(narration).split())]
+        caps = [" ".join(spoken[i]["word"] for i in idx) for _, _, idx in Clock(spoken).chunks()]
+        res = classroom.verify({"texts": list(narration) + film.texts() + caps, "facts": doc.get("facts") or [],
+                                "claims": doc.get("claims") or []}, fetch)
+        problems += res["problems"]
+    return problems
+
+
+def voice_film(narration: list[str], work: Path, ch) -> list[dict]:
+    """The channel's voice speaks the beats (dead air cut, as every Short); the words are force-aligned to the text."""
+    from .. import voice
+    work.mkdir(parents=True, exist_ok=True)
+    wav, _info = voice.make_voice_beats(list(narration), work, voice=ch.voice, speed=ch.speed, engine=ch.tts_engine,
+                                        model=ch.tts_model, instruct=ch.tts_instruct)
+    if wav.name != "vo.wav":
+        shutil.move(str(wav), work / "vo.wav")
+    (work / "narration.txt").write_text(" ".join(narration), encoding="utf-8")
+    _, words = voice.make_captions(work / "vo.wav", work, align_text=work / "narration.txt")
+    return words
+
+
+def build(doc: dict, work: Path, *, ch, ch_name: str, ledger, renders_dir: Path, fetch: Callable,
+          workers: int = 8, log: Callable[[str], None] = print) -> dict:
+    """The film as a render row (QC_PASSED or QC_FAILED, with reasons), ready for the board's upload button."""
+    from .. import audio, classroom
+    from . import render
+
+    problems = check(doc, fetch)
+    if problems:
+        raise DrawnError(problems)
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "film.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    log("[1/4] voice")
+    words = voice_film(doc["narration"], work, ch)
+    try:
+        comp = render.compile_doc(doc["film"], words)
+    except ValueError as e:  # a cue the recognizer did not hear as written
+        raise DrawnError(str(e).splitlines()) from e
+    log("[2/4] picture")
+    picture = render.movie(doc["film"], words, work / "picture.mp4", workers=workers, log=log)
+    log("[3/4] sound")
+    track = audio.select_track(comp.film.music or ch.music_mood or "cosmic", seed=doc["topic_key"])
+    film = render.mux(picture, work / "vo.wav", work / "film.mp4", music=track.path if track else None)
+    thumb_t = 2.0
+    if doc.get("thumb_at"):
+        try:
+            thumb_t = Clock(words).at(str(doc["thumb_at"])) + 0.6
+        except NotSpoken:
+            pass
+    subs = [{"t0": round(t0, 3), "t1": round(t1, 3), "speaker": "narrator",
+             "text": " ".join(words[i]["word"] for i in idx)} for t0, t1, idx in comp.clock.chunks()]
+    log("[4/4] check and import")
+    res = classroom.import_film(
+        ledger, ch_name, video=film, source=work, claims_doc={"facts": doc["facts"], "claims": doc["claims"]},
+        surfaces=doc["surfaces"], topic_key=doc["topic_key"], renders_dir=renders_dir, fetch=fetch, thumb_at=thumb_t,
+        profile=PROFILE[comp.film.format], engine={"subs": subs, "labels": comp.texts()})
+    res["music"] = {"id": track.id, "license": track.license} if track else None
+    res["size"] = FORMATS[comp.film.format]
+    return res

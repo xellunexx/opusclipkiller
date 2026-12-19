@@ -94,7 +94,8 @@ a{color:var(--blue)}
  <div class="small mute" id="hnow" style="margin-top:6px"></div></div>
 <div class="card" style="margin-top:12px"><b>Моя идея</b> <span class="mute small">хрътката я проверява в разрешените източници и прави карта</span>
  <textarea id="idea" title="Твоя идея за тема. Хрътката търси проверени факти за нея." placeholder="напр. пулсарите като космически часовници"></textarea>
- <div class="row"><button class="btn go" title="Дава идеята на хрътката: тя търси проверени факти и прави карта. Ползва езиков модел." onclick="sendIdea()">Добави</button></div></div>
+ <div class="row"><button class="btn go" title="Дава идеята на хрътката: тя търси проверени факти и прави карта. Ползва езиков модел." onclick="sendIdea()">Добави</button>
+ <button class="btn go" title="Рисуван филм от идеята, без хрътка и без конкурс: писачът намира и цитира фактите, гласът (мъжкият от hostile planets) я разказва, всичко се рисува с код. Всяко число се проверява срещу цитат. Готовото чака в „Рендер“ за твоето „Качи“; нищо не се качва само." onclick="sendDrawn()">🎨 Нарисувай филм</button></div></div>
 <div class="card" style="margin-top:12px"><b>Какво прави хрътката</b>
  <label class="cb small" style="margin-top:6px" title="Бележките „по-късно“ (статии, отложени за следващо пускане) са половината от дневника; скрити са по подразбиране."><input type="checkbox" id="showlater" title="Показва и статиите, отложени за следващо пускане."> покажи и „по-късно“</label>
  <div class="feed" id="feed"></div><details><summary>Отсяти статии и защо</summary><div class="feed" id="drops"></div></details></div>
@@ -169,6 +170,7 @@ async function act(path,body){const r=await fetch(path,{method:'POST',headers:{'
  const j=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();scrollTo(0,0);return j}if(!r.ok||j.started===false)alert(j.error||('заето: '+(j.busy||'')));await poll();if(R)await loadRender(sel,true);return j}
 function cardAct(id,action){let note='';if(action==='note'||action==='reject'){note=prompt(action==='note'?'Бележка към картата':'Защо я отхвърляш? (по желание)')??'';if(action==='note'&&!note)return}return act('/api/card/'+id,{action,note})}
 async function toRoom(id){const c=allCards().find(x=>x.card_id===id);if(c&&c.status!=='chosen')await cardAct(id,'choose');drawContestList();document.getElementById('ccard').value=id;show('room');document.getElementById('cidea').focus()}
+function sendDrawn(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/drawn',{text:t})}
 function sendIdea(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/idea',{text:t})}
 function renderAct(id,action){const note=prompt(action==='reject'?'Защо го отхвърляш?':'Бележка')??'';act('/api/render/'+id,{action,note})}
 
@@ -303,7 +305,7 @@ function jobHTML(slot,st,label){if(!st.running){const again=st.can_retry?` <butt
  const p=st.progress||{};const pct=p.frames?Math.round(100*p.frame/p.frames):p.of?Math.round(100*(p.stage-1)/p.of):0;
  return `<span class="job"><b>${label}</b> ${esc(st.now||st.job||'')}${p.of?`<span class="bar" title="етап ${p.stage}/${p.of}${p.frames?', кадър '+p.frame+'/'+p.frames:''}"><i style="width:${pct}%"></i></span>`:''}
   ${st.pid?`<button class="btn no sm" title="Спира процеса и всичко, което е пуснал (ffmpeg, node). Започнатото се губи." onclick="stopJob('${slot}')">Спри</button>`:''}</span>`}
-const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала',telemetry:'статистики',metadata:'поправка в YouTube'};
+const JOBNAME={contest:'конкурс',contest_act:'конкурс',hound:'хрътка',dig:'копае',idea:'идея',drawn:'рисуван филм',render:'рендер',upload:'качване',thumb:'миниатюра',verify:'проверка на канала',telemetry:'статистики',metadata:'поправка в YouTube'};
 function draw(){if(!S)return;const h=S.hound||{},u=S.upload||{},q=S.quota||{};
  document.getElementById('ch').textContent='канал: '+S.channel;
  const qp=document.getElementById('quota');qp.textContent=`квота днес: ${q.used??'?'} / ${q.limit??'?'}`;qp.classList.toggle('low',(q.left??1e9)<2200);

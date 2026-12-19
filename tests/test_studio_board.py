@@ -27,7 +27,7 @@ class BoardTests(unittest.TestCase):
         (r / "secret.env").write_text("KEY=1", encoding="utf-8")
         self.gate = threading.Event()
         self.published = []
-        self.contests, self.rendered = [], []
+        self.contests, self.rendered, self.drawn = [], [], []
 
         def slow_hound(status):
             status.update(running=True, now="reading: test")
@@ -39,7 +39,8 @@ class BoardTests(unittest.TestCase):
                                    "upload": lambda status, rid, *rest: self.published.append(rid) or {"ok": True},
                                    "contest": lambda status, card_id, idea, cid: self.contests.append((card_id, idea, cid)) or cid,
                                    "contest_act": lambda status, cid, body: {"ok": True},
-                                   "render": lambda status, cid: self.rendered.append(cid) or {"ok": True}},
+                                   "render": lambda status, cid: self.rendered.append(cid) or {"ok": True},
+                                   "drawn": lambda status, text: self.drawn.append(text) or {"ok": True}},
                              scripts_dir=base / "scripts")
         self.srv = board.make_server(0, self.b)
         self.port = self.srv.server_address[1]
@@ -74,6 +75,19 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue({"hound", "events", "cards", "renders", "decisions"} <= set(st))
         self.assertEqual(st["renders"][0]["title"], "X title")
+
+    def test_an_idea_goes_straight_to_a_drawn_film_beside_the_hound(self):
+        """Recipe, 2026-12-19: "🎨 Нарисувай филм" draws the idea without hound or contest; it takes the render slot,
+        so the hound keeps working."""
+        self.assertEqual(self._json("/api/drawn", body={"text": "  "})[0], 400)
+        self.assertEqual(self._json("/api/hound/run", body={}), (200, {"started": True}))
+        self.assertEqual(self._json("/api/drawn", body={"text": "my morning coffee"}), (200, {"started": True}))
+        for _ in range(100):
+            if self.drawn:
+                break
+            time.sleep(0.02)
+        self.assertEqual(self.drawn, ["my morning coffee"])
+        self.assertIn("sendDrawn()", (Path(board.__file__).parent / "board" / "index.html").read_text(encoding="utf-8"))
 
     def test_a_post_without_the_token_is_refused(self):
         code, _, _ = self._req("/api/hound/run", body={}, token=None)
