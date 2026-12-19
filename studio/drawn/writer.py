@@ -95,11 +95,16 @@ def page_hints(problems: list[str], doc: dict, fetch: Callable | None, k: int = 
 
 
 def write(idea: str, *, runner, domains: dict[str, str], fetch: Callable | None,
-          log: Callable[[str], None] = print, rounds: int = MAX_ROUNDS) -> dict:
+          log: Callable[[str], None] = print, rounds: int = MAX_ROUNDS, base: dict | None = None) -> dict:
     """Returns {"ok", "doc", "rounds": [{"problems": [...]}, ...]}. When no round passes, `doc` is the round with the
-    fewest problems (a repair can make a document worse: 1 problem, then 5, on the first real run)."""
+    fewest problems (a repair can make a document worse: 1 problem, then 5, on the first real run). With `base`, the
+    writer starts from that document and changes only what the idea asks (a shorter cut of the same film)."""
     system = system_prompt(domains)
     prompt = f"THE IDEA:\n{idea.strip()}"
+    if base:
+        prompt += ("\n\nSTART FROM THIS DOCUMENT. Keep its lines, facts, quotes, claims and drawings word for word "
+                   "wherever the idea allows; change only what the idea asks, and drop what no longer fits rather "
+                   "than rewrite it. Give it its own topic_key:\n" + json.dumps(base, ensure_ascii=False))
     history: list[dict] = []
     doc: dict = {}
     best: tuple[int, dict] | None = None

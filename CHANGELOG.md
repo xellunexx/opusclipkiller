@@ -2,6 +2,14 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: a drawn film can be cut from another one
+
+- **`studio drawn --idea "…" --from-doc PATH`** (`writer.write(..., base=doc)`): the writer starts from an existing
+  film document and changes only what the idea asks, keeping lines, facts, quotes, claims and drawings word for
+  word where it can. For length variants of one script (the operator asked for the cosmology Short at 67 s and at
+  41 s, "as close as possible script"). The check, voice, drawing and QC are unchanged. Test: the first prompt
+  carries the document; without `--from-doc` it does not.
+
 ## 2026-12-19: the rig follows the operator's recipe: every film drawn, any idea, no length or count frame
 
 - Operator, 2026-12-19, the recipe for every video from now on: an original story (any idea, everyday ones included)

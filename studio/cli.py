@@ -1288,8 +1288,9 @@ def cmd_drawn(a: argparse.Namespace) -> int:
     if a.doc:
         doc = json.loads(Path(a.doc).read_text(encoding="utf-8"))
     else:
+        base = json.loads(Path(a.from_doc).read_text(encoding="utf-8")) if a.from_doc else None
         wr = writer.write(a.idea, runner=writer.runner_with_web(a.model or None), domains=ch.source_domains,
-                          fetch=fetch, log=_log)
+                          fetch=fetch, log=_log, base=base)
         doc = wr["doc"]
         stem = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{doc.get('topic_key') or 'draft'}"
         (docs / f"{stem}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -2067,6 +2068,8 @@ def build_parser() -> argparse.ArgumentParser:
     src = dr.add_mutually_exclusive_group(required=True)
     src.add_argument("--idea", help="the idea, in any words; the writer finds and quotes the facts")
     src.add_argument("--doc", help="a written film document (docs/drawn-films.md) to build as it is")
+    dr.add_argument("--from-doc", help="with --idea: start from this film document and change only what the idea asks "
+                    "(a shorter cut, another ending); its facts and quotes carry over")
     dr.add_argument("--write-only", action="store_true", help="write and check the document, make no film")
     dr.add_argument("--model", default="claude-opus-5-5", help="the writer's model ('' = the CLI's default)")
     dr.add_argument("--workers", type=int, default=8, help="processes drawing frames")

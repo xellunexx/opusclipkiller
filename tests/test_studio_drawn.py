@@ -161,6 +161,26 @@ class TextureCache(unittest.TestCase):
             self.assertEqual(sorted(x.name for x in Path(d).iterdir()), ["inv-x.npy"])
 
 
+class WriterFromDoc(unittest.TestCase):
+    def test_a_cut_starts_from_the_given_document(self):
+        seen = []
+
+        class Runner:
+            def complete_json(self, prompt, *, system="", timeout_sec=0):
+                seen.append(prompt)
+                return copy.deepcopy(BENCH)
+
+        res = writer.write("cut it to 41 seconds", runner=Runner(), domains={"nasa.gov": "NASA"}, fetch=None,
+                           log=lambda m: None, base=BENCH)
+        self.assertTrue(res["ok"], res.get("problems"))
+        self.assertIn("START FROM THIS DOCUMENT", seen[0])
+        self.assertIn(BENCH["narration"][0], seen[0])
+        plain = []
+        writer.write("x", runner=type("R", (), {"complete_json": lambda s, p, **k: plain.append(p) or copy.deepcopy(BENCH)})(),
+                     domains={}, fetch=None, log=lambda m: None)
+        self.assertNotIn("START FROM THIS DOCUMENT", plain[0])
+
+
 class Writer(unittest.TestCase):
     def test_problems_go_back_until_the_document_passes(self):
         bad = copy.deepcopy(BENCH)
