@@ -1373,7 +1373,7 @@ def cmd_telemetry(a: argparse.Namespace) -> int:
     from .telemetry import pull_channel_telemetry
 
     ledger = Ledger()
-    if a.studio_stayed or a.push_check:  # read the ledger only; nothing is pulled from YouTube
+    if a.studio_stayed or a.push_check or a.rewards:  # read the ledger only; nothing is pulled from YouTube
         name = a.channel or "mode_b"
         out: dict = {"ok": True}
         try:
@@ -1383,6 +1383,9 @@ def cmd_telemetry(a: argparse.Namespace) -> int:
             return _out({"ok": False, "error": str(e)})
         if a.push_check:
             out["push_check"] = push_check.check(ledger, name, threshold=a.threshold)
+        if a.rewards:
+            from .drawn import rewards
+            out["rewards"] = rewards.for_channel(ledger, name)
         return _out(out)
     names = [a.channel] if a.channel else list(load_channels())
     out = {"ok": True, "channels": {}}
@@ -2121,6 +2124,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="no pull: does YouTube push the videos at or above --threshold stayed %% (Studio's if typed, "
                          "else the API proxy)? pushed = views >= 1.5x the channel's usual ceiling")
     tl.add_argument("--threshold", type=float, default=70.0, help="stayed %% that splits the push check (default 70)")
+    tl.add_argument("--rewards", action="store_true",
+                    help="no pull: each uploaded film's reward map read against its retention curve (slope 3 s "
+                         "before and after every payoff; H1-H3). The curve comes from a pull with --retention")
     tl.add_argument("--studio-stayed", nargs=2, metavar=("VIDEO_ID", "PCT"),
                     help="no pull: store the 'Stayed to watch' %% YouTube Studio shows for a video")
     tl.set_defaults(fn=cmd_telemetry)

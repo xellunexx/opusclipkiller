@@ -110,6 +110,70 @@
   ]
  },
  "thumb_at": "scariest of all",
+ "rewards": [
+  {
+   "kind": "open",
+   "id": "weapon",
+   "at": "could stop an alien invasion",
+   "size": 3
+  },
+  {
+   "kind": "quick",
+   "at": "Lose your hat there",
+   "size": 1
+  },
+  {
+   "kind": "quick",
+   "at": "a chance of windows",
+   "size": 1
+  },
+  {
+   "kind": "quick",
+   "at": "a very firm massage",
+   "size": 1
+  },
+  {
+   "kind": "quick",
+   "at": "That's its whole year",
+   "size": 2
+  },
+  {
+   "kind": "quick",
+   "at": "birthday cake at every",
+   "size": 1
+  },
+  {
+   "kind": "quick",
+   "at": "the floor is lava",
+   "size": 1
+  },
+  {
+   "kind": "quick",
+   "at": "Standing up counts",
+   "size": 2
+  },
+  {
+   "kind": "deny",
+   "at": "I won't make the",
+   "size": 2
+  },
+  {
+   "kind": "twist",
+   "at": "None of them has",
+   "size": 3
+  },
+  {
+   "kind": "pay",
+   "closes": "weapon",
+   "at": "That's your weapon",
+   "size": 3
+  },
+  {
+   "kind": "quick",
+   "at": "Send the guy at",
+   "size": 2
+  }
+ ],
  "film": {
   "format": "short_9x16",
   "ask": {

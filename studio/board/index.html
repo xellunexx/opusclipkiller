@@ -124,6 +124,7 @@ a{color:var(--blue)}
 <div id="stiles" class="row" style="gap:10px;margin:10px 0"></div>
 <div id="snext"></div>
 <div id="spush"></div>
+<div id="srew"></div>
 <div class="card" style="margin-top:10px"><div class="small mute" title="При всяко дърпане: сборът от последното известно число гледания на всяко видео.">Гледания на целия канал във времето</div><div id="stotal"></div></div>
 <div class="card" style="margin-top:10px;overflow-x:auto"><div class="row small" style="align-items:center">Подреди:
 <select id="ssort" title="Как да се подредят видеата." onchange="ssort=this.value;drawStats()"><option value="date">най-новите</option><option value="views">гледания</option><option value="score">оценка</option><option value="stayed">останали %</option><option value="avp">изгледано %</option></select></div>
@@ -512,7 +513,7 @@ function drawStats(){if(!SX)return;const b=SX.baseline||{},vs=SX.videos||[],na=S
  g('snext').innerHTML=`<div class="card"><div class="small mute">За следващия сценарий (от спадовете и реакциите на зрителите)</div>${(SX.directives||[]).map(x=>{const m=/^\[([A-Z0-9_]+)\]\s*(.*)$/.exec(x)||[0,'',x];
   return `<div class="small" style="margin:4px 0"><span class="chip" title="${esc(m[1])}">${esc((DIAG[m[1]]||[m[1]||'указание'])[0])}</span>${esc(m[2])}</div>`}).join('')||'<div class="small mute">Няма указания: видеата са около средното или данните са малко.</div>'}
   ${na.recommended_arm?`<div class="small" style="margin-top:6px" title="Опитът с дължините: коя дължина да е следващото видео.">Следваща дължина: <b>${esc(LENARM[na.recommended_arm]||na.recommended_arm)}</b> (${(na.duration_range_sec||[]).join('–')} s) · оценени видеа: ${na.settled_count??0} · ${na.winning_arm?'печели '+esc(LENARM[na.winning_arm]||na.winning_arm):'още няма победител'}</div>`:''}</div>`;
- drawPush();
+ drawPush();drawRewards();
  lineChart('stotal',SX.totals||[]);
  const key={date:v=>v.uploaded_at||v.pulled_at||'',views:v=>v.views_data||0,score:v=>v.score??-1,stayed:v=>v.stayed_rate_pct??-1,avp:v=>v.avp_pct??-1}[ssort];
  const rows=[...vs].sort((a,c)=>key(a)<key(c)?1:key(a)>key(c)?-1:0);
@@ -535,6 +536,19 @@ function drawPush(){const p=SX.push_check;if(!p){g('spush').innerHTML='';return}
  <td>${v.stayed_pct!=null?v.stayed_pct.toFixed(1)+'%':'—'} <span class="mute small">${v.stayed_source==='studio'?'Studio':v.stayed_source?'API':''}</span></td>
  <td>${v.pushed==null?'<span class="mute" title="Под '+p.min_age_hours+' ч или няма таван.">чака</span>':v.pushed?'да':'не'}</td>
  <td class="t"><input type="number" min="0" max="100" step="0.1" style="width:70px" id="sp-${esc(v.video_id)}" title="Stayed to watch % от YouTube Studio"> <button class="btn" title="Записва числото от Studio за това видео (само в студиото; нищо не отива в YouTube)." onclick="stayedSave('${esc(v.video_id)}')">Запиши</button></td></tr>`).join('')}</tbody></table></div>`}
+function drawRewards(){const rs=SX.rewards||[],t={};(SX.videos||[]).forEach(v=>t[v.video_id]=v.title);
+ if(!rs.length){g('srew').innerHTML='<div class="card small mute" style="margin-top:10px" title="Картата на наградите се пише от сценаристите преди рисуването и се пази с рендера.">Карта на наградите: още няма качен филм с карта.</div>';return}
+ const KIND={open:'голям въпрос',tease:'закачка',pay:'изплащане',quick:'бърза награда',twist:'обрат',deny:'отказана награда'};
+ const DIR={supported:['подкрепя','ok'],not_supported:['не подкрепя','bad'],no_contrast:['няма с какво да се сравни','mute']};
+ const sl=x=>x==null?'—':(x*100).toFixed(2);
+ const hyp=(lbl,tip,h)=>{const d=DIR[h.direction]||[h.direction,''];return `<div class="small" title="${tip}">${lbl}: <span class="${d[1]}">${d[0]}</span></div>`};
+ g('srew').innerHTML=rs.map(r=>`<div class="card" style="margin-top:10px"><div class="small mute" title="Наклон = промяна в дела на гледащите за секунда (в пунктове), 3 s преди и 3 s след всяко събитие. Един филм дава посока, не доказателство.">Карта на наградите: ${esc(t[r.video_id]||r.video_id)}</div>
+ ${r.status!=='ok'?'<div class="small mute">Кривата на задържане още я няма: дърпай с „задържане“ (идва 1–2 дни след качването).</div>':
+ hyp('H1 закачка държи','Докато има отворена закачка, кривата пада по-бавно, отколкото без отворен въпрос.',r.h1)+hyp('H2 изплащане без закачка изпуска','Веднага след изплащане, което не оставя отворена закачка, кривата пада по-рязко.',r.h2)+hyp('H3 закъсняла награда държи повече','Изплащане на отворен въпрос задържа по-добре от бърза награда.',r.h3)}
+ ${(r.advice||[]).map(a=>`<div class="small warn" title="Съвет от ритъма на образцовия филм; нищо не се спира.">${esc(a)}</div>`).join('')}
+ <table class="stab" style="margin-top:6px"><thead><tr><th>сек.</th><th class="t">вид</th><th class="t">думи</th><th title="Пункта гледащи в секунда, 3 s преди.">преди</th><th title="Пункта гледащи в секунда, 3 s след.">след</th></tr></thead><tbody>
+ ${(r.events||[]).map(e=>`<tr><td>${e.t!=null?e.t.toFixed(1):'—'}</td><td class="t">${esc(KIND[e.kind]||e.kind)}${e.size?' '+'★'.repeat(e.size):''}</td><td class="t">„${esc(e.at)}“</td><td>${sl(e.slope_before)}</td><td>${sl(e.slope_after)}</td></tr>`).join('')}</tbody></table>
+ <div class="small mute">${esc(r.note||'')}</div></div>`).join('')}
 async function stayedSave(id){const el=document.getElementById('sp-'+id),pct=parseFloat(el.value);if(isNaN(pct))return alert('Въведи число от 0 до 100');
  const r=await fetch('/api/stats/stayed',{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify({video_id:id,pct})});
  const j=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();return}if(!r.ok)return alert(j.error||'грешка');await loadStats()}

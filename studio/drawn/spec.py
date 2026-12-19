@@ -61,6 +61,7 @@ class Item(Strict):
     spin: float = 0.2
     tilt: float = 0.0
     ch: str | None = None
+    flip: bool = False  # emoji: mirrored left to right
     text: str | None = None
     style: Literal["title", "plain", "pill", "stamp", "big"] = "pill"
     bg: RGB | None = None

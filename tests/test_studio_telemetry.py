@@ -352,6 +352,11 @@ class TelemetryTests(unittest.TestCase):
         self.assertAlmostEqual(v["stayed_rate_pct"], 53.6, places=2)
         self.assertEqual(v["shorts_feed_views"], 950)
 
+        # the whole curve stays with the render, for the reward-map analysis (studio/drawn/rewards.py)
+        curve = json.loads((render_dir / "retention_curve.json").read_text(encoding="utf-8"))
+        self.assertEqual([p["elapsedVideoTimeRatio"] for p in curve["points"]], [0.10, 0.11])
+        self.assertEqual(curve["duration"], 40.0)
+
         drops = self.ledger.retention_drops_for("l8LWu_8ww0w")
         self.assertEqual(len(drops), 1)
         self.assertEqual(drops[0]["words_at_drop"], "plasma")

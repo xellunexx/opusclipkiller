@@ -141,7 +141,8 @@ def text(c, s, x, y, size, weight=700, col=(1, 1, 1), a=1.0, align="center", str
     return w
 
 
-def emoji(c, ch, x, y, size, a=1.0, rot=0.0, scale=1.0):
+def emoji(c, ch, x, y, size, a=1.0, rot=0.0, scale=1.0, flip=False, color=None):
+    """`flip` mirrors it left to right; `color` recolours it by brightness (shading kept, hue replaced)."""
     if a <= 0.002 or scale <= 0.01:
         return
     ch = ch.replace("️", "")
@@ -151,9 +152,14 @@ def emoji(c, ch, x, y, size, a=1.0, rot=0.0, scale=1.0):
     c.save()
     c.translate(x, y)
     c.rotate(rot)
-    c.scale(scale, scale)
+    c.scale(-scale if flip else scale, scale)
     p = skia.Paint(AntiAlias=True, Color=skia.ColorWHITE)  # a symbol with no colour glyph is drawn white, not black
     p.setAlphaf(clamp(a))
+    if color is not None:
+        lum = [0.299, 0.587, 0.114]
+        r, g, b = (min(1.0, 1.6 * v) for v in color)  # lift: a mid-grey pixel shows the colour itself
+        p.setColorFilter(skia.ColorFilters.Matrix([*(v * r for v in lum), 0, 0, *(v * g for v in lum), 0, 0,
+                                                   *(v * b for v in lum), 0, 0, 0, 0, 0, 1, 0]))
     c.drawString(ch, -w / 2, size * 0.36, f, p)
     c.restore()
 

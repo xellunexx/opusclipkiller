@@ -2,6 +2,37 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: drawn emoji can be mirrored and recoloured
+
+- An emoji item takes `"flip": true` (mirrored left to right) and `"color": [r, g, b]` (recoloured by brightness, so
+  the glyph keeps its shading). Asked by the operator for the simulation film's ending: a figure in sunglasses holding
+  out a blue pill in a blue hand and a red pill in a red hand, built from 🫴 (one copy flipped), 💊, 🕶️ and 🧥.
+  Tests: `EmojiOptions` (a flip equals the mirror image; a blue tint gives blue > 3× red) and `EmojiSpec`.
+
+## 2026-12-19: the reward map: every payoff written before drawing, read against retention after upload
+
+- Operator's experiment (2026-12-19): within one Short, the useful mechanism is reward prediction error plus the
+  information gap, not a reinforcement schedule (one view per viewer). A drawn film document now carries `rewards`:
+  `open` (the big question, one per film), `tease`, `pay` (`closes` an open or tease), `quick`, `twist`, `deny`, each
+  on a spoken phrase. `studio/drawn/rewards.py`; vocabulary in `docs/drawn-films.md` ("Reward map").
+- The check refuses a gap that never closes inside the film, a pay before its question, an unknown kind or phrase,
+  and a map without exactly one `open`. The writer must write a map (`check(..., require_rewards=True)`); hand-made
+  and older documents may leave it out.
+- After the voice, each event gets its second, and the benchmark's rhythm gives advice (never a refusal): big
+  question by 4 s, answered in the last 15%, no stretch over 11 s without a payoff, no two equal gaps in a row
+  (except a burst under 3 s). The limits come from the benchmark film's own map, measured on its captions: longest
+  gap 10.5 s, and a deliberate burst of three payoffs in 3.9 s. On that map the advice flags one real repeat (7.1 s
+  twice). The map with its seconds is saved with the render as `rewards.json`.
+- A pull with `--retention` now also keeps the whole curve with the render (`retention_curve.json`). `studio
+  telemetry --rewards` and a card on the board's Statistics tab show the slope 3 s before and after each event, and
+  three predictions: H1, the curve falls slower while a tease is open; H2, it falls faster after a pay that leaves no
+  tease open; H3, a pay holds better than a quick payoff. One film gives a direction, not proof.
+- `hostile_worlds.json` (the benchmark the writer reads) now carries its own map. Run end to end on a real curve
+  (CECqHYTix-A, 100 points): it gave slopes for all 12 events, and H1/H2 reported "no contrast" because that map has
+  no tease. Those numbers belong to another film, so this was only a pipeline check. The benchmark Short
+  (6dp5MkIsI2U) and Planck have no curve from YouTube yet (not measured).
+- Tests: `tests/test_studio_rewards.py` (12), plus the curve file in the telemetry retention test.
+
 ## 2026-12-19: a chrome-looking wrapper no longer drops the page's main text
 
 - arXiv wraps every abstract page in `<div class="flex-wrap-footer">`; the extractor read "footer" as page chrome and

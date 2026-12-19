@@ -771,6 +771,10 @@ def pull_channel_telemetry(
         if include_retention and vid in per_video_curves:
             rdir = (render_meta.get(vid) or {}).get("render_dir")
             dur_f = float(dur_sec) if dur_sec else None
+            if rdir is not None and Path(rdir).is_dir():  # the whole curve stays with the render (drawn/rewards.py)
+                (Path(rdir) / "retention_curve.json").write_text(json.dumps(
+                    {"video_id": vid, "pulled_at": pulled_at, "duration": dur_f, "points": per_video_curves[vid]}),
+                    encoding="utf-8")
             mapped_drops = map_retention_drops(rdir, dur_f, per_video_curves[vid])
             mapped_spikes = extract_retention_spikes(rdir, dur_f, per_video_curves[vid])
             total_drops += ledger.record_retention_drops(vid, pulled_at, mapped_drops)

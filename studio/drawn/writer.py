@@ -43,7 +43,12 @@ RULES = """WRITE ONE FILM DOCUMENT. Reply with the JSON object only.
 - Pictures: every gag is a picture that appears or moves on the word that lands it. Use the kinds in the vocabulary.
   Leave room: at most about five items on screen at once. Big things in the middle, captions sit at y≈1500 in 9:16.
 - `surfaces.title` is 10-100 characters, with an emoji, and promises the payoff without giving it away.
-- `surfaces.ask` and `film.ask.text`: one question viewers want to answer in the comments."""
+- `surfaces.ask` and `film.ask.text`: one question viewers want to answer in the comments.
+- `rewards`: the film's reward map, written before it is drawn (the vocabulary's "Reward map"). Exactly one `open`
+  (the big question, in the first seconds), answered by a `pay` near the end; one or two `tease`s the film
+  promises to answer later and pays at unpredictable points; `quick` payoffs between them every 3-10 s, never two
+  equal gaps in a row, sizes rising toward the end; a `twist`; at most one `deny`. Every gap opened closes inside
+  this film: no "part 2" cliffhanger, no answer held back for another video."""
 
 
 def runner_with_web(model: str | None = "claude-opus-5-5"):
@@ -112,7 +117,7 @@ def write(idea: str, *, runner, domains: dict[str, str], fetch: Callable | None,
         log(f"writer: round {n}/{rounds}")
         doc = runner.complete_json(prompt, system=system, timeout_sec=1200.0)
         doc.setdefault("idea", idea.strip())
-        problems = check(doc, fetch)
+        problems = check(doc, fetch, require_rewards=True)
         history.append({"problems": problems})
         if not problems:
             return {"ok": True, "doc": doc, "rounds": history}

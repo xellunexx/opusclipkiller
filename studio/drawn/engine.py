@@ -126,7 +126,8 @@ def k_body(f, cue, x, y, s, rot, a):
 
 
 def k_emoji(f, cue, x, y, s, rot, a):
-    emoji(f.c, cue.item.ch, x, y, cue.item.size or 200, a=a, rot=rot, scale=s)
+    it = cue.item
+    emoji(f.c, it.ch, x, y, it.size or 200, a=a, rot=rot, scale=s, flip=it.flip, color=it.color)
 
 
 def k_text(f, cue, x, y, s, rot, a):

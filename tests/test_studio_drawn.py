@@ -118,6 +118,7 @@ class Captions(unittest.TestCase):
         doc["narration"] = [quote]
         doc["film"]["scenes"] = [{"at": "It is", "items": []}]
         doc["thumb_at"] = "It is"
+        doc.pop("rewards")  # the benchmark's map is for its own narration
         doc["facts"] = [{"id": "q", "url": "https://science.nasa.gov/x", "quote": quote}]
         doc["claims"] = [{"says": "4 billion", "fact": "q"}]
         page = sources.Page("u", "u", "sha", "2026-12-19T00:00:00+00:00", sources.extract_blocks(quote, "text/plain"))
@@ -326,3 +327,38 @@ class Recipe(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmojiOptions(unittest.TestCase):
+    """`flip` mirrors an emoji (a left hand from a right one); `color` recolours it, keeping its shading."""
+
+    def _draw(self, **kw):
+        import numpy as np
+        import skia
+
+        from studio.drawn.kit import emoji
+        surf = skia.Surface(400, 400)
+        c = surf.getCanvas()
+        c.clear(skia.ColorBLACK)
+        emoji(c, "🫴", 200, 200, 300, **kw)
+        return np.asarray(surf.makeImageSnapshot().toarray(), dtype=float)[..., :3]  # BGRA -> first three
+
+    def test_flip_mirrors_the_glyph(self):
+        import numpy as np
+        plain, flipped = self._draw(), self._draw(flip=True)
+        self.assertGreater(np.abs(plain - plain[:, ::-1]).mean(), 5)        # the hand is not symmetric
+        self.assertLess(np.abs(flipped - plain[:, ::-1]).mean(), 2)        # flipped = the mirror image
+
+    def test_color_tints_by_brightness(self):
+        ink = self._draw(color=(0.1, 0.3, 0.95))
+        lit = ink.sum(axis=2) > 30
+        self.assertGreater(lit.sum(), 1000)
+        b, r = ink[..., 0][lit].mean(), ink[..., 2][lit].mean()   # skia snapshot is BGRA
+        self.assertGreater(b, 3 * r)
+
+
+class EmojiSpec(unittest.TestCase):
+    def test_an_emoji_item_takes_flip(self):
+        film = load({"format": "short_9x16", "scenes": [{"at": 0, "items": [
+            {"kind": "emoji", "ch": "🫴", "flip": True, "color": [0.9, 0.1, 0.1]}]}]})
+        self.assertTrue(film.scenes[0].items[0].flip)

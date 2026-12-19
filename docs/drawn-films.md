@@ -78,3 +78,22 @@ shows for its last `sec` seconds.
 
 `studio/drawn/examples/hostile_worlds.json` is the benchmark film ("Why Aliens Should Fear Earth 🦠") written as a
 document. Use it as a model of craft, not of topic.
+
+## Reward map
+
+`rewards` lists the film's payoffs, written before it is drawn. Each event is
+`{"kind", "at": "a spoken phrase", "size": 1-3}`. The kinds:
+
+- `open` is the film's big question, asked in its first 4 seconds. There is exactly one, with an `id`.
+- `tease` is a smaller question the film promises to answer later. It has an `id`.
+- `pay` answers an `open` or a `tease` and names it in `closes`.
+- `quick` is a payoff that needs no setup: a joke, or a fact that lands at once.
+- `twist` turns the story against what it built.
+- `deny` withholds an expected payoff and hands it to the viewer ("the comments will").
+
+The check refuses a map whose gaps are not all closed inside the same film, and a `pay` that comes before the
+question it answers. There are no "part 2" cliffhangers. After the voice is made, every event gets its second. The
+rhythm of the benchmark gives advice, never a refusal: ask the big question by 4 s, answer it in the last 15%, keep
+payoffs 3-10 s apart, and never put two equal gaps in a row. The map and its seconds are saved with the render as
+`rewards.json`. After a pull with `--retention`, `studio telemetry --rewards` and the board's Statistics tab read
+the retention curve 3 s before and 3 s after each event. One film shows a direction, not proof.

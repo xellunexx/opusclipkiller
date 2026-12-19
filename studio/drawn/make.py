@@ -36,13 +36,19 @@ def _said(phrase: str, words: list[str]) -> bool:
     return bool(want) and any(words[i:i + len(want)] == want for i in range(len(words) - len(want) + 1))
 
 
-def check(doc: dict, fetch: Callable[[str], object] | None) -> list[str]:
+def check(doc: dict, fetch: Callable[[str], object] | None, *, require_rewards: bool = False) -> list[str]:
     """Everything that can be known before the voice is made: the film parses, every cue is a phrase of the
-    narration, the surfaces are there, and (with `fetch`) every number spoken or drawn is proven by a quote."""
+    narration, the surfaces are there, the reward map closes every gap it opens, and (with `fetch`) every number
+    spoken or drawn is proven by a quote. The writer's documents must carry a reward map; older ones may not."""
+    from . import rewards
     problems: list[str] = []
     narration = doc.get("narration") or []
     if not narration or not all(isinstance(b, str) and b.strip() for b in narration):
         problems.append("NARRATION: a list of spoken beats is required")
+    if doc.get("rewards") is not None:
+        problems += rewards.check(doc["rewards"], [b for b in narration if isinstance(b, str)])
+    elif require_rewards:
+        problems.append("REWARDS_MISSING: the film's reward map (`rewards`) is required")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,80}", str(doc.get("topic_key") or "")):
         problems.append("TOPIC_KEY: lowercase letters, digits and dashes, 3-81 characters")
     surf = doc.get("surfaces") or {}
@@ -150,6 +156,13 @@ def build(doc: dict, work: Path, *, ch, ch_name: str, ledger, renders_dir: Path,
         ledger, ch_name, video=film, source=work, claims_doc={"facts": doc["facts"], "claims": doc["claims"]},
         surfaces=doc["surfaces"], topic_key=doc["topic_key"], renders_dir=renders_dir, fetch=fetch, thumb_at=thumb_t,
         profile=PROFILE[comp.film.format], engine={"subs": subs, "labels": comp.texts()})
+    if doc.get("rewards") is not None:  # the map at the voice's seconds, kept with the render for the analysis
+        from . import rewards
+        tl = rewards.timeline(doc["rewards"], words, duration=round(comp.clock.end + comp.film.end_pad, 2))
+        (Path(res["folder"]) / "rewards.json").write_text(json.dumps(tl, ensure_ascii=False, indent=1), encoding="utf-8")
+        res["reward_advice"] = tl["advice"]
+        for a in tl["advice"]:
+            log(f"rewards: {a}")
     res["music"] = {"id": track.id, "license": track.license} if track else None
     res["size"] = FORMATS[comp.film.format]
     return res

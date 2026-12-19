@@ -301,6 +301,7 @@ class Board:
         (experiments.channel_report), the views over every pull, the deepest retention drops with the words and shot
         on screen, and where the views came from."""
         from . import experiments, telemetry
+        from .drawn import rewards
 
         diag = telemetry.diagnose_channel(self.ch_name, self.ledger, limit=500)
         rep = experiments.channel_report(self.ledger, self.ch_name)
@@ -361,7 +362,8 @@ class Board:
                 "pulls": len(totals), "baseline": diag.get("baseline"),
                 "directives": diag.get("next_script_directives") or [], "next_arm": rep.get("next_arm"),
                 "totals": sorted(totals.items()), "videos": videos,
-                "push_check": push_check.check(self.ledger, self.ch_name)}
+                "push_check": push_check.check(self.ledger, self.ch_name),
+                "rewards": rewards.for_channel(self.ledger, self.ch_name)}
 
     def stayed_post(self, body: dict) -> tuple[int, dict]:
         """The operator's Studio "Stayed to watch" % for one video (push_check)."""
