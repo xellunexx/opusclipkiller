@@ -163,7 +163,8 @@ class _Blocks(HTMLParser):
             self._flush()
 
 
-SENT_SPLIT = re.compile(r"[.!?][\"'”’)\]]*(?=\s+[\"'“‘(\[]?[A-Z0-9])")
+# a citation marker after the stop belongs to the sentence it closes: "textbooks.[14] In short" (ar5iv, Wikipedia)
+SENT_SPLIT = re.compile(r"[.!?][\"'”’)\]]*(?:\[\d+(?:\s*[,–-]\s*\d+)*\])*(?=\s+[\"'“‘(\[]?[A-Z0-9])")
 
 
 def split_sentences(text: str) -> list[str]:

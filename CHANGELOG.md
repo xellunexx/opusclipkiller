@@ -2,6 +2,15 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: a citation marker after a full stop ends the sentence
+
+- `sources.split_sentences` did not split "textbooks.[14] In short, when the apparatus/observer acquires…"
+  (ar5iv 1606.09442), so a true whole sentence of an academic page could never match a quote. The second simulation
+  Short run failed on exactly that quote after three rounds. A marker like `[14]`, `[2, 3]` or `[4–6]` right after
+  `.!?` now stays with the sentence it closes. Quotes verified before still match (1-3 sentences are joined with a
+  space either way). Test: `test_a_citation_marker_after_the_full_stop_ends_the_sentence`; measured on the real
+  page: the quote is found.
+
 ## 2026-12-19: a page the fetcher cannot read is no longer reported as a missing quote
 
 - pmc.ncbi.nlm.nih.gov now answers scripted requests with a reCAPTCHA page. The fetcher stored it, found no prose,

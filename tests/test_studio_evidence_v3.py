@@ -459,6 +459,18 @@ class Sources(unittest.TestCase):
         self.assertTrue(any(p.startswith("SOURCE_NO_TEXT:") for p in probs), probs)
         self.assertFalse(any(p.startswith("QUOTE_NOT_ON_PAGE:") for p in probs))
 
+    def test_a_citation_marker_after_the_full_stop_ends_the_sentence(self):
+        # ar5iv 1606.09442 (2026-12-19): "...textbooks.[14] In short, when the apparatus/observer acquires ..."
+        text = ("Treatments can be found in textbooks.[14] In short, when the observer acquires information the "
+                "pattern disappears. Others agree.[2, 3] Yes. See refs.[4–6] The end.")
+        self.assertEqual(sources.split_sentences(text),
+                         ["Treatments can be found in textbooks.[14]",
+                          "In short, when the observer acquires information the pattern disappears.",
+                          "Others agree.[2, 3]", "Yes.", "See refs.[4–6]", "The end."])
+        blocks = sources.extract_blocks(text, "text/plain")
+        self.assertIsNotNone(sources.find_quote(
+            blocks, "In short, when the observer acquires information the pattern disappears."))
+
     def test_big_page_is_linear(self):
         para = "The corona is hot, and it stays hot. " * 40
         raw = page_html([para] * 140)  # ~200 KB
