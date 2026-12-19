@@ -118,6 +118,7 @@ HINTS = {
     "SERIES_NOT_IN_TABLE": "use a series listed in channels.yaml (studio series --id prints the row)",
     "SERIES_NOUN_MISSING": "name the product in the same sentence (one of the series' nouns)",
     "SERIES_NOUN_OTHER": "another product's noun is in the same clause; split the sentence",
+    "SOURCE_NO_TEXT": "the page gave no readable text (a bot check or a script-only page); cite another copy of the source",
     "QUOTE_NOT_ON_PAGE": "copy 1-3 whole sentences of one paragraph exactly as `studio source` prints them",
     "SPAN_NOT_IN_QUOTE": "the clause must be copied exactly from the fact's quote",
     "PARAPHRASE_NUMBER_NOT_IN_QUOTE": "a paraphrase may only say numbers its fact's page quote says; quote it instead",
@@ -747,6 +748,9 @@ def expand(script, channel, *, series: dict[str, list[tuple[str, float]]], serie
             if fup:
                 probs += fup
                 continue
+        if not page.blocks:  # a bot wall or a script-only page: the quote cannot be judged, the URL must change
+            probs.append(problem("SOURCE_NO_TEXT", f"fact[{f.id}]", url))
+            continue
         pq = find_quote(page.blocks, f.quote)
         if pq is None:
             probs.append(problem("QUOTE_NOT_ON_PAGE", f"fact[{f.id}]", f.quote[:60]))

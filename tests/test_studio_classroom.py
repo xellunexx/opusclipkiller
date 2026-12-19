@@ -89,6 +89,15 @@ class Verify(unittest.TestCase):
         ev = classroom.verify(doc(facts=facts), fetch)
         self.assertIn("QUOTE_NOT_ON_PAGE:earth", " ".join(ev["problems"]))
 
+    def test_a_page_with_no_prose_is_unreadable_not_a_missing_quote(self):
+        # pmc.ncbi.nlm.nih.gov served a reCAPTCHA page (2026-12-19): no prose, so the quote cannot be judged at all
+        wall = lambda url: sources.Page(url, url, "sha", "2026-12-19T00:00:00+00:00",
+                                        sources.extract_blocks("<html><script>x()</script></html>", "text/html"))
+        probs = " ".join(classroom.verify(doc(), wall)["problems"])
+        self.assertIn("PAGE_UNREADABLE:earth", probs)
+        self.assertIn("another copy", probs)
+        self.assertNotIn("QUOTE_NOT_ON_PAGE", probs)
+
     def test_an_exemption_needs_a_reason(self):
         claims = CLAIMS[:3] + [{"says": "two", "exempt": " "}]
         self.assertFalse(classroom.verify(doc(claims=claims), fetch)["ok"])

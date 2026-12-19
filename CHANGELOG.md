@@ -2,6 +2,15 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: a page the fetcher cannot read is no longer reported as a missing quote
+
+- pmc.ncbi.nlm.nih.gov now answers scripted requests with a reCAPTCHA page. The fetcher stored it, found no prose,
+  and both quote checks (`classroom.verify` for drawn films, `evidence.verify` for v3 Shorts) said
+  `QUOTE_NOT_ON_PAGE`. The writer then rewrote or cut true quotes for three rounds: the simulation Short lost half
+  its beats and still failed on one PMC quote. A page with no prose blocks now gives `PAGE_UNREADABLE` /
+  `SOURCE_NO_TEXT` with the fix "cite another copy of the same source". Nothing gets past a CAPTCHA; the writer
+  is told to pick another URL. Tests in `test_studio_classroom.py` and `test_studio_evidence_v3.py`.
+
 ## 2026-12-19: push check: does YouTube push the videos where ≥70% stay to watch?
 
 - **`studio/push_check.py`** (operator: "следи за наклонност на алгоритъма да бута видеа с над 70% retention"):

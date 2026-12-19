@@ -99,6 +99,11 @@ def verify(doc: dict, fetch: Callable[[str], sources.Page]) -> dict:
         rec = {"id": f["id"], "url": f["url"], "quote": f["quote"], "verified": False}
         try:
             page = fetch(f["url"])
+            if not page.blocks:  # a bot wall or a script-only page: the quote cannot be judged, the URL must change
+                problems.append(f"PAGE_UNREADABLE:{f['id']}: {f['url']} gave no readable text (a bot check or a "
+                                f"script-only page); cite another copy of the same source (arXiv, the publisher, the author)")
+                facts[f["id"]] = rec
+                continue
             found = sources.find_quote(page.blocks, f["quote"])
             rec.update(final_url=page.final_url, page_sha256=page.body_sha256, verified=found is not None)
             if found is None:

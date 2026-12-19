@@ -8,6 +8,7 @@ golden script and asserts the specific refusal code; each must-pass case asserts
 from __future__ import annotations
 
 import copy
+import dataclasses
 import hashlib
 import html
 import json
@@ -450,6 +451,13 @@ class Sources(unittest.TestCase):
     def test_unfetched_page_refused(self):
         pages = {u: p for u, p in PAGES.items() if u != ERS}
         self.assertTrue(any(p.startswith("SOURCE_NOT_FETCHED:") for p in run(EGGS, pages=pages)[1]))
+
+    def test_a_page_with_no_prose_is_unreadable_not_a_missing_quote(self):
+        pages = dict(PAGES)
+        pages[ERS] = dataclasses.replace(PAGES[ERS], blocks=[])  # a bot wall served instead of the article
+        probs = run(EGGS, pages=pages)[1]
+        self.assertTrue(any(p.startswith("SOURCE_NO_TEXT:") for p in probs), probs)
+        self.assertFalse(any(p.startswith("QUOTE_NOT_ON_PAGE:") for p in probs))
 
     def test_big_page_is_linear(self):
         para = "The corona is hot, and it stays hot. " * 40
