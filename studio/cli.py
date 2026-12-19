@@ -1369,9 +1369,21 @@ def cmd_sync(a: argparse.Namespace) -> int:
 
 
 def cmd_telemetry(a: argparse.Namespace) -> int:
+    from . import push_check
     from .telemetry import pull_channel_telemetry
 
     ledger = Ledger()
+    if a.studio_stayed or a.push_check:  # read the ledger only; nothing is pulled from YouTube
+        name = a.channel or "mode_b"
+        out: dict = {"ok": True}
+        try:
+            if a.studio_stayed:
+                out["entered"] = push_check.enter(ledger, name, a.studio_stayed[0], a.studio_stayed[1])
+        except push_check.Refused as e:
+            return _out({"ok": False, "error": str(e)})
+        if a.push_check:
+            out["push_check"] = push_check.check(ledger, name, threshold=a.threshold)
+        return _out(out)
     names = [a.channel] if a.channel else list(load_channels())
     out = {"ok": True, "channels": {}}
     for name in names:
@@ -2105,6 +2117,12 @@ def build_parser() -> argparse.ArgumentParser:
     tl = sub.add_parser("telemetry", help="pull read-only YouTube Data v3 + Analytics v2 telemetry into ledger")
     tl.add_argument("--channel")
     tl.add_argument("--retention", action="store_true", help="also pull retention curves and map drops to words/shots")
+    tl.add_argument("--push-check", action="store_true",
+                    help="no pull: does YouTube push the videos at or above --threshold stayed %% (Studio's if typed, "
+                         "else the API proxy)? pushed = views >= 1.5x the channel's usual ceiling")
+    tl.add_argument("--threshold", type=float, default=70.0, help="stayed %% that splits the push check (default 70)")
+    tl.add_argument("--studio-stayed", nargs=2, metavar=("VIDEO_ID", "PCT"),
+                    help="no pull: store the 'Stayed to watch' %% YouTube Studio shows for a video")
     tl.set_defaults(fn=cmd_telemetry)
     rp = sub.add_parser("report", help="closed-loop Supremacy Score report, next arm and compilation readiness")
     rp.add_argument("--channel")

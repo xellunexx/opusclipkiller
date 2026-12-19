@@ -17,7 +17,7 @@ from urllib.parse import unquote, urlsplit
 
 from datetime import datetime, timedelta, timezone
 
-from . import ask_studio, contest, ending, hound, hound_store, proc
+from . import ask_studio, contest, ending, hound, hound_store, proc, push_check
 from .config import DATA, channel
 from .ledger import Ledger
 
@@ -360,7 +360,15 @@ class Board:
         return {"channel": self.ch_name, "pulled_at": snaps[-1]["pulled_at"] if snaps else None,
                 "pulls": len(totals), "baseline": diag.get("baseline"),
                 "directives": diag.get("next_script_directives") or [], "next_arm": rep.get("next_arm"),
-                "totals": sorted(totals.items()), "videos": videos}
+                "totals": sorted(totals.items()), "videos": videos,
+                "push_check": push_check.check(self.ledger, self.ch_name)}
+
+    def stayed_post(self, body: dict) -> tuple[int, dict]:
+        """The operator's Studio "Stayed to watch" % for one video (push_check)."""
+        try:
+            return 200, push_check.enter(self.ledger, self.ch_name, str(body.get("video_id") or ""), body.get("pct"))
+        except push_check.Refused as e:
+            return 400, {"error": str(e)}
 
     # ---- stopping --------------------------------------------------------------------------------
     def _can_retry(self, slot: str) -> bool:
@@ -747,6 +755,8 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(200, board.start("verify"))
             if parts == ["api", "stats", "pull"]:
                 return self._json(200, board.start("telemetry"))
+            if parts == ["api", "stats", "stayed"]:
+                return self._json(*board.stayed_post(body))
             if parts[:3] == ["api", "askstudio", "note"] and len(parts) <= 5:
                 return self._json(*board.askstudio_post(parts[3:], body))
             return self._json(404, {"error": "not found"})

@@ -2,6 +2,26 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: push check: does YouTube push the videos where ≥70% stay to watch?
+
+- **`studio/push_check.py`** (operator: "следи за наклонност на алгоритъма да бута видеа с над 70% retention"):
+  every public video at least 24 h old, with its stayed %, views and pushed yes/no; pushed = views ≥ 1.5× the
+  channel's usual ceiling (75th percentile of the settled videos; no ceiling from fewer than 3). The push rate at or
+  above vs below the threshold is counted apart for each source, because the two scales differ.
+- **Stayed % source:** YouTube Studio's "Stayed to watch" is not in the API, so the operator types it per video
+  (new table `studio_stayed`, a later entry replaces it). Where none is typed, the API proxy (engaged views ÷ views)
+  stands in, labelled: it runs lower than Studio's number, arrives ~2 days late and includes the push audience.
+- **Board, Statistics tab:** a card with the check and a "Studio %" field + "Запиши" per video
+  (`POST /api/stats/stayed`, token-checked; nothing goes to YouTube). `/api/stats` carries `push_check`.
+- **CLI:** `studio telemetry --push-check [--threshold 70]` and `--studio-stayed VIDEO_ID PCT` (ledger only, no pull).
+- **Every telemetry pull refreshes `channel_archive`** (title, privacy, publish time): the archive was last synced
+  2026-12-16, so newer videos had no publish time to age them by. Videos with no archive row (deleted before a
+  refresh) are left out of the check.
+- Known limit: `publishedAt` is the upload time for a video uploaded private and made public later (giant star:
+  API 00:33 UTC, public ~04:00 UTC), so its age reads a few hours high.
+- Measured on a copy of the live ledger after a fresh pull: ceiling 1,278, pushed from 1,917; 10 settled videos,
+  none pushed yet; the 6 with a proxy are all under 70%. Tests: `tests/test_studio_push_check.py` (6) and a pull test.
+
 ## 2026-12-19: a drawn film can be cut from another one, to a measured length
 
 - **`studio drawn --idea "…" --from-doc PATH`** (`writer.write(..., base=doc)`): the writer starts from an existing

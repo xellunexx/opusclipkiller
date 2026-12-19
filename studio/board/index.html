@@ -123,6 +123,7 @@ a{color:var(--blue)}
 <button class="btn" title="Дърпа наново гледанията, задържането и източниците на всички видеа от YouTube (само четене; Data API и Analytics API). Отнема до минута." onclick="act('/api/stats/pull',{})">Дърпай сега</button></div>
 <div id="stiles" class="row" style="gap:10px;margin:10px 0"></div>
 <div id="snext"></div>
+<div id="spush"></div>
 <div class="card" style="margin-top:10px"><div class="small mute" title="При всяко дърпане: сборът от последното известно число гледания на всяко видео.">Гледания на целия канал във времето</div><div id="stotal"></div></div>
 <div class="card" style="margin-top:10px;overflow-x:auto"><div class="row small" style="align-items:center">Подреди:
 <select id="ssort" title="Как да се подредят видеата." onchange="ssort=this.value;drawStats()"><option value="date">най-новите</option><option value="views">гледания</option><option value="score">оценка</option><option value="stayed">останали %</option><option value="avp">изгледано %</option></select></div>
@@ -511,6 +512,7 @@ function drawStats(){if(!SX)return;const b=SX.baseline||{},vs=SX.videos||[],na=S
  g('snext').innerHTML=`<div class="card"><div class="small mute">За следващия сценарий (от спадовете и реакциите на зрителите)</div>${(SX.directives||[]).map(x=>{const m=/^\[([A-Z0-9_]+)\]\s*(.*)$/.exec(x)||[0,'',x];
   return `<div class="small" style="margin:4px 0"><span class="chip" title="${esc(m[1])}">${esc((DIAG[m[1]]||[m[1]||'указание'])[0])}</span>${esc(m[2])}</div>`}).join('')||'<div class="small mute">Няма указания: видеата са около средното или данните са малко.</div>'}
   ${na.recommended_arm?`<div class="small" style="margin-top:6px" title="Опитът с дължините: коя дължина да е следващото видео.">Следваща дължина: <b>${esc(LENARM[na.recommended_arm]||na.recommended_arm)}</b> (${(na.duration_range_sec||[]).join('–')} s) · оценени видеа: ${na.settled_count??0} · ${na.winning_arm?'печели '+esc(LENARM[na.winning_arm]||na.winning_arm):'още няма победител'}</div>`:''}</div>`;
+ drawPush();
  lineChart('stotal',SX.totals||[]);
  const key={date:v=>v.uploaded_at||v.pulled_at||'',views:v=>v.views_data||0,score:v=>v.score??-1,stayed:v=>v.stayed_rate_pct??-1,avp:v=>v.avp_pct??-1}[ssort];
  const rows=[...vs].sort((a,c)=>key(a)<key(c)?1:key(a)>key(c)?-1:0);
@@ -522,6 +524,20 @@ function drawStats(){if(!SX)return;const b=SX.baseline||{},vs=SX.videos||[],na=S
   <td>${num(v.likes)} · ${num(v.comments)} · ${num(v.shares)}</td><td>${num((v.subs_gained||0)-(v.subs_lost||0))}</td><td>${v.score!=null&&v.settled?Math.round(v.score):'<span class="mute" title="Оценката се смята след 72 часа.">—</span>'}</td>
   <td class="t"><span class="${dg[1]}">${esc(dg[0])}</span></td></tr>`}).join('')}</tbody>`;
  drawSDetail()}
+function drawPush(){const p=SX.push_check;if(!p){g('spush').innerHTML='';return}const t={};(SX.videos||[]).forEach(v=>t[v.video_id]=v.title);
+ const rate=b=>b.videos?`${b.pushed} от ${b.videos} (${Math.round(100*b.pushed/b.videos)}%)`:'няма видеа';
+ const src={studio:'Studio (въведено)',api_proxy:'API заместител'};
+ g('spush').innerHTML=`<div class="card" style="margin-top:10px"><div class="small mute" title="Проверка: бута ли YouTube видеата, при които остават поне ${p.threshold}%? Бутнато = гледания поне ${p.factor}× обичайния таван на канала (75-и перцентил на видеата на поне ${p.min_age_hours} ч).">Бута ли YouTube видеата с ≥ ${p.threshold}% останали?</div>
+ <div class="small" style="margin:6px 0">Обичаен таван: <b>${p.ceiling_views!=null?num(p.ceiling_views):'—'}</b> гледания · бутнато от <b>${p.pushed_from_views!=null?num(p.pushed_from_views):'—'}</b> нагоре${p.ceiling_views==null?' (трябват поне 3 видеа на поне '+p.min_age_hours+' ч)':''}</div>
+ ${['studio','api_proxy'].map(s=>`<div class="small" title="${s==='studio'?'Числото „Stayed to watch“ от YouTube Studio, въведено от теб. Най-точно, ако е взето преди бутане (около 5–8 ч).':'Ангажирани гледания ÷ гледания от Analytics API. По-ниско от числото в Studio, идва с около 2 дни закъснение и включва публиката от бутането.'}">${src[s]}: ≥ ${p.threshold}% бутнати ${rate(p.buckets[s].at_or_above)} · под ${p.threshold}% бутнати ${rate(p.buckets[s].below)}</div>`).join('')}
+ <table class="stab" style="margin-top:6px"><thead><tr><th class="t">видео</th><th title="Часове от публикуването.">ч</th><th>гледания</th><th title="Остават да гледат: от Studio (въведено) или API заместител.">остават</th><th title="Гледания поне ${p.factor}× тавана.">бутнато</th><th class="t" title="Въведи числото „Stayed to watch“ от YouTube Studio за това видео. Най-добре около 5–8 ч след публикуване, преди да е бутнато.">Studio %</th></tr></thead><tbody>
+ ${(p.videos||[]).map(v=>`<tr><td class="t">${esc(t[v.video_id]||v.video_id)}</td><td>${v.age_hours!=null?Math.round(v.age_hours):'—'}</td><td>${num(v.views)}</td>
+ <td>${v.stayed_pct!=null?v.stayed_pct.toFixed(1)+'%':'—'} <span class="mute small">${v.stayed_source==='studio'?'Studio':v.stayed_source?'API':''}</span></td>
+ <td>${v.pushed==null?'<span class="mute" title="Под '+p.min_age_hours+' ч или няма таван.">чака</span>':v.pushed?'да':'не'}</td>
+ <td class="t"><input type="number" min="0" max="100" step="0.1" style="width:70px" id="sp-${esc(v.video_id)}" title="Stayed to watch % от YouTube Studio"> <button class="btn" title="Записва числото от Studio за това видео (само в студиото; нищо не отива в YouTube)." onclick="stayedSave('${esc(v.video_id)}')">Запиши</button></td></tr>`).join('')}</tbody></table></div>`}
+async function stayedSave(id){const el=document.getElementById('sp-'+id),pct=parseFloat(el.value);if(isNaN(pct))return alert('Въведи число от 0 до 100');
+ const r=await fetch('/api/stats/stayed',{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify({video_id:id,pct})});
+ const j=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();return}if(!r.ok)return alert(j.error||'грешка');await loadStats()}
 function spick(id){ssel=ssel===id?'':id;drawStats();if(ssel)g('sdetail').scrollIntoView({behavior:'smooth',block:'start'})}
 function drawSDetail(){const v=(SX.videos||[]).find(x=>x.video_id===ssel),el=g('sdetail');if(!v){el.innerHTML='';return}
  const dg=v.diagnosis||{},lab=DIAG[dg.code]||[dg.code||'—',''],tv=Math.max(1,...(v.traffic||[]).map(t=>t.views||0));

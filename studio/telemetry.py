@@ -797,6 +797,12 @@ def pull_channel_telemetry(
             "behavior_diagnosis": diag,
         })
 
+    # the archive is synced rarely; the push check ages videos from its published_at, so every pull refreshes it
+    ledger.upsert_channel_archive_items(name, [
+        {"video_id": vid, "title": (by_id[vid].get("snippet") or {}).get("title"),
+         "privacy_status": (by_id[vid].get("status") or {}).get("privacyStatus"),
+         "published_at": (by_id[vid].get("snippet") or {}).get("publishedAt")} for vid in ordered_ids])
+
     if analytics_status == "OK":
         notes += _fill_first_weeks(name, ledger, yta, {
             vid: (by_id[vid].get("snippet") or {}).get("publishedAt") or "" for vid in ordered_ids},

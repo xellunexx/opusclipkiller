@@ -168,6 +168,17 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(rows[0]["views_data"], 162)
         self.assertIsNone(rows[0]["views_analytics"])
 
+    def test_pull_refreshes_the_archive_publish_time_title_and_privacy(self):
+        # the push check ages videos from channel_archive.published_at; the archive was last synced days earlier
+        from studio import telemetry
+
+        api = FakeChannelAPI([make_data_video("NEWVID", views=900)])
+        an = FakeAnalyticsSvc(lambda kw: {"columnHeaders": [{"name": "video"}, {"name": "views"}], "rows": []})
+        telemetry.pull_channel_telemetry("mode_b", CH, self.ledger, include_retention=False, api=api, analytics_svc=an)
+        row = {r["video_id"]: r for r in self.ledger.list_channel_archive("mode_b")}["NEWVID"]
+        self.assertEqual((row["published_at"], row["title"], row["privacy_status"]),
+                         ("2026-12-12T20:00:00Z", "Video NEWVID", "public"))
+
     def test_scope_missing_403_degrades_cleanly(self):
         from googleapiclient.errors import HttpError
         from studio import telemetry
