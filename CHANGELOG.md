@@ -16,6 +16,12 @@ Free local tools for the YouTube channel. Claude Code learns them from the skill
   (more pauses than the benchmark's 11) ran 78.5 s. Words per second is not a constant, so the length is measured.
   Tests: the loop converges on a measured length and asks for "about 179 words"; a failed rewrite keeps the closest
   good document.
+- **`studio/drawn/render.py` mux:** the voice is padded with silence, so the file ends with the picture. Before, the
+  mix ended on the last word and `-shortest` cut the end pad (the held closing question) off every drawn film:
+  cosmology picture 79.8 s, file 78.5 s. Re-muxed: 79.8 s and 79.8 s, −14.2 LUFS, −1.9 dBTP, QC clean.
+- **`studio/drawn/engine.py` `rest()`:** an emoji comes to rest inside the side margins and below the scene's title.
+  The cosmology film put a coffin emoji over "Star clocks on coffin lids" and a telescope half off the right edge.
+  Animations still enter from off the frame; bodies, glows and lines may still bleed off on purpose. Test included.
 
 ## 2026-12-19: the rig follows the operator's recipe: every film drawn, any idea, no length or count frame
 

@@ -28,12 +28,32 @@ def scene_alpha(sh: Shot, t: float) -> tuple[float, float]:
     return k, gone
 
 
+def title_bottom(f: Frame, sh: Shot) -> float:
+    """Lowest pixel of the scene's title block (heading, and its sub line when there is one); 0 without a title."""
+    ti = sh.scene.title
+    return 0.0 if not ti else f.H * 0.13 + (122 if ti.sub else 50)
+
+
+def rest(f: Frame, sh: Shot, it) -> tuple[float, float]:
+    """Where an item comes to rest. An emoji is a whole prop: it is kept inside the side margins and below the title
+    (the cosmology film put a coffin over 'Star clocks on coffin lids' and a telescope half off the right edge).
+    Bodies, glows and lines may bleed off the frame on purpose, so only emoji are kept in."""
+    hx, hy = HOME.get(it.kind, (0.5, 0.5))
+    x = it.x if it.x is not None else f.W * hx
+    y = it.y if it.y is not None else f.H * hy
+    if it.kind == "emoji":
+        half = (it.size or 200) * 0.55
+        m = 0.02 * f.W
+        x = min(max(x, half + m), f.W - half - m)
+        y = max(y, title_bottom(f, sh) + half)
+    return x, y
+
+
 def place(f: Frame, cue: Cue, base_x: float, base_y: float):
     """(x, y, scale, rot, alpha) of an item, from its enter animation, its motion and its exit."""
     it, t = cue.item, f.t
     W, H = f.W, f.H
-    x = it.x if it.x is not None else base_x
-    y = it.y if it.y is not None else base_y
+    x, y = base_x, base_y  # the resting point, already resolved by rest()
     s, rot, a = 1.0, it.rot, 1.0
     if t < cue.t0 - (0.4 if it.enter in ("fly_left", "fly_right", "fly_up", "drop") else 0.0):
         return None
@@ -375,8 +395,7 @@ def draw_shot(f: Frame, sh: Shot):
             continue
         if free and f.t > cue.t1 + 0.35:
             continue
-        hx, hy = HOME.get(cue.item.kind, (0.5, 0.5))
-        p = place(f, cue, f.W * hx, f.H * hy)
+        p = place(f, cue, *rest(f, sh, cue.item))
         if p is None:
             continue
         x, y, s, rot, a = p

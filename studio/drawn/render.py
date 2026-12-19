@@ -66,10 +66,12 @@ def mux(picture: Path, voice: Path, out: Path, music: Path | None = None, music_
     inputs = ["-i", str(picture), "-i", str(voice)]
     if music:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
-        mix = (f"[2:a]volume={music_db}dB[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,"
+        # the voice is padded with silence so -shortest ends on the picture, not on the last word (without it the
+        # end pad, the held closing question, was cut: cosmology picture 79.8 s, file 78.5 s)
+        mix = (f"[1:a]apad[v];[2:a]volume={music_db}dB[m];[v][m]amix=inputs=2:duration=first:normalize=0,"
                f"loudnorm=I={lufs}:TP=-1.5:LRA=11[a]")
     else:
-        mix = f"[1:a]loudnorm=I={lufs}:TP=-1.5:LRA=11[a]"
+        mix = f"[1:a]apad,loudnorm=I={lufs}:TP=-1.5:LRA=11[a]"
     cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", mix, "-map", "0:v", "-map", "[a]",
            "-c:v", "copy", "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)]

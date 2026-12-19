@@ -80,6 +80,21 @@ class Draw(unittest.TestCase):
         self.assertGreater(float(img[..., :3].std()), 10.0)  # not a blank frame
 
 
+class Layout(unittest.TestCase):
+    def test_an_emoji_rests_inside_the_frame_and_below_the_title(self):
+        """The cosmology film put a coffin over its Egypt title's sub line and a telescope half off the right edge."""
+        from studio.drawn import engine
+        comp = compile_film(load(BENCH["film"]), Clock(spoken(BENCH["narration"])))
+        sh = next(s for s in comp.shots if s.scene.title and s.scene.title.sub)
+        f = type("F", (), {"W": 1080, "H": 1920})()
+        it = type("I", (), {"kind": "emoji", "x": 1075.0, "y": 120.0, "size": 220.0})()
+        x, y = engine.rest(f, sh, it)
+        self.assertLessEqual(x + 220 * 0.5, 1080)
+        self.assertGreaterEqual(y - 220 * 0.5, engine.title_bottom(f, sh))
+        body = type("I", (), {"kind": "body", "x": 1075.0, "y": 120.0, "size": 900.0})()
+        self.assertEqual(engine.rest(f, sh, body), (1075.0, 120.0))  # a planet may bleed off the frame on purpose
+
+
 class Captions(unittest.TestCase):
     def test_a_caption_never_splits_a_number_phrase(self):
         """The writer's coffee film passed its check, then failed import: the caption drew 'That was 13.8' and
