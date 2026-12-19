@@ -2,6 +2,13 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: the writer keeps every film in the space niche
+
+- The writer's recipe said "Space is the topic of roughly one film in five". That misread the operator: "every
+  fifth" was about the hostile-planets topic, not space. The operator, 2026-12-19: the channel stays in the space
+  niche, or it gets no viewer portion. The recipe now says every film is about space, an everyday idea enters only
+  when it is seen at the scale of space, and the hostile-planets topic returns roughly one film in five.
+
 ## 2026-12-19: no links in a Short's description
 
 - Operator rule: a Short's description never contains a link. Until now nothing enforced it. A drawn Short is

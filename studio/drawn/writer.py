@@ -23,7 +23,9 @@ RECIPE = """THE RECIPE (the operator's, for every video):
 8. The narrator is a male voice. Write for the ear: short sentences, one idea each.
 9. The benchmark film (below) is the bar. Each step raises interest, gives more than the viewer expected, and makes
    them impatient for the next reward. It states facts exactly.
-Space is the topic of roughly one film in five. The benchmark is a model of craft, not of topic."""
+The channel is a space channel: every film is about space. An everyday idea enters only when it is seen at the scale
+of space. The benchmark's topic (hostile planets) comes back roughly one film in five; it is a model of craft, not
+of topic."""
 
 RULES = """WRITE ONE FILM DOCUMENT. Reply with the JSON object only.
 - `narration`: the spoken beats in order. One beat is one or two sentences, one scene's worth.
