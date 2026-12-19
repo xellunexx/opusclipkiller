@@ -125,7 +125,7 @@ class BibleEnforcementAndVoicePoolTests(unittest.TestCase):
             {"created_at": "2026-12-15T12:00:00Z", "beats": [], "audio_inputs": []},
             ch,
         )
-        self.assertIn("https://youtu.be/dQw4w9WgXcQ", snip["description"])
+        self.assertNotIn("youtu.be", snip["description"])  # no links in a Short (operator, 2026-12-19)
 
 
 class VerbatimCaptionsAndGapGateTests(unittest.TestCase):

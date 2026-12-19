@@ -44,6 +44,8 @@ RULES = """WRITE ONE FILM DOCUMENT. Reply with the JSON object only.
   Leave room: at most about five items on screen at once. Big things in the middle, captions sit at y≈1500 in 9:16.
 - `surfaces.title` is 10-100 characters, with an emoji, and promises the payoff without giving it away.
 - `surfaces.ask` and `film.ask.text`: one question viewers want to answer in the comments.
+- No links anywhere in a Short's `surfaces`: no URL, no www., no domain. Name sources in words ("from NASA
+  and MIT News").
 - `rewards`: the film's reward map, written before it is drawn (the vocabulary's "Reward map"). Exactly one `open`
   (the big question, in the first seconds), answered by a `pay` near the end; one or two `tease`s the film
   promises to answer later and pays at unpredictable points; `quick` payoffs between them every 3-10 s, never two

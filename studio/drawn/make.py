@@ -55,6 +55,12 @@ def check(doc: dict, fetch: Callable[[str], object] | None, *, require_rewards: 
     for k in ("title", "description"):
         if not str(surf.get(k) or "").strip():
             problems.append(f"SURFACES: {k} is required")
+    if (doc.get("film") or {}).get("format", "short_9x16") == "short_9x16":
+        from ..values import has_link
+        for k in ("title", "description", "ask"):
+            if link := has_link(str(surf.get(k) or "")):
+                problems.append(f"SURFACES: {k} has a link ({link!r}); a Short's description has no links, name the "
+                                "source in words")
     try:
         film = load(doc.get("film") or {})
     except ValidationError as e:

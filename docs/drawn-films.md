@@ -33,6 +33,9 @@ needs no new code.
 }
 ```
 
+A Short's `surfaces` carry no links: no URL, no www. address, no domain. Name the sources in words; the
+upload lists them by name, and the URLs stay in the receipt. A long 16:9 film lists its source URLs.
+
 Each number (digits such as 8.5, 1,300 or 40%) said in the narration or shown in a picture needs a claim. A claim
 either points at the fact whose quote contains that same number, or is exempt with a reason. Every exemption is
 written into the receipt. A number shown as a lower bound ("at least 1200", "over 100,000") needs a claim with

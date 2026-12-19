@@ -349,13 +349,15 @@ def build_snippet(doc: dict, receipt: dict, ch) -> dict:
     title = str(s["title"])
     if not 10 <= len(title) <= 100:
         raise ValueError(f"TITLE_LEN:{len(title)}")
-    lines = ([str(s["ask"]).strip(), ""] if s.get("ask") else []) + [str(s["description"]).strip(), "", "Sources:"]
-    seen = set()
-    for f in (receipt.get("evidence") or {}).get("facts") or []:
-        if f["url"] not in seen:
-            seen.add(f["url"])
-            lines.append(f["url"])
     profile = (receipt.get("qc") or {}).get("profile") or "classroom_16x9"
+    lines = ([str(s["ask"]).strip(), ""] if s.get("ask") else []) + [str(s["description"]).strip(), "", "Sources:"]
+    urls = list(dict.fromkeys(f["url"] for f in (receipt.get("evidence") or {}).get("facts") or []))
+    if PROFILES[profile]["format"] == "short":  # no links in a Short's description: the sources by name, URLs in the receipt
+        from .sources import host_allowed
+        names = [ch.source_domains.get(host_allowed(u, ch.source_domains) or "") for u in urls]
+        lines[-1] = "Sources: " + ", ".join(dict.fromkeys(n for n in names if n))
+    else:
+        lines += urls
     lines += ["", PROFILES[profile]["credit"] + " Numbers are quoted from the sources above; not endorsed by NASA."]
     if PROFILES[profile]["format"] == "short" and ch.append_hashtags:
         from .publish import _targeted_hashtags  # the same #shorts line every studio Short carries

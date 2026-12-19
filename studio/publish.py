@@ -272,10 +272,21 @@ def has_generated(receipt: dict[str, Any]) -> bool:
     return any(str(b.get("asset_key", "")).startswith("generated:") for b in receipt.get("beats") or [])
 
 
+def _named(line: str, ch: Channel) -> str:
+    """A Short's source line with its URL swapped for the source's name (no links in a Short's description; the URL
+    stays in the receipt). An unknown host is dropped rather than printed as a domain."""
+    from .sources import host_allowed
+    m = re.search(r"\s*\(?(https?://[^\s()]+)\)?\s*$", line)
+    if not m:
+        return line
+    name = ch.source_domains.get(host_allowed(m.group(1), ch.source_domains) or "")
+    return line[:m.start()] + (f" ({name})" if name else "")
+
+
 def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel) -> dict[str, Any]:
     """YouTube title/description/tags from the render's expanded.json (never from the raw script: a placeholder would
     be published as text). The description is the writer's expanded text, then the CLI's own lines: every verbatim
-    quote with its URL, every drawn BLS series with the drawn values, and credits naming only sources actually used.
+    quote with its source named (no URL: a Short's description has no links), every drawn BLS series with the drawn values, and credits naming only sources actually used.
     Over the limits it raises ValueError (publish releases the upload row) instead of cutting text."""
     from .values import guard
 
@@ -285,7 +296,7 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
     if not 10 <= len(title) <= 100:
         raise ValueError(f"TITLE_LEN:{len(title)}")
     lines = ([g["ask"].strip(), ""] if g.get("ask") else []) + [g["description"].strip()]
-    src = list(cl.get("sources") or []) + list(cl.get("series") or [])
+    src = [_named(x, ch) for x in list(cl.get("sources") or []) + list(cl.get("series") or [])]
     if src:
         lines += ["", "Sources:", *src]
     footage, generated = [], []
@@ -343,10 +354,6 @@ def build_snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel
                 desc = candidate
                 break
             ht.pop()
-    if ch.related_video_id:
-        rel_line = f"\n\nWatch the full breakdown: https://youtu.be/{ch.related_video_id}"
-        if len((desc + rel_line).encode("utf-8")) <= MAX_DESC_BYTES:
-            desc = desc + rel_line
     tags = [g[k] for k in sorted((k for k in g if k.startswith("tag[")), key=lambda k: int(k[4:-1]))]
     have = {x.lower() for x in tags}
     extra = [x for x in ch.tags if x.lower() not in have]          # the channel's own tags always make the cut
@@ -446,7 +453,13 @@ def _load(name: str, ch: Channel, ledger: Ledger, render_id: str, surfaces: dict
 
 
 def _snippet(expanded: dict[str, Any], receipt: dict[str, Any], ch: Channel, long_form: bool) -> dict[str, Any]:
-    return classroom.build_snippet(expanded, receipt, ch) if long_form else build_snippet(expanded, receipt, ch)
+    sn = classroom.build_snippet(expanded, receipt, ch) if long_form else build_snippet(expanded, receipt, ch)
+    if long_form and receipt.get("format") != "short":  # a drawn Short comes through the classroom route too
+        return sn
+    from .values import has_link
+    if link := has_link(sn["description"]):
+        raise ValueError(f"SHORT_DESC_LINK: a Short's description has no links; found {link!r}")
+    return sn
 
 
 DELETED = "DELETED_BY_OPERATOR"

@@ -2,6 +2,23 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-19: no links in a Short's description
+
+- Operator rule: a Short's description never contains a link. Until now nothing enforced it. A drawn Short is
+  imported by the classroom route, so the upload treated it as long form and built its description with the
+  long-film builder, which lists every source URL. Measured on the simulation Short's render: 11 links. (The copy
+  YouTube stores for aIDd9yZDWH0 has none; why is not measured.) The older Short route wrote each quote followed by
+  its URL, and a channel's `related_video_id` would have added a youtu.be line to every Short.
+- Now: the rule follows the format, not the route. `publish._snippet` refuses any Short description with a link
+  (`SHORT_DESC_LINK`: http(s)://, www., youtu.be/, or a bare domain; `values.has_link`). Both builders name a
+  Short's sources instead (`"quote" (NASA)`; `Sources: NASA, arXiv Astrophysics Preprints, ...`; an unknown host is
+  dropped, never printed as a domain). The related-video line is gone from Shorts. `make.check` sends a drawn Short
+  whose title, description or ask has a link back to the writer, and the writer is told so. Long 16:9 films keep
+  their source URLs.
+- Checked on the 3 passed Shorts waiting for upload: 0 links, none refused. The simulation render now builds with 0
+  links (was 11). Tests: `tests/test_studio_no_links.py` (9). Two old tests flipped to the new rule (the related link
+  in a Short, and the source URL in a Short's credits).
+
 ## 2026-12-19: drawn emoji can be mirrored and recoloured
 
 - An emoji item takes `"flip": true` (mirrored left to right) and `"color": [r, g, b]` (recoloured by brightness, so

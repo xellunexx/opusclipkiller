@@ -3,6 +3,7 @@ published, so the chart and the narration can never disagree (second review C34)
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -51,3 +52,14 @@ def guard(*texts: str | None) -> None:
     for t in texts:
         if t and ("{" in t or "}" in t):
             raise ExpansionGuard(f"unexpanded placeholder text reached output: {t[:80]!r}")
+
+
+# Operator rule (2026-12-19): a Short's description has no links: a URL, a www. address, youtu.be, or a bare domain.
+LINK_RE = re.compile(r"https?://|\bwww\.|\byoutu\.be/|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|int|io|co|"
+                     r"uk|de|eu|me|ly|tv|ai|app|dev|info)\b(?!\.?[a-z])", re.I)
+
+
+def has_link(text: str | None) -> str | None:
+    """The first link-looking piece of `text`, or None."""
+    m = LINK_RE.search(text or "")
+    return m.group(0) if m else None

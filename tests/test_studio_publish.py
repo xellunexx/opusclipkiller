@@ -461,7 +461,8 @@ class BindAndVault(unittest.TestCase):
                                    CH)
         self.assertIn("Sun clip (GSFC_A)", sn["description"])
         self.assertIn("not endorsed by NASA", sn["description"])
-        self.assertIn("https://science.nasa.gov/sun/", sn["description"])
+        self.assertIn('"Solar flares release energy in minutes." (NASA)', sn["description"])  # named, no link
+        self.assertNotIn("http", sn["description"])
         self.assertEqual(sn["categoryId"], "28")
         self.assertEqual(sn["tags"], ["sun"])
 
