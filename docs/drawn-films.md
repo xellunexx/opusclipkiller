@@ -100,3 +100,41 @@ rhythm of the benchmark gives advice, never a refusal: ask the big question by 4
 payoffs 3-10 s apart, and never put two equal gaps in a row. The map and its seconds are saved with the render as
 `rewards.json`. After a pull with `--retention`, `studio telemetry --rewards` and the board's Statistics tab read
 the retention curve 3 s before and 3 s after each event. One film shows a direction, not proof.
+
+## Recommendations from real viewers
+
+Advice, never a refusal. Recorded at the operator's word on 2026-12-19, from the benchmark film's first retention
+export (729 views, taken before its big wave). One film, so a direction, not proof.
+
+- Land one of the strongest jokes or pictures at about 5 s. Viewers leave fastest at 5-9 s (119% to 85%), and the
+  pulsar Short lost them in the same seconds with other words, so do not spend those seconds on setup.
+- Keep a "pick one" question near the end to one short line, or leave it out. The benchmark's took 57-61 s and was
+  its second dip (37% to 33%).
+- Keep the opening promise's answer for the ending. The viewers who reached the benchmark's payoff (61-76 s) nearly
+  all stayed.
+
+### Breakthrough Strategy (2026-12-20 — measured across 11 live retention curves & 26.2K views)
+
+Target formula: **`>= 75%` Stayed to watch + `>= 110%` APV at `35–43 s` (anchor: `38 s`)** — combining the channel's two
+previously separate superpowers into ONE Short:
+
+- **Short length drives retention (`34–43 s` winners):** `Zoom Out Until Earth Disappears` (43 s, `141.1%` APV, 57.0% STW),
+  `The Sun Twists Its Own Magnetic Field` (37 s, `139.2%` APV, 51.1% STW), `Solar Flares Hide a Giant Snap` (43 s,
+  `99.2%` APV, 59.4% STW), `A Giant Star Ate Its Partner` (34 s, `88.9%` APV, 59.7% STW).
+- **Strong Frame-0 hooks drive stop rate (`62–79 s` hook winners):** `Why Aliens Should Fear Earth` (79 s, `81.1%` STW
+  overall, organic curve rising into `High` at the end; only the €5 `Skippable video ad` dipped to `Low`),
+  `pulsar city heavier than sun` (71 s, `70.6%` STW, `64.4%` APV), `The Asteroid That Was in the Wrong Place` (62 s,
+  `70.0%` STW, `70.7%` APV), `Planck Length` (72 s, `68.3%` STW), `Comet From Another Star` (65 s, `67.1%` STW).
+- **Endings are already solved:** 10 of 11 measured retention curves climb into `High` at the payoff (only `Earth Vanish`
+  dips slightly at the tail). Do not over-edit endings — put the creative energy into **Frame 0 + first spoken line**
+  and **keeping total runtime at `34–43 s`**.
+- **Keep organic tests clean:** paid `YouTube advertising` (`39.1%` of the 28-day export from a €5 test) creates deep
+  `Skippable video ad` dips and lags subscriber attribution between `Content` (`+14`) and `Overview` (`+100` / `134` total).
+  Evaluate new `35–48 s` Shorts strictly on organic `Shorts feed` traffic.
+- **Audience & devices:** `Male 25–34` overall (`35–44` on `Why Aliens`); `Mobile 65.8%`, `TV 17.3%` (`1.53` co-view rate),
+  `Tablet 12.0%` — keep visuals big, high-contrast, and legible from a couch as well as a phone.
+- **Baseline queue ready on `mode_b` (`private --hold`, 2026-12-20):** `mars-robot-economy` (`35.2s`, `4EXKJ-Ca-qE`),
+  `sunny-forever-time-machine` (`36.4s`, `wBqBMYQI2dQ`), `space-court-trial-for-earth` (`37.1s`, `bdCckg6YB8w`),
+  `space-airline-safety-briefing` (`38.6s`, `4HtbJrzs64k`), `space-tripadvisor-reviews` (`40.7s`, `dE8-YhE1SK0`),
+  `space-dating-profiles` (`42.5s`, `UU03wzaupH0`), `space-worst-jobs-in-cosmos` (`47.9s`, `x1abcOOqmp4`),
+  `apartment-hunting-other-planets` (`56.5s`, `2IezH1qGgcs`).

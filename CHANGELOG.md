@@ -2,6 +2,52 @@
 
 Free local tools for the YouTube channel. Claude Code learns them from the skill `~/.claude/skills/youtube-toolkit`.
 
+## 2026-12-21: publish HyperFrames Shorts engine, War Room UI, board rules, and installer
+
+- Added `studio/short.py` and `studio/hf/short/` (`index.html`, `short.js`) supporting `bg_style: "studio"` and `"space"`, plus `studio/drawn/director.py` and `tests/test_drawn_director.py`.
+- Updated `studio/board.py` and `studio/board/index.html` and added `studio/board/room.html` for the War Room UI (`/room/<card_id>`, EN/BG toggle, inline asset serving, rerender endpoint).
+- Added `docs/board-7-criteria.md`, `docs/publisher-critics.md`, `tools/critic_board.py`, `install.ps1`, `requirements.txt`, and `requirements-lock.txt`.
+
+## 2026-12-20: recorded 38s breakthrough strategy (75% STW + 110% APV) from 11 retention curves
+
+- Added the measured `2026-12-20` Ghostfaceos breakthrough strategy to `docs/drawn-films.md` (which feeds the drawn film writer prompt): combine the `67–81%` STW Frame-0 hook style (`Why Aliens`, `Pulsar`, `Asteroid`, `Planck`, `Comet`) with the `34–43s` runtime that already hits `88.9–141.1%` APV (`Zoom Out`, `Sun Twists`, `Solar Flares`, `Giant Star`), targeting `>=75% STW + >=110% APV @ ~38s`.
+- Logged the `YouTube advertising` separation rule (€5 test accounted for `39.1%` of 28-day views and the `Skippable video ad` dips on `Why Aliens`, while the organic curve finished in `High`), TV `17.3%` co-view finding (`1.53`), and the 8 queued `private --hold` drawn Shorts (`35.2–56.5s`).
+
+## 2026-12-20: overhaul The Price Tag (`original.md`) to everyday price comedy with drawn characters
+
+- Operator approved pivoting `original` ("The Price Tag") away from dry BLS chart readouts and agency-heavy framing across five comedy pillars: legal everyday scams, honest price translations, supermarket magic tricks, absurd taxes/comparisons, and comedy formats (court trials, dating profiles, reviews).
+- Rewrote `studio/themes/original.md` to make `studio.drawn` (`stars: false`, colored tints, drawn/emoji people, `"music": "focus"`) the default format while keeping verbatim primary quotes (`ers.usda.gov`, `ams.usda.gov`, `census.gov`, `federalreserve.gov`, `bls.gov` where reachable), zero links in Short descriptions, and private `--hold` uploads mandatory behind the scenes. Updated `original.theme` in `studio/channels.yaml` to match.
+- Verified with a first demo render `original-food-dollar-on-trial-20261220T194814Z` (`studio_data/drawn/original/food-dollar-on-trial.json`, `QC_PASSED`, 11 claims across 5 verbatim USDA ERS quotes, `economic_pulse_bed` CC0). Uploaded private `--hold` (`up-6dbd54f55f61`, video `yZln8307qxs`, `64.57 s`).
+- Built second drawn Short `original-why-raises-lag-prices-20261220T200016Z` (`studio_data/drawn/original/why-raises-lag-prices.json`, `QC_PASSED`, 5 claims across 4 verbatim Federal Reserve FEDS Notes quotes, `economic_pulse_bed` CC0). Not uploaded.
+
+## 2026-12-20: an emoji made of several characters is drawn as one picture
+
+- The smell-of-space film drew its astronaut as a man's head, a joiner mark and a rocket side by side. The published
+  simulation Short has the same fault (its two scientists, about 1:48). Skia's `drawString` draws one glyph per
+  character and never joins them, and `runs` also split the joiner into the text font.
+- Now a run with a joiner or a skin tone goes through Skia's own text layout (`kit.shaped`), in `emoji`, `text` and
+  `measure` alike, so it is joined, measured, faded, flipped and recoloured as one picture. Every other emoji is
+  drawn as before. Tests: `JoinedEmoji` (4); two of them failed on the old code, the height and fade ones guard
+  the new path.
+
+## 2026-12-20: drawn text fits its box, and the closing question takes the title band
+
+- The simulation Short showed two text faults. A card line ("almost certainly living in a computer simulation")
+  ran past the card's edge, under its own tick. The closing question ("Red or blue?") covered the last scene's
+  title ("YOUR MOVE"). The cause was one class: text was drawn at a fixed size whatever room its box gave it, and
+  two layers shared the top band with nothing deciding which one shows.
+- Now a card line is fitted to the width left of its tick, and a row or grid label to its own cell (`fit`, as
+  titles and pills already were). When the closing question arrives, the scene's title fades out over 0.3 s
+  (`Frame.ask_on`). Tests: `TextInItsBox` (3), each failing on the old code. The grid label uses the same rule
+  but has no test of its own.
+
+## 2026-12-19: the film writer reads recommendations from real viewers
+
+- New section "Recommendations from real viewers" in `docs/drawn-films.md`, which the writer gets in its prompt: a
+  strong joke at about 5 s, a short or no "pick one" question near the end, the opening promise paid at the ending.
+  Advice only; no check reads it. Source: the aliens Short's first retention export (729 views, before its wave),
+  compared with the pulsar Short's. To be re-read when the wave's views are processed.
+
 ## 2026-12-19: frame workers no longer race to make the same new texture
 
 - The vanishing-Sun Short crashed while drawing: `PermissionError` in `np.load` (bodies.py `_texture`). Every frame

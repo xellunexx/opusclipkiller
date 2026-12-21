@@ -22,10 +22,11 @@ from .config import DATA, channel
 from .ledger import Ledger
 
 PAGE = Path(__file__).parent / "board" / "index.html"
+ROOM_PAGE = Path(__file__).parent / "board" / "room.html"
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MEDIA_NAMES = {"vo.wav", "mix_master.wav", "contact_sheet.jpg", "craft_frame0.jpg", "thumbnail.jpg", "hook_xray.html"}
-MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", ".json": "application/json",
-               ".html": "text/html; charset=utf-8"}
+MEDIA_TYPES = {".mp4": "video/mp4", ".wav": "audio/wav", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+               ".png": "image/png", ".json": "application/json", ".html": "text/html; charset=utf-8"}
 MAX_BODY = 64 * 1024
 QUOTA_PER_DAY = 10_000  # shortcut: Google's default project quota; a raised limit needs a channels.yaml field
 NOISE_KINDS = ("later",)  # half the event log; the page can still ask for them
@@ -645,7 +646,35 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(403, {"error": "foreign host"})
             parts = self._parts()
             if not parts:
-                return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                html = PAGE.read_text(encoding="utf-8")
+                inj = f"<script>window.__BOARD_TOKEN__={json.dumps(board.token)};</script>"
+                html = html.replace("</head>", inj + "</head>", 1) if "</head>" in html else inj + html
+                return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+            if len(parts) == 2 and parts[0] == "room" and _safe_name(parts[1]):
+                html = ROOM_PAGE.read_text(encoding="utf-8")
+                inj = f"<script>window.__BOARD_TOKEN__={json.dumps(board.token)};</script>"
+                html = html.replace("</head>", inj + "</head>", 1) if "</head>" in html else inj + html
+                return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+            if len(parts) == 3 and parts[:2] == ["api", "room"] and _safe_name(parts[2]):
+                rdir = DATA / "rooms" / parts[2]
+                st = _read_json(rdir / "state.json")
+                if not st:
+                    return self._json(200, {"card_id": parts[2], "status": "waiting", "title": parts[2],
+                                            "phase": "Стаята чака старт", "agents": [], "rounds": [],
+                                            "assets": [], "plan": [], "events": []})
+                evs: list[Any] = []
+                evp = rdir / "events.jsonl"
+                if evp.is_file():
+                    for ln in evp.read_text(encoding="utf-8", errors="ignore").splitlines()[-80:]:
+                        try:
+                            evs.append(json.loads(ln))
+                        except ValueError:
+                            pass
+                st["events"] = evs
+                return self._json(200, st)
+            if len(parts) == 3 and parts[0] == "room-asset" and _safe_name(parts[1]) and _safe_name(parts[2]):
+                p = DATA / "rooms" / parts[1] / "assets" / parts[2]
+                return self._file(p) if p.is_file() else self._json(404, {"error": "not served"})
             if parts == ["api", "state"]:
                 return self._json(200, board.state())
             if parts == ["api", "stats"]:
@@ -759,6 +788,59 @@ def make_server(port: int, board: Board) -> ThreadingHTTPServer:
                 return self._json(200, board.start("telemetry"))
             if parts == ["api", "stats", "stayed"]:
                 return self._json(*board.stayed_post(body))
+            if len(parts) == 4 and parts[:2] == ["api", "room"] and parts[3] == "rerender" and _safe_name(parts[2]):
+                cid = parts[2]
+                rdir = DATA / "rooms" / cid
+                sp = rdir / "state.json"
+                if not sp.is_file():
+                    return self._json(404, {"error": "room not found"})
+                raw_lines = body.get("lines")
+                if not isinstance(raw_lines, list):
+                    return self._json(400, {"error": "lines must be a list"})
+                lines = [str(x).strip() for x in raw_lines if str(x).strip()]
+                if not lines:
+                    return self._json(400, {"error": "script cannot be empty"})
+                note = str(body.get("note") or "").strip()[:500]
+                st = _read_json(sp) or {}
+                cs = st.setdefault("consolidated_script", {})
+                cs["lines"] = lines
+                cs["word_count"] = sum(len(l.split()) for l in lines)
+                cs["version"] = "OPERATOR EDIT"
+                if note:
+                    ch = cs.setdefault("changes", [])
+                    ch.append(f"Operator: {note}")
+                now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                ts_s = now_s[-8:]
+                st["updated_at"] = now_s
+                script_path = st.get("render_script")
+                st["phase"] = "RERENDERING (OPERATOR EDIT)..." if script_path else "SCRIPT SAVED (NO AUTO-RENDERER)"
+                sp.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+                with (rdir / "events.jsonl").open("a", encoding="utf-8") as ef:
+                    ef.write(json.dumps({"ts": ts_s, "who": "OPERATOR", "msg": f"Скриптът е редактиран ({cs['word_count']} думи)" + (f" · {note}" if note else "")}, ensure_ascii=False) + "\n")
+                if script_path and Path(script_path).is_file():
+                    def _run_rr() -> None:
+                        try:
+                            import subprocess as _sp, sys as _sys
+                            if script_path.lower().endswith(".json"):
+                                cmd = [_sys.executable, "-m", "studio.short", script_path]
+                            else:
+                                cmd = [_sys.executable, script_path]
+                            p = _sp.run(cmd, cwd=str(Path(__file__).resolve().parent.parent), capture_output=True, text=True, timeout=300)
+                            cur = _read_json(sp) or {}
+                            t2 = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                            cur["updated_at"] = t2
+                            if p.returncode != 0:
+                                cur["phase"] = "RERENDER FAILED"
+                                err_tail = (p.stderr or p.stdout or "").strip()[-240:]
+                                with (rdir / "events.jsonl").open("a", encoding="utf-8") as ef2:
+                                    ef2.write(json.dumps({"ts": t2[-8:], "who": "RENDER", "msg": f"Грешка при ререндер: {err_tail}"}, ensure_ascii=False) + "\n")
+                            sp.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+                        except Exception as exc:
+                            with (rdir / "events.jsonl").open("a", encoding="utf-8") as ef2:
+                                ef2.write(json.dumps({"ts": datetime.now().strftime("%H:%M:%S"), "who": "RENDER", "msg": f"Грешка: {exc}"}, ensure_ascii=False) + "\n")
+                    threading.Thread(target=_run_rr, daemon=True).start()
+                    return self._json(200, {"ok": True, "rerendering": True, "word_count": cs["word_count"]})
+                return self._json(200, {"ok": True, "rerendering": False, "word_count": cs["word_count"]})
             if parts[:3] == ["api", "askstudio", "note"] and len(parts) <= 5:
                 return self._json(*board.askstudio_post(parts[3:], body))
             return self._json(404, {"error": "not found"})

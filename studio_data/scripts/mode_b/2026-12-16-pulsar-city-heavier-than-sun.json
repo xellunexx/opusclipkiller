@@ -3,7 +3,7 @@
   "channel": "mode_b",
   "duration_mode": "deep_70s",
   "topic_key": "pulsar-city-heavier-than-sun",
-  "title": "This City-Sized Star Weighs More Than Our Sun",
+  "title": "Hear a City-Sized Dead Star Spin",
   "hook_text": "A city heavier than the Sun",
   "idea": {
     "lens": "swap",
@@ -137,12 +137,13 @@
       "source_url": "https://public.nrao.edu/ask/how-fast-can-a-pulsar-spin/"
     }
   ],
-  "description": "A pulsar is a ball the size of a city, {q:f_city|but with up to twice the mass of the sun squeezed inside}. NASA footage shows how it is born, spins and bends space-time.",
+  "description": "When a giant star dies, its core is crushed to the size of a city, {q:f_city|but with up to twice the mass of the sun squeezed inside}. Then it spins, and {q:f_spin|the fastest spinning pulsar has been clocked at a rate of 716 times per second}. In the middle of the Short you hear that rate. Space carries no sound, so the tone is built from the measurement: a click for every turn, at the real speed, not sped up. The clicks come so fast they blur into a hum. NASA animations show how a pulsar is born, sweeps its beams and bends space-time.",
   "tags": [
     "space",
     "nasa",
     "pulsar",
     "neutron star",
-    "astrophysics"
+    "astrophysics",
+    "sound"
   ]
 }

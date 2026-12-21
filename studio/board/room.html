@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>War Room — Live Critic Board</title>
+<style>
+  :root{
+    --bg:#0b0f17;--panel:#121826;--panel2:#182133;--line:#253149;
+    --ink:#eaf0fa;--muted:#8fa3c2;--good:#34d399;--warn:#fbbf24;
+    --bad:#f87171;--accent:#60a5fa;--purple:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding:20px 24px 64px}
+  .wrap{max-width:1380px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:20px}
+  h1{margin:0 0 6px;font-size:24px;letter-spacing:-.01em}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:13px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:12px;border:1px solid var(--line);background:var(--panel2);white-space:nowrap;flex-shrink:0}
+  .pill.live{border-color:rgba(52,211,153,.45);color:var(--good);background:rgba(52,211,153,.1)}
+  .pill.lock{border-color:rgba(52,211,153,.5);color:var(--good);background:rgba(52,211,153,.14)}
+  .pill.veto{border-color:rgba(248,113,113,.5);color:var(--bad);background:rgba(248,113,113,.14)}
+  .pill.warn{border-color:rgba(251,191,36,.45);color:var(--warn);background:rgba(251,191,36,.12)}
+  .pill.phase{border-color:rgba(96,165,250,.45);color:var(--accent);background:rgba(96,165,250,.12)}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+  .pulse{animation:p 1.4s infinite}
+  @keyframes p{0%,100%{opacity:1}50%{opacity:.25}}
+  .scorebox{display:flex;gap:12px;align-items:center}
+  .scard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;text-align:center;min-width:96px}
+  .scard .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .scard .val{font-size:22px;font-weight:700;margin-top:2px}
+  section{margin-bottom:22px}
+  h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .agent{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+  .agent.lock{border-color:rgba(52,211,153,.45)}
+  .agent.veto{border-color:rgba(248,113,113,.45)}
+  .agent.thinking{border-color:rgba(251,191,36,.5)}
+  .ahead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .aname{font-weight:700;font-size:15px}
+  .ascores{font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+  .atext{font-size:13px;color:#d6e2f5;white-space:pre-wrap}
+  .afix{font-size:12px;color:var(--warn);background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.22);border-radius:8px;padding:7px 9px}
+  .script-box{background:var(--panel);border:1px solid rgba(96,165,250,.4);border-radius:14px;padding:16px 18px}
+  .script-box textarea{width:100%;min-height:240px;background:#0c1220;color:#eaf0fa;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:14px/1.6 ui-monospace,Consolas,monospace;resize:vertical}
+  .script-box textarea:focus{outline:none;border-color:var(--accent)}
+  .edit-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .edit-bar input{flex:1;min-width:220px;background:#0c1220;color:#eaf0fa;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font:13px "Segoe UI",sans-serif}
+  .btn{cursor:pointer;border:1px solid rgba(52,211,153,.5);background:rgba(52,211,153,.16);color:#eafcf3;font:600 13px "Segoe UI",sans-serif;padding:8px 16px;border-radius:9px}
+  .btn:hover{background:rgba(52,211,153,.28)}
+  .btn.sec{border-color:var(--line);background:var(--panel2);color:var(--ink)}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .sline{display:grid;grid-template-columns:34px 1fr;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(37,49,73,.7);font-size:15px}
+  .sline:last-child{border-bottom:0}
+  .snum{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:12px;padding-top:3px}
+  .gag{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.35);font-size:13px}
+  .diff{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.28);font-size:12.5px;color:#cbeee0}
+  .round{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+  .round summary{cursor:pointer;padding:11px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;list-style:none}
+  .round summary:hover{background:var(--panel2)}
+  .rbody{padding:0 14px 14px;border-top:1px solid var(--line)}
+  .ritem{padding:10px 0;border-bottom:1px solid rgba(37,49,73,.55);font-size:13px}
+  .ritem:last-child{border-bottom:0}
+  .ritem b{color:var(--accent)}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .acard{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .acard.keep{border-color:rgba(52,211,153,.45)}
+  .acard.reject{border-color:rgba(248,113,113,.45);opacity:.82}
+  .athumb{height:150px;background:#05080f;display:flex;align-items:center;justify-content:center;cursor:zoom-in;overflow:hidden}
+  .athumb img{width:100%;height:100%;object-fit:cover}
+  .acard.reject .athumb img{filter:grayscale(.35) brightness(.8)}
+  .abody{padding:10px 11px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+  .atitle{font-weight:700;font-size:13px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:var(--panel2)}
+  tr:last-child td{border-bottom:0}
+  .tag{font-family:ui-monospace,Consolas,monospace;font-size:11px;padding:2px 6px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
+  .video-grid{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+  @media(max-width:900px){.video-grid{grid-template-columns:1fr}}
+  video{width:100%;border-radius:14px;border:1px solid var(--line);background:#000;max-height:600px}
+  .sheet{width:100%;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
+  .events{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-height:220px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .ev{padding:3px 0;border-bottom:1px dashed rgba(37,49,73,.5);color:#b9c9e3}
+  .ev span{color:var(--muted);margin-right:8px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:24px;z-index:99;cursor:zoom-out}
+  .modal.on{display:flex}
+  .modal img{max-width:95vw;max-height:92vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .empty{color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Зареждане...</h1>
+      <div class="meta">
+        <span class="pill live" id="livepill"><span class="dot pulse"></span> LIVE · само при промяна</span>
+        <span class="pill phase" id="phase">—</span>
+        <span id="cardid"></span>
+        <span id="updated"></span>
+        <button class="btn sec" style="padding:3px 10px;font-size:11px" id="langbtn" onclick="toggleLang()">EN</button>
+      </div>
+    </div>
+    <div class="scorebox" id="scores"></div>
+  </header>
+
+  <section id="sec-video" style="display:none">
+    <h2 id="h-video">Финален рендер (готов за преглед)</h2>
+    <div class="video-grid" id="videobox"></div>
+  </section>
+
+  <section>
+    <h2 id="h-agents">4-Моделен борд (статус, оценка, глас)</h2>
+    <div class="grid4" id="agents"><div class="empty">Все още няма стартирани агенти.</div></div>
+  </section>
+
+  <section id="sec-script">
+    <h2 id="h-script">ЕДИН консолидиран скрипт (източник на истината)</h2>
+    <div id="scriptbox"><div class="empty">Още няма консолидирана версия.</div></div>
+  </section>
+
+  <section>
+    <h2 id="h-assets"><span id="lbl-assets">Хрътка · Поръчани и проверени кадри</span> (<span id="asset-count">0</span>)</h2>
+    <div class="gallery" id="assets"><div class="empty">Хрътката още не е върнала кадри.</div></div>
+  </section>
+
+  <section id="sec-plan">
+    <h2 id="h-plan">План „от 0-та“ (реални снимки + custom код-анимация)</h2>
+    <div id="planbox"><div class="empty">Още няма заключен визуален план.</div></div>
+  </section>
+
+  <section>
+    <h2 id="h-rounds">История на дебата (R1 → R2 → R3 → R3b)</h2>
+    <div id="rounds"><div class="empty">Няма записани рундове.</div></div>
+  </section>
+
+  <section id="sec-events" style="display:none">
+    <h2 id="h-events">Жив лог на събитията</h2>
+    <div class="events" id="events"></div>
+  </section>
+</div>
+
+<div class="modal" id="modal" onclick="this.classList.remove('on')"><img id="mimg" alt=""></div>
+
+<script>
+const CARD_ID = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
+const I18N = {
+  bg: {
+    live:'LIVE · само при промяна', updated:'обновено', btn:'EN',
+    video:'Финален рендер (готов за преглед)', agents:'4-Моделен борд (статус, оценка, глас)',
+    script:'ЕДИН консолидиран скрипт (източник на истината)', assets:'Хрътка · Поръчани и проверени кадри',
+    plan:'План „от 0-та“ (реални снимки + custom код-анимация)', rounds:'История на дебата (R1 → R2 → R3 → R3b)',
+    events:'Жив лог на събитията', edit:'✎ Редактирай / Ререндър', words:'думи', thesis:'Теза',
+    changes:'Промени от VETO/дебат:', thTime:'Време / Cue', thLine:'Реплика', thAsset:'Актив', thVis:'Сцена / Код-анимация',
+    editHint:'РЕДАКЦИЯ (1 ред = 1 изречение за Kokoro TTS)', notePh:"Бележка какво оправяш (по желание, напр. 'fix 15-17s pause')", cancel:'Отказ',
+    emptyAgents:'Все още няма стартирани агенти.', emptyScript:'Още няма консолидирана версия.',
+    emptyAssets:'Хрътката още не е върнала кадри.', emptyPlan:'Още няма заключен визуален план.',
+    emptyRounds:'Няма записани рундове.', itemsUnit:'записа', loading:'Зареждане...',
+    errEmpty:'Скриптът не може да е празен.', saving:'Записва и стартира ререндер...',
+    errPrefix:'Грешка: ', errNet:'Мрежова грешка: '
+  },
+  en: {
+    live:'LIVE · on change', updated:'updated', btn:'BG',
+    video:'Final Render (ready for preview)', agents:'4-Model Critic Board (status, score, vote)',
+    script:'ONE Consolidated Script (single source of truth)', assets:'Asset Hound · Fetched & Verified Plates',
+    plan:'Build Plan (real plates + kinetic code)', rounds:'Debate History (R1 → R2 → R3 → R3b)',
+    events:'Live Event Log', edit:'✎ Edit / Rerender', words:'words', thesis:'Thesis',
+    changes:'Changes from VETO / debate:', thTime:'Time / Cue', thLine:'Line', thAsset:'Asset', thVis:'Scene / Animation',
+    editHint:'EDIT SCRIPT (1 line = 1 sentence for Kokoro TTS)', notePh:"Optional operator note (e.g. 'fix 15-17s pause')", cancel:'Cancel',
+    emptyAgents:'No agents started yet.', emptyScript:'No consolidated script yet.',
+    emptyAssets:'Asset Hound has not returned plates yet.', emptyPlan:'No visual plan locked yet.',
+    emptyRounds:'No debate rounds recorded yet.', itemsUnit:'entries', loading:'Loading...',
+    errEmpty:'Script cannot be empty.', saving:'Saving and starting rerender...',
+    errPrefix:'Error: ', errNet:'Network error: '
+  }
+};
+let LANG = new URLSearchParams(location.search).get('lang') || localStorage.getItem('room_lang') || 'bg';
+if(!I18N[LANG]) LANG = 'bg';
+const L = k => I18N[LANG][k] || k;
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.getElementById('livepill').innerHTML = `<span class="dot pulse"></span> ${L('live')}`;
+  document.getElementById('langbtn').textContent = L('btn');
+  document.getElementById('h-video').textContent = L('video');
+  document.getElementById('h-agents').textContent = L('agents');
+  document.getElementById('h-script').textContent = L('script');
+  document.getElementById('lbl-assets').textContent = L('assets');
+  document.getElementById('h-plan').textContent = L('plan');
+  document.getElementById('h-rounds').textContent = L('rounds');
+  document.getElementById('h-events').textContent = L('events');
+  const ttl = document.getElementById('title');
+  if(ttl && (ttl.textContent==='Зареждане...' || ttl.textContent==='Loading...')) ttl.textContent = L('loading');
+}
+function toggleLang(){
+  LANG = LANG === 'bg' ? 'en' : 'bg';
+  localStorage.setItem('room_lang', LANG);
+  window._skey = ''; window._akey = ''; window._vkey = ''; _lastRaw = '';
+  applyLang(); tick();
+}
+applyLang();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function zoom(src){document.getElementById('mimg').src=src;document.getElementById('modal').classList.add('on');}
+function votePill(v){
+  const u=String(v||'').toUpperCase();
+  if(u==='LOCK'||u==='PASS'||u==='KEEP') return `<span class="pill lock">● ${esc(u)}</span>`;
+  if(u==='VETO'||u==='FAIL'||u==='REJECT') return `<span class="pill veto">● ${esc(u)}</span>`;
+  if(u==='THINKING'||u==='RUNNING') return `<span class="pill warn"><span class="dot pulse"></span> ${esc(u)}</span>`;
+  return `<span class="pill">${esc(v||'—')}</span>`;
+}
+function render(d){
+  document.title = `War Room · ${d.title || CARD_ID}`;
+  document.getElementById('title').textContent = d.title || CARD_ID;
+  document.getElementById('phase').textContent = d.phase || 'waiting';
+  document.getElementById('cardid').textContent = d.card_id || CARD_ID;
+  document.getElementById('updated').textContent = d.updated_at ? `${L('updated')}: ${d.updated_at}` : '';
+
+  const sc = d.summary_scores || {};
+  document.getElementById('scores').innerHTML = [
+    sc.script != null ? `<div class="scard"><div class="lbl">Script</div><div class="val" style="color:${sc.script>=7.5?'var(--good)':'var(--warn)'}">${sc.script}</div></div>` : '',
+    sc.visual != null ? `<div class="scard"><div class="lbl">Visual</div><div class="val" style="color:${sc.visual>=7.5?'var(--good)':'var(--warn)'}">${sc.visual}</div></div>` : '',
+    sc.duration ? `<div class="scard"><div class="lbl">Length</div><div class="val" style="color:var(--accent)">${esc(sc.duration)}</div></div>` : '',
+    sc.votes ? `<div class="scard"><div class="lbl">Votes</div><div class="val" style="font-size:16px">${esc(sc.votes)}</div></div>` : ''
+  ].join('');
+
+  // Video — only rebuild DOM when file/stamp actually changes (never interrupt playback!)
+  const vid = d.video;
+  const secV = document.getElementById('sec-video');
+  const vkey = (vid && vid.file) ? `${vid.file}|${vid.stamp||''}|${vid.sheet||''}|${vid.meta||''}|${vid.notes||''}` : '';
+  if(vkey !== window._vkey){
+    window._vkey = vkey;
+    if(vid && vid.file){
+      secV.style.display='';
+      const vurl = `/room-asset/${encodeURIComponent(CARD_ID)}/${encodeURIComponent(vid.file)}?v=${encodeURIComponent(vid.stamp||'')}`;
+      const surl = vid.sheet ? `/room-asset/${encodeURIComponent(CARD_ID)}/${encodeURIComponent(vid.sheet)}?v=${encodeURIComponent(vid.stamp||'')}` : '';
+      document.getElementById('videobox').innerHTML = `
+        <div><video controls playsinline preload="metadata" src="${vurl}"></video>
+          <div class="meta" style="margin-top:8px">${esc(vid.meta||'')}</div></div>
+        <div>${surl ? `<img class="sheet" src="${surl}" onclick="zoom('${surl}')" alt="Contact sheet">` : ''}
+          ${vid.notes ? `<div class="diff" style="margin-top:12px">${esc(vid.notes)}</div>` : ''}</div>`;
+    } else {
+      secV.style.display='none';
+      document.getElementById('videobox').innerHTML = '';
+    }
+  }
+
+  // Agents
+  const agents = d.agents || [];
+  document.getElementById('agents').innerHTML = agents.length ? agents.map(a => {
+    const cls = String(a.status||a.vote||'').toLowerCase();
+    return `<div class="agent ${cls==='lock'?'lock':cls==='veto'?'veto':cls==='thinking'?'thinking':''}">
+      <div class="ahead"><span class="aname">${esc(a.name)}</span>${votePill(a.vote || a.status)}</div>
+      <div class="ascores">${a.script_score!=null?`SCRIPT ${a.script_score}/10`:''}${a.visual_score!=null?` · VISUAL ${a.visual_score}/10`:''}</div>
+      <div class="atext">${esc(a.reason || a.comment || '')}</div>
+      ${a.fix ? `<div class="afix"><b>Fix:</b> ${esc(a.fix)}</div>` : ''}
+      ${a.gag ? `<div class="ascores" style="color:var(--purple)"><b>Gag:</b> ${esc(a.gag)}</div>` : ''}
+    </div>`;
+  }).join('') : `<div class="empty">${L('emptyAgents')}</div>`;
+
+  // Consolidated script — full view + direct operator edit & rerender (never clobbered while editing!)
+  const cs = d.consolidated_script;
+  if(cs && cs.lines && cs.lines.length){
+    window._scriptLines = cs.lines.slice();
+    const skey = JSON.stringify(cs);
+    if(!window._editingScript && skey !== window._skey){
+      window._skey = skey;
+      document.getElementById('scriptbox').innerHTML = `<div class="script-box">
+        <div class="meta" style="margin-bottom:10px;justify-content:space-between">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span class="pill phase">${esc(cs.version||'FINAL')}</span>
+            <span>${cs.word_count||'?'} ${L('words')}</span>
+            <span>${esc(cs.est_duration||'')}</span>
+            ${cs.thesis ? `<span>· ${L('thesis')}: <b>${esc(cs.thesis)}</b></span>` : ''}
+          </div>
+          <button class="btn sec" onclick="openEditor()">${L('edit')}</button>
+        </div>
+        ${cs.lines.map((l,i)=>`<div class="sline"><div class="snum">${String(i+1).padStart(2,'0')}</div><div>${esc(l)}</div></div>`).join('')}
+        ${cs.bonus_gag ? `<div class="gag"><b>BONUS GAG:</b> ${esc(cs.bonus_gag)}</div>` : ''}
+        ${cs.changes && cs.changes.length ? `<div class="diff"><b>${L('changes')}</b><br>${cs.changes.map(c=>'• '+esc(c)).join('<br>')}</div>` : ''}
+      </div>`;
+    }
+  }
+
+  // Assets — only rebuild when list changes
+  const assets = d.assets || [];
+  const akey = JSON.stringify(assets);
+  if(akey !== window._akey){
+    window._akey = akey;
+    document.getElementById('asset-count').textContent = assets.length;
+    document.getElementById('assets').innerHTML = assets.length ? assets.map(a => {
+      const ok = a.verdict === 'keep';
+      const src = `/room-asset/${encodeURIComponent(CARD_ID)}/${encodeURIComponent(a.file)}`;
+      return `<div class="acard ${ok?'keep':'reject'}">
+        <div class="athumb" onclick="zoom('${src}')"><img src="${src}" loading="lazy" alt="${esc(a.id)}"></div>
+        <div class="abody">
+          <div class="atitle"><span>${esc(a.id)} · ${esc(a.label)}</span>${votePill(ok?'KEEP':'REJECT')}</div>
+          <div style="color:var(--muted)">${esc(a.source||'')} ${a.size?`· ${esc(a.size)}`:''}</div>
+          <div>${esc(a.note||'')}</div>
+        </div>
+      </div>`;
+    }).join('') : `<div class="empty">${L('emptyAssets')}</div>`;
+  }
+
+  // Plan
+  const plan = d.plan || [];
+  document.getElementById('planbox').innerHTML = plan.length ? `<table>
+    <thead><tr><th>${L('thTime')}</th><th>${L('thLine')}</th><th>${L('thAsset')}</th><th>${L('thVis')}</th></tr></thead>
+    <tbody>${plan.map(p=>`<tr>
+      <td><span class="tag">${esc(p.time)}</span></td>
+      <td>${esc(p.line||'')}</td>
+      <td><span class="tag">${esc(p.asset||'')}</span></td>
+      <td>${esc(p.visual||'')}</td>
+    </tr>`).join('')}</tbody></table>` : `<div class="empty">${L('emptyPlan')}</div>`;
+
+  // Rounds
+  const rounds = d.rounds || [];
+  document.getElementById('rounds').innerHTML = rounds.length ? rounds.map((r,idx)=>`<details class="round" ${idx===rounds.length-1?'open':''}>
+    <summary><span>${esc(r.name)}</span><span class="pill">${esc(r.badge || (r.items||[]).length+' '+L('itemsUnit'))}</span></summary>
+    <div class="rbody">${(r.items||[]).map(it=>`<div class="ritem">
+      <b>${esc(it.agent)}</b> ${it.score?`<span class="pill">${esc(it.score)}</span>`:''} ${it.vote?votePill(it.vote):''}
+      <div style="margin-top:4px;white-space:pre-wrap">${esc(it.text)}</div>
+    </div>`).join('')}</div>
+  </details>`).join('') : `<div class="empty">${L('emptyRounds')}</div>`;
+
+  // Events
+  const evs = d.events || [];
+  const secE = document.getElementById('sec-events');
+  if(evs.length){
+    secE.style.display='';
+    document.getElementById('events').innerHTML = evs.slice().reverse().map(e=>`<div class="ev"><span>${esc(e.ts||'')}</span><b>${esc(e.who||'')}</b> ${esc(e.msg||'')}</div>`).join('');
+  } else secE.style.display='none';
+}
+
+function openEditor(){
+  window._editingScript = true;
+  const lines = window._scriptLines || [];
+  document.getElementById('scriptbox').innerHTML = `<div class="script-box">
+    <div class="meta" style="margin-bottom:8px"><span class="pill warn">${L('editHint')}</span></div>
+    <textarea id="edit-lines">${esc(lines.join('\n'))}</textarea>
+    <div class="edit-bar">
+      <input id="edit-note" placeholder="${esc(L('notePh'))}">
+      <button class="btn" id="btn-rr" onclick="submitRerender()">Save &amp; Rerender ↻</button>
+      <button class="btn sec" onclick="cancelEditor()">${L('cancel')}</button>
+    </div>
+    <div class="meta" id="edit-msg" style="margin-top:8px"></div>
+  </div>`;
+  document.getElementById('edit-lines').focus();
+}
+function cancelEditor(){
+  window._editingScript = false;
+  window._skey = '';
+  _lastRaw = '';
+  tick();
+}
+async function submitRerender(){
+  const btn = document.getElementById('btn-rr');
+  const msg = document.getElementById('edit-msg');
+  const lines = document.getElementById('edit-lines').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const note = document.getElementById('edit-note').value.trim();
+  if(!lines.length){msg.textContent=L('errEmpty');return;}
+  btn.disabled = true;
+  msg.textContent = L('saving');
+  try{
+    const r = await fetch(`/api/room/${encodeURIComponent(CARD_ID)}/rerender`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Board-Token':window.__BOARD_TOKEN__||''},
+      body:JSON.stringify({lines,note})
+    });
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok){msg.textContent=L('errPrefix')+(j.error||r.status);btn.disabled=false;return;}
+    window._editingScript = false;
+    window._skey = '';
+    _lastRaw = '';
+    tick();
+  }catch(e){msg.textContent=L('errNet')+e;btn.disabled=false;}
+}
+
+let _lastRaw = '';
+let _pollMs = 2000;
+async function tick(){
+  if(document.hidden) return;
+  try{
+    const r = await fetch(`/api/room/${encodeURIComponent(CARD_ID)}`, {cache:'no-store'});
+    if(!r.ok) return;
+    const raw = await r.text();
+    if(raw === _lastRaw) return;
+    _lastRaw = raw;
+    render(JSON.parse(raw));
+  }catch(e){}
+}
+tick();
+setInterval(tick, _pollMs);
+</script>
+</body>
+</html>

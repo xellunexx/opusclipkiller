@@ -17,8 +17,9 @@ LEAVE_S = 0.35  # and hands over to the next over this long
 class Frame:
     """Where an item is drawn on this frame: its scene's layer, its own enter animation and motion applied."""
 
-    def __init__(self, c, W, H, t):
+    def __init__(self, c, W, H, t, ask_on=0.0):
         self.c, self.W, self.H, self.t = c, W, H, t
+        self.ask_on = ask_on  # 0..1: how far the closing question has taken the title band
 
 
 def scene_alpha(sh: Shot, t: float) -> tuple[float, float]:
@@ -174,7 +175,8 @@ def k_card(f, cue, x, y, s, rot, a):
     text(c, it.title, 0, -h / 2 + 80, fit(it.title, 58, 900, w - 60), 900, col=ink, a=a)
     for j, (ln, lt) in enumerate(zip(it.lines, cue.line_times)):
         yy = -h / 2 + 170 + j * 82
-        text(c, ln.text, -w / 2 + 60, yy, 46, 700, col=ink, a=a, align="left")
+        # the line's room ends where its tick begins
+        text(c, ln.text, -w / 2 + 60, yy, fit(ln.text, 46, 700, w - 60 - 120, 24), 700, col=ink, a=a, align="left")
         if f.t > lt:
             emoji(c, ln.mark, w / 2 - 70, yy - 16, 54, a=a, scale=pop(f.t, lt))
     c.restore()
@@ -197,7 +199,7 @@ def k_row(f, cue, x, y, s, rot, a):
         elif cell.ch:
             emoji(f.c, cell.ch, xx, y, size, a=a, scale=k)
         if cell.label:
-            text(f.c, cell.label, xx, y + size * 0.82, 34, 700, a=a)
+            text(f.c, cell.label, xx, y + size * 0.82, fit(cell.label, 34, 700, gap * 0.94, 18), 700, a=a)
 
 
 def k_grid(f, cue, x, y, s, rot, a):
@@ -219,7 +221,7 @@ def k_grid(f, cue, x, y, s, rot, a):
         elif cell.ch:
             emoji(f.c, cell.ch, gx, gy - 20, size * 0.8, a=a, scale=k)
         if cell.label:
-            text(f.c, cell.label, gx, gy + size * 0.6, 36, 800, a=a)
+            text(f.c, cell.label, gx, gy + size * 0.6, fit(cell.label, 36, 800, cw * 0.94, 18), 800, a=a)
 
 
 def k_swarm(f, cue, x, y, s, rot, a):
@@ -371,7 +373,7 @@ def title(f: Frame, sh: Shot, k: float, gone: float):
     ti = sh.scene.title
     if not ti:
         return
-    a = k * (1 - gone)
+    a = k * (1 - gone) * (1 - f.ask_on)  # the closing question is drawn in the same top band
     if sh.title_until is not None:
         a *= 1 - smooth(ramp(f.t, sh.title_until - 0.35, 0.3))
     y = f.H * 0.13 - 40 * (1 - k)
@@ -454,7 +456,8 @@ def render_frame(comp: Compiled, t: float) -> np.ndarray:
     W, H = comp.film.size
     surf = skia.Surface.MakeRaster(skia.ImageInfo.Make(W, H, skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType))
     c = surf.getCanvas()
-    f = Frame(c, W, H, t)
+    ask = comp.film.ask
+    f = Frame(c, W, H, t, ask_on=smooth(ramp(t, comp.clock.end - ask.sec - 0.3, 0.3)) if ask else 0.0)
     i = max([n for n, sh in enumerate(comp.shots) if t >= sh.start] or [0])
     background(c, t, tint_at(comp, t), W, H, stars=comp.shots[i].scene.stars)
     for j, sh in enumerate(comp.shots):  # earlier shots first: the outgoing scene exits under the incoming one
@@ -462,7 +465,6 @@ def render_frame(comp: Compiled, t: float) -> np.ndarray:
             draw_shot(f, sh)
     vignette(c, W, H)
     captions(f, comp)
-    ask = comp.film.ask
     if ask:
         a0 = comp.clock.end - ask.sec
         if t > a0:

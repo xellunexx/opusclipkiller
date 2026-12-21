@@ -140,7 +140,7 @@ a{color:var(--blue)}
 <div id="asklist"></div></section>
 </main>
 <script>
-const T=new URLSearchParams(location.search).get('t')||'';
+const T=new URLSearchParams(location.search).get('t')||window.__BOARD_TOKEN__||'';
 function tokenWarn(){document.getElementById('tokenwarn').style.display='block'}
 if(!T)addEventListener('DOMContentLoaded',tokenWarn);
 // the work in its order; each step says what you do there (operator, 2026-12-18: order and flow of operations)
@@ -171,7 +171,8 @@ document.getElementById('rsub').onclick=e=>{if(e.target.dataset.s)subShow(e.targ
 async function act(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify(body)});
  const j=await r.json().catch(()=>({}));if(r.status===403){tokenWarn();scrollTo(0,0);return j}if(!r.ok||j.started===false)alert(j.error||('заето: '+(j.busy||'')));await poll();if(R)await loadRender(sel,true);return j}
 function cardAct(id,action){let note='';if(action==='note'||action==='reject'){note=prompt(action==='note'?'Бележка към картата':'Защо я отхвърляш? (по желание)')??'';if(action==='note'&&!note)return}return act('/api/card/'+id,{action,note})}
-async function toRoom(id){const c=allCards().find(x=>x.card_id===id);if(c&&c.status!=='chosen')await cardAct(id,'choose');drawContestList();document.getElementById('ccard').value=id;show('room');document.getElementById('cidea').focus()}
+function chooseSilent(id){const c=allCards().find(x=>x.card_id===id);if(c&&c.status!=='chosen')fetch('/api/card/'+id,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Token':T},body:JSON.stringify({action:'choose',note:''})}).catch(()=>{});}
+async function toRoom(id){chooseSilent(id);window.open('/room/'+encodeURIComponent(id),'_blank','noopener');}
 function sendDrawn(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/drawn',{text:t})}
 function sendIdea(){const t=document.getElementById('idea').value.trim();if(!t)return;document.getElementById('idea').value='';act('/api/idea',{text:t})}
 function renderAct(id,action){const note=prompt(action==='reject'?'Защо го отхвърляш?':'Бележка')??'';act('/api/render/'+id,{action,note})}
@@ -255,7 +256,7 @@ function journeyHTML(c){const j=c.journey||{},k=j.contest;const parts=[`<span cl
 function cardHTML(c){const kind=c.kind||'hound';
  const act1=c.status==='rejected'?`<button class="btn" title="Връща отхвърлената карта в резерва." onclick="cardAct('${c.card_id}','restore')">Върни</button>`:c.status==='used'?'':
   `${c.status!=='chosen'?`<button class="btn go" title="Слага картата в избраните (★). Бордът я копае за още проверени факти." onclick="cardAct('${c.card_id}','choose')">Избирам</button>`:''}
-  <button class="btn go" title="Отваря стъпка 2 (Стая) с тази тема избрана. Конкурсът тръгва чак когато натиснеш „Пусни конкурс“." onclick="toRoom('${c.card_id}')">Към стаята →</button>
+  <a class="btn go" style="text-decoration:none;display:inline-flex;align-items:center" href="/room/${esc(c.card_id)}" target="_blank" rel="noopener" title="Отваря живата стая (War Room) в нов таб." onclick="chooseSilent('${c.card_id}')">Към стаята →</a>
   <button class="btn" title="Хрътката чете източника пак и търси още ъгли с проверен факт. Нужно, ако картата няма проверен факт: без него конкурс не тръгва. Ползва езиков модел." onclick="cardAct('${c.card_id}','dig')">Копай още</button>
   <button class="btn no" title="Мести картата в Отхвърлени. Може да я върнеш оттам." onclick="cardAct('${c.card_id}','reject')">Отхвърлям</button>`;
  const facts=(c.facts||[c.fact]).filter(x=>x&&x.quote);

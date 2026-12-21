@@ -40,7 +40,7 @@ def check(doc: dict, fetch: Callable[[str], object] | None, *, require_rewards: 
     """Everything that can be known before the voice is made: the film parses, every cue is a phrase of the
     narration, the surfaces are there, the reward map closes every gap it opens, and (with `fetch`) every number
     spoken or drawn is proven by a quote. The writer's documents must carry a reward map; older ones may not."""
-    from . import rewards
+    from . import director, rewards
     problems: list[str] = []
     narration = doc.get("narration") or []
     if not narration or not all(isinstance(b, str) and b.strip() for b in narration):
@@ -49,6 +49,7 @@ def check(doc: dict, fetch: Callable[[str], object] | None, *, require_rewards: 
         problems += rewards.check(doc["rewards"], [b for b in narration if isinstance(b, str)])
     elif require_rewards:
         problems.append("REWARDS_MISSING: the film's reward map (`rewards`) is required")
+    problems += director.check(doc, [b for b in narration if isinstance(b, str)], said_fn=_said)
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,80}", str(doc.get("topic_key") or "")):
         problems.append("TOPIC_KEY: lowercase letters, digits and dashes, 3-81 characters")
     surf = doc.get("surfaces") or {}

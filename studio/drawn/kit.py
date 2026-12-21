@@ -94,7 +94,7 @@ def runs(s):
     """Split a line into (text, family) runs, each in a font that has its characters."""
     out, cur, fam = [], "", None
     for ch in s.replace("️", ""):
-        f = family_of(ch)
+        f = fam if ch == ZWJ and fam == EMOJI_FONT else family_of(ch)
         if fam is not None and f != fam:
             out.append((cur, fam))
             cur = ""
@@ -109,8 +109,47 @@ def run_font(size, weight, family):
     return font(size, 400, family) if family == EMOJI_FONT else font(size, weight, family)
 
 
+ZWJ = chr(0x200D)
+JOINED_RE = re.compile(f"[{ZWJ}{chr(0x1F3FB)}-{chr(0x1F3FF)}]")  # a joiner or a skin tone: several characters, one picture
+
+
+@lru_cache(256)
+def shaped(s, size):
+    """Skia draws one glyph per character, so an astronaut came out as a man, a joiner mark and a rocket. Its text
+    layout joins them."""
+    tl = skia.textlayout
+    fonts = tl.FontCollection()
+    fonts.setDefaultFontManager(skia.FontMgr())
+    st = tl.TextStyle()
+    st.setFontSize(size)
+    st.setFontFamilies([EMOJI_FONT])
+    ps = tl.ParagraphStyle()
+    ps.setTextStyle(st)
+    b = tl.ParagraphBuilder.make(ps, fonts, skia.Unicodes.ICU.Make())
+    b.pushStyle(st)
+    b.addText(s)
+    para = b.Build()
+    para.layout(1e5)
+    return para
+
+
+def advance(r, f, fam):
+    return shaped(r, f.getSize()).MaxIntrinsicWidth if fam == EMOJI_FONT and JOINED_RE.search(r) else f.measureText(r)
+
+
+def draw_emoji(c, r, x, y, f, fam, paint):
+    """A run at its baseline, like drawString, with joined emoji drawn whole."""
+    if not (fam == EMOJI_FONT and JOINED_RE.search(r)):
+        c.drawString(r, x, y, f, paint)
+        return
+    para, size = shaped(r, f.getSize()), f.getSize()
+    c.saveLayer(skia.Rect.MakeXYWH(x - size, y - 2 * size, para.MaxIntrinsicWidth + 2 * size, 3 * size), paint)
+    para.paint(c, x, y - para.AlphabeticBaseline)
+    c.restore()
+
+
 def measure(s, size, weight=700):
-    return sum(run_font(size, weight, fam).measureText(r) for r, fam in runs(s))
+    return sum(advance(r, run_font(size, weight, fam), fam) for r, fam in runs(s))
 
 
 def fit(s, size, weight, max_w, min_size=40):
@@ -136,8 +175,8 @@ def text(c, s, x, y, size, weight=700, col=(1, 1, 1), a=1.0, align="center", str
         else:
             p = skia.Paint(AntiAlias=True)
             p.setAlphaf(clamp(a))
-            c.drawString(r, x, y, f, p)
-        x += f.measureText(r)
+            draw_emoji(c, r, x, y, f, fam, p)
+        x += advance(r, f, fam)
     return w
 
 
@@ -148,7 +187,7 @@ def emoji(c, ch, x, y, size, a=1.0, rot=0.0, scale=1.0, flip=False, color=None):
     ch = ch.replace("️", "")
     fam = family_of(ch[0]) if ch else EMOJI_FONT
     f = font(size, 400, fam)
-    w = f.measureText(ch)
+    w = advance(ch, f, fam)
     c.save()
     c.translate(x, y)
     c.rotate(rot)
@@ -160,7 +199,7 @@ def emoji(c, ch, x, y, size, a=1.0, rot=0.0, scale=1.0, flip=False, color=None):
         r, g, b = (min(1.0, 1.6 * v) for v in color)  # lift: a mid-grey pixel shows the colour itself
         p.setColorFilter(skia.ColorFilters.Matrix([*(v * r for v in lum), 0, 0, *(v * g for v in lum), 0, 0,
                                                    *(v * b for v in lum), 0, 0, 0, 0, 0, 1, 0]))
-    c.drawString(ch, -w / 2, size * 0.36, f, p)
+    draw_emoji(c, ch, -w / 2, size * 0.36, f, fam, p)
     c.restore()
 
 

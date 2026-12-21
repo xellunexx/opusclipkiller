@@ -1,105 +1,61 @@
 # Channel brief: original (OLD channel), "The Price Tag"
 
-Source of the theme: theme research of 2026-12-03 (two judges; see creator-tools CHANGELOG).
-**Read `studio/themes/rules_v3.md` first: it says how every number, date and source is written (evidence gate v3,
-2026-12-04). This brief only adds what is special to this channel.**
+Full overhaul on 2026-12-20 (operator approved): **no more dry spreadsheet-channel vibe, no more worshipping a government agency on camera.** Primary sources and verbatim quotes stay strict *behind the scenes* so every number we say is true. On screen, the channel is sharp, funny, fast-paced everyday price comedy with drawn people and code-drawn visual gags (`studio.drawn`).
 
 ## The promise
-Each Short takes one everyday price (eggs, coffee, gas, groceries, rent) and explains the real mechanism behind it,
-with charts drawn by code from U.S. Bureau of Labor Statistics data. Everyday adults, mostly US. It explains; it
-never advises.
+Each Short takes one everyday rip-off, pricing trick, absurd receipt, or money habit we all complain about, puts it on trial with drawn characters and deadpan comedy, and shows who actually walked away with your cash. Adults who hate feeling quietly overcharged; plain English, zero lectures, zero financial advice.
 
-## Format (35-55 s narration, 5-8 beats)
-1. Hook (first beat): a `counter` jumps to the surprising price and the voice says it.
-   `hook_text` = that jump or the question, at most 40 characters after expansion, and it must be paid off.
-2. The obvious explanation, then "but".
-3. The mechanism in 2-4 beats: a `line` chart with dated marks, then one other visual (`compare`, `card`).
-4. The twist: who actually keeps the money, or why the price moved the way it did.
-5. Payoff: answer the hook plainly. Then the one loop line (see Retention rules) and stop. No outro, no
-   "subscribe", no thanks.
-Rotate story types between videos: myth-bust, follow-the-dollar, then-vs-now, two places compared, one-number reveal.
-Never a monthly "this month's CPI" read-out (templated content).
+## Voice & tone
+- **Dry, funny, deadpan** (`am_michael` @ `1.1`). The narrator sounds like a calm detective or courtroom announcer reading out something completely ridiculous.
+- **Facts are the punchline, never the brand.** Never write an episode about "this month's CPI" or praise an agency. Use official data invisibly as evidence inside a joke, courtroom exhibit, or honest translation.
+- **No advice, no politics.** No "you should buy/sell/invest", no partisan blame. Target pricing tricks, middlemen, fine print, and human habits.
+- **Zero links in Short descriptions.** Name sources in plain words (`Sources: USDA Economic Research Service`). URLs stay in the receipt only.
 
-## Retention rules (2026-12-04; source: Jarvis retention playbook, see creator-tools CHANGELOG)
-- The first words carry the shock. Open beat 1 on the product and its data phrase: `Eggs {d:jump.move}.` Never open
-  on a place or background. Background goes in beat 2.
-- `beats[0]` is a `counter` whose `to_date` is the surprising price.
-- Beat 1 ends with one foreshadow line that promises the answer ("The real reason starts on the farm."). The video
-  must pay it off.
-- One turn line at 40-60% of the narration ("Then the twist.").
-- At most 15 of your own words per sentence; at most two placeholders per sentence; at most 5 values in the Short.
-- End = payoff, then ONE loop line of 8 words or fewer, with no number, that leads straight back into beat 1's first
-  words (example: "...and that is how" -> "Eggs rose from ..."). No sign-off.
-- Length arms: alternate uploads between SHORT (narration_seconds_estimate 30-40 s) and STANDARD (43-50 s), as
-  `studio check` prints it (data phrases are long; count seconds, not words). Record the arm in the experiment log
-  only (no new script.json fields).
-- `title`: the first 3 words name the subject and the surprise, with the same promise as `hook_text`.
+## The 5 approved content pillars (rotate between videos)
+1. **Legal everyday scams** — airport water, movie popcorn, hotel "resort fees" with no resort, convenience fees on a ticket you downloaded yourself.
+2. **Honest price translations** — fine print translated into human speech, "free shipping" baked into the item price, drip pricing (the smiling price vs. checkout price), surprise checkout screens.
+3. **Supermarket magic tricks** — why milk lives in the back, eye-level pricing, `$9.99` psychology, shrinkflation (same box, quieter diet).
+4. **Absurd taxes & comparisons** — "wedding tax" (same cake, new word, bigger bill), "pink tax", weird price gaps that expose how labels move prices.
+5. **Comedy formats for money** — Court Trial of a Receipt / Forgotten Subscription, Dating Profile of a Credit Card, TripAdvisor Review of Your Friday Night Budget, Horror Trailer for Grocery Shopping.
 
-## Hard rules (the CLI refuses violations, but write it right the first time)
-- Numbers: only through `{d:...}` and `{q:...}` (rules_v3.md). BLS values are never facts: a fact URL on
-  data.bls.gov or naming a series id is refused (FACT_IS_BLS_SERIES); the CLI adds every drawn series, with its
-  values and URL, to the description itself.
-- Fact pages: `source_domains` in `studio/channels.yaml` (today bls.gov, ers.usda.gov, ams.usda.gov, census.gov,
-  federalreserve.gov, and their subdomains). Not news sites, not blogs, not Wikipedia. Copy quotes from
-  `studio source --channel original --url <url> --grep <word>`.
-- No advice of any kind (no "you should buy/sell/invest", no "stock tip"). No politics: no parties, politicians,
-  elections, tariffs as blame, "left/right". If the honest explanation of a price is political, pick another price.
-- Not made for kids. English only. Plain words.
-- One topic once per channel: check `studio topics --channel original` first and pick something new.
+## Visual style: drawn films with people (`studio.drawn`)
+- Prefer **drawn films** (`studio drawn --channel original --doc <film.json>`) over plain chart slideshows.
+- Use `stars: false` and distinct scene background tints (courtroom navy, receipt slate, grocery teal, warm farm amber, fiery restaurant crimson, verdict emerald) so the channel looks unmistakably like **The Price Tag**, not outer space.
+- **People are allowed and encouraged** as drawn/emoji characters (`🧑‍⚖️`, `👨‍🌾`, `🧑‍🍳`, `🧑‍💼`, `🧍`, `🤷`, `🕵️`, `😡`, `🤑`, `😭`, `🚔`), layered with props, `flip`, `color`, `card` receipts, `counter` ticks, `meter` bars, `row` lineups, `grid` choices, `swarm` coins/bills, `shock` rings, and bold `stamp` verdicts (`NOT GUILTY`, `GUILTY!`, `CAUGHT`).
+- Full schema and drawing vocabulary: `docs/drawn-films.md`.
+- Music bed: `"focus"` (`economic_pulse_bed`, CC0) unless a specific comedy beat calls for another allowlisted track in `studio/music_library.yaml`.
 
-## Series: only the table in channels.yaml
-`series` must be a row of the `series:` table under `original` in `studio/channels.yaml`. Each sentence with a
-`{d:...}` must contain one of that row's nouns.
+## Retention & story craft
+- **0–3 s hook:** Drop straight into the absurdity with a concrete visual gag and the core question (e.g., "You hand over a dollar for food. The guy who grew it gets six point eight cents. Who stole the rest?"). No greetings, no background preamble.
+- **Strong joke by ~5 s:** Never burn seconds 5–9 on setup. Land a laugh, visual gag, or absurd contrast immediately.
+- **Escalate with characters & numbers:** Bring suspects/tricks out one by one (`BUT` / `THEREFORE` progression, never a flat list). Pair every key figure with a drawn prop (`counter`, `meter`, `card` line, `stamp`).
+- **Reward map (`rewards`):** Every drawn film includes a `rewards` map with exactly one `open` question in the first 4 s, closed by a `pay` near the end, plus `quick` gags and a `twist`. Zero "part 2" cliffhangers.
+- **Ending:** Deliver the twist and payoff first, then one crisp, short viewer prompt (`ask`) or clean comedic button—never a long ramble or "subscribe".
+- **Pacing:** Write for the ear (short, punchy sentences, one joke or idea per line). Length is whatever the comedy earns; keep Shorts tight and fast (roughly 35–60 s).
 
-| series | product | nouns | the phrase says |
-|---|---|---|---|
-| APU0000708111 | eggs, grade A large | egg, eggs | a dozen |
-| APU0000709112 | milk, whole | milk | a gallon |
-| APU0000702111 | bread, white | bread | a pound |
-| APU0000703112 | ground beef | beef | a pound |
-| APU0000706111 | chicken, whole | chicken, chickens | a pound |
-| APU0000711211 | bananas | banana, bananas | a pound |
-| APU0000717311 | coffee, ground | coffee | a pound |
-| APU000074714 | gasoline, unleaded regular | gas, gasoline | a gallon |
-| APU0000712311 | tomatoes | tomato, tomatoes | a pound |
-| APU0000710212 | cheddar cheese | cheese, cheddar | a pound |
-| APU0000704111 | bacon, sliced | bacon | a pound |
-| APU0000711311 | oranges, navel | orange, oranges | a pound |
-| APU0000715211 | sugar, white | sugar | a pound |
-| CUUR0000SA0 | CPI, all items (index) | cpi | no unit (a change says "points") |
-| CUUR0000SAF11 | food at home (index) | grocery, groceries | no unit (a change says "points") |
-| CUUR0000SEFV | food away from home (index) | restaurant, restaurants | no unit (a change says "points") |
-| CUUR0000SEHA | rent of primary residence (index) | rent, rents | no unit (a change says "points") |
+## Evidence & hard rules (invisible plumbing, still mandatory)
+Every number, date, percentage, or measured claim—spoken OR shown on screen—must pass `studio check` / `make.check`:
+- Copy quotes verbatim using `studio source --channel original --url <url> --grep <word>` from domains in `studio/channels.yaml` (`bls.gov`, `ers.usda.gov`, `ams.usda.gov`, `census.gov`, `federalreserve.gov`).
+  - Note: some `bls.gov` article pages block automated HTTP fetches (`403`); prefer reachable `ers.usda.gov`, `ams.usda.gov`, `census.gov`, and `federalreserve.gov` pages when pulling verbatim `{q}` / `facts` quotes.
+- In `studio.drawn` documents, every digit or number word in narration or visuals needs an entry in `claims` pointing to a `fact` whose verbatim `quote` contains that number, **or** an explicit `exempt` reason for non-factual on-screen counts/labels (e.g., `#1`, joke coin prop). Every exemption is logged in the render's receipt.
+- A joke or personification (e.g., "putting a receipt on trial") is fine when plainly comedic. Never invent fake prices, percentages, or statistics to land a joke.
+- **Zero links in Short descriptions:** no URL, no `www.`, no domain name. Name the source in plain words.
+- **Always upload private first:** `studio publish --channel original --render <id> --hold`.
+- One topic once per channel: check `studio topics --channel original` before writing.
+- Not made for kids. English only.
 
-- `studio series --id <series id> --since YYYY-MM` prints the row and every monthly value exactly as the render will
-  say and draw it. `from_date`/`to_date` must be months the series has.
-- `counter` and `compare` show the series value at from_date and to_date. `line` draws every month between them (at
-  least 3 points) with no y-axis numbers; `marks` (max 3) label dated events, at most 24 characters, no numbers.
-- `card` shows 1-8 words in big type: free words and `{q:...}`/short `{d:...}` fields. Marks are drawn only on a
-  `line`, and only inside from_date..to_date.
+## Running a drawn Short
+1. Check `studio topics --channel original`.
+2. Pull verbatim quotes via `studio source --channel original --url <url> --grep <word>`.
+3. Author a `film.json` following `docs/drawn-films.md` (with `stars: false`, `"music": "focus"`, `rewards`, `facts`, `claims`, and zero links in `surfaces`).
+4. Build & QC:
+   ```powershell
+   .venv\Scripts\python.exe -m studio drawn --channel original --doc path\to\film.json
+   ```
+5. Hold upload (only when operator approves):
+   ```powershell
+   .venv\Scripts\python.exe -m studio publish --channel original --render <render_id> --hold
+   ```
 
-## script.json (schema studio.script.v2)
-```json
-{
-  "schema_version": "studio.script.v2",
-  "channel": "original",
-  "topic_key": "kebab-case-unique-key",
-  "title": "Why Did Eggs Hit {d:jump.to_value}? And Why the Price Stuck",
-  "hook_text": "Eggs {d:jump.range}. Why?",
-  "beats": [
-    {"text": "Eggs {d:jump.move}. That looked like simple greed.",
-     "visual": {"type": "counter", "id": "jump", "series": "APU0000708111", "label": "Eggs, US average", "from_date": "2019-06", "to_date": "2025-03"}},
-    {"text": "Fewer eggs, higher prices. Eggs hit a record {d:climb.to}.",
-     "visual": {"type": "line", "id": "climb", "series": "APU0000708111", "label": "Eggs, price per dozen", "from_date": "2023-01", "to_date": "2025-03", "marks": [{"date": "2025-03", "text": "Record"}]}},
-    {"text": "Then the twist. {q:ers_apr|By April}, {q:ers_apr|the monthly average wholesale price had fallen to $3.74 per dozen, down from $8.20 in February}.",
-     "visual": {"type": "card", "text": "Wholesale {q:ers_apr|$8.20 in February}, then {q:ers_apr|$3.74 per dozen}"}},
-    {"text": "The egg shelf price {d:month.move}.",
-     "visual": {"type": "compare", "id": "month", "series": "APU0000708111", "label": "Egg shelf price, month after", "from_date": "2025-03", "to_date": "2025-04"}}
-  ],
-  "facts": [{"id": "ers_apr", "quote": "By April, as seasonal egg demand declined and despite low inventories, the monthly average wholesale price had fallen to $3.74 per dozen, down from $8.20 in February.", "source_url": "https://www.ers.usda.gov/data-products/charts-of-note/112677"}],
-  "description": "Egg prices {d:jump.move}, then fell. Here is what actually drove the spike.",
-  "tags": ["eggs", "prices", "grocery"]
-}
-```
-The full golden script is `studio_data/test_scripts/v2/eggs-price.json`. Ids (visual `id`s and fact `id`s) are
-lower-case, start with a letter, at most 24 characters, unique in the script.
+## Legacy mode (optional)
+The older BLS chart-only format (`studio.script.v2`, `studio/themes/rules_v3.md`, `series:` table in `studio/channels.yaml`) still works if you ever want a pure chart Short, e.g. `studio series --id APU0000708111 --since 2023-01`. It is no longer the channel's default identity.

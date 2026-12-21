@@ -85,7 +85,7 @@ channels:
     kind: original
     label: "OLD channel (former factory channel); original content"
     vault_dir: "%LOCALAPPDATA%\\clippipe\\auth"
-    theme: "The Price Tag: everyday prices explained with BLS charts, no advice (studio/themes/original.md)"
+    theme: "The Price Tag: everyday rip-offs and price comedy with drawn characters, no advice (studio/themes/original.md)"
     voice: am_michael
     speed: 1.1
     daily_cap: 1

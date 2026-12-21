@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Short Stage</title>
+<style>
+  @font-face { font-family: "Disp"; src: url("assets/fonts/display.ttf") format("truetype"); font-weight: 900; }
+  @font-face { font-family: "Bold"; src: url("assets/fonts/bold.ttf") format("truetype"); font-weight: 700; }
+  @font-face { font-family: "Body"; src: url("assets/fonts/body.ttf") format("truetype"); font-weight: 400; }
+  html, body { margin: 0; padding: 0; background: #05070e; overflow: hidden; }
+  #root {
+    position: relative;
+    width: __WIDTH__px;
+    height: __HEIGHT__px;
+    overflow: hidden;
+    background: #05070e;
+    font-family: "Bold", sans-serif;
+  }
+  canvas { position: absolute; left: 0; top: 0; width: __WIDTH__px; height: __HEIGHT__px; }
+  #blackout { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  #flash {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, rgba(255,248,225,0.95) 0%, rgba(255,190,110,0.45) 45%, rgba(0,0,0,0) 80%);
+  }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="root" data-start="0" data-duration="__DURATION__" data-width="__WIDTH__" data-height="__HEIGHT__">
+  <canvas id="bg" width="__WIDTH__" height="__HEIGHT__"></canvas>
+  <canvas id="stage" width="__WIDTH__" height="__HEIGHT__"></canvas>
+  <canvas id="hud" width="__WIDTH__" height="__HEIGHT__"></canvas>
+  <div id="flash"></div>
+  <div id="blackout"></div>
+</div>
+<script src="lib/gsap.min.js"></script>
+<script src="data.js"></script>
+<script src="short.js"></script>
+</body>
+</html>

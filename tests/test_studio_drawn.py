@@ -325,6 +325,57 @@ class Recipe(unittest.TestCase):
         self.assertIn("nih.gov", ch.source_domains)
 
 
+class JoinedEmoji(unittest.TestCase):
+    """The smell-of-space film (2026-12-20) drew an astronaut as a man, a joiner mark and a rocket side by side: an
+    emoji made of several characters was drawn one character at a time."""
+    JOINED = ("\U0001f468\u200d\U0001f680", "\U0001f9d1\u200d\U0001f3ed", "\U0001f937\u200d\u2642\ufe0f",
+              "\u2764\ufe0f\u200d\U0001f525", "\U0001f469\U0001f3fd\u200d\U0001f52c", "\U0001f44d\U0001f3fd")
+
+    def _pixels(self, draw, w=900, h=300):
+        import skia
+        surf = skia.Surface(w, h)
+        surf.getCanvas().clear(skia.ColorBLACK)
+        draw(surf.getCanvas())
+        return surf.makeImageSnapshot().toarray()[:, :, :3].max(axis=2)
+
+    def _span(self, draw):
+        import numpy as np
+        lit = np.where((self._pixels(draw) > 40).any(axis=0))[0]
+        return int(lit.min()), int(lit.max())
+
+    def test_a_joined_emoji_is_as_wide_as_one_emoji(self):
+        from studio.drawn import kit
+        one = kit.measure("\U0001f443", 100)
+        for s in self.JOINED:
+            self.assertAlmostEqual(kit.measure(s, 100), one, delta=one * 0.05, msg=ascii(s))
+            self.assertEqual(len(kit.runs("by " + s + " now")), 3, ascii(s))
+
+    def test_a_joined_emoji_is_drawn_as_one_picture_in_its_place(self):
+        from studio.drawn import kit
+        for s in self.JOINED:
+            for kw in ({}, {"flip": True}, {"color": (1, 0.2, 0.2)}):
+                left, right = self._span(lambda c: kit.emoji(c, s, 450, 150, 200, **kw))
+                self.assertLess(right - left, 280, (ascii(s), kw))
+                self.assertAlmostEqual((left + right) / 2, 450, delta=40, msg=(ascii(s), kw))
+            left, right = self._span(lambda c: kit.text(c, s, 450, 200, 150))
+            self.assertLess(right - left, 210, ascii(s))
+
+    def test_a_joined_emoji_sits_at_the_height_of_any_other(self):
+        import numpy as np
+        from studio.drawn import kit
+        def middle(s):
+            lit = np.where((self._pixels(lambda c: kit.emoji(c, s, 450, 150, 160)) > 40).any(axis=1))[0]
+            return (lit.min() + lit.max()) / 2
+        self.assertAlmostEqual(middle(self.JOINED[0]), middle("\U0001f468"), delta=12)
+
+    def test_a_joined_emoji_fades_like_any_other(self):
+        from studio.drawn import kit
+        def peak(a):
+            return int(self._pixels(lambda c: kit.emoji(c, self.JOINED[0], 450, 150, 200, a=a)).max())
+        self.assertGreater(peak(1.0), 200)
+        self.assertLess(peak(0.25), 90)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -403,3 +454,58 @@ class TextureCacheRace(unittest.TestCase):
         with mock.patch.object(bodies.np, "load", flaky), mock.patch.object(bodies.time, "sleep", lambda s: None):
             self.assertEqual(bodies._load(Path("x.npy")).shape, (2, 2, 3))
         self.assertEqual(len(calls), 3)
+
+
+class TextInItsBox(unittest.TestCase):
+    """The simulation Short (2026-12-19): a card line ran past the card's edge under its own tick, and the closing
+    question covered the last scene's title. Text is fitted to the room its box gives it, and the title gives way."""
+
+    def _ink(self, draw, *, bg=(255, 255, 255)):
+        import numpy as np
+        import skia
+        from studio.drawn.engine import Frame
+        surf = skia.Surface(1080, 1920)
+        c = surf.getCanvas()
+        c.clear(skia.Color(*bg))
+        draw(Frame(c, 1080, 1920, 0.0))
+        return surf.makeImageSnapshot().toarray()[:, :, :3].astype(int)
+
+    def test_a_long_card_line_stays_left_of_its_tick(self):
+        import numpy as np
+        from studio.drawn import engine
+        from studio.drawn.spec import Cue, Item
+        it = Item.model_validate({"kind": "card", "title": "Pick a future", "lines": [
+            {"text": "\u201calmost certainly living in a computer simulation\u201d", "mark": "\u2705"}]})
+        cue = Cue(it, 0.0, None, [5.0])  # the tick is not on yet: only the line's own ink is measured
+        a = self._ink(lambda f: engine.k_card(f, cue, 540, 960, 1.0, 0, 1.0))
+        dark = np.where((a.max(axis=2) < 120).any(axis=0))[0]
+        self.assertLess(dark.max(), 540 + 1080 * 0.76 / 2 - 100)
+
+    def test_a_long_row_label_stays_in_its_cell(self):
+        import numpy as np
+        from studio.drawn import engine
+        from studio.drawn.spec import Cue, Item
+        it = Item.model_validate({"kind": "row", "cells": [{"ch": "\U0001f9c0", "label": "Descendants don't bother"},
+                                                           {"ch": "\U0001f9c0"}, {"ch": "\U0001f9c0"}, {"ch": "\U0001f9c0"}]})
+        cue = Cue(it, -10.0, None, [])
+        a = self._ink(lambda f: engine.k_row(f, cue, 540, 960, 1.0, 0, 1.0), bg=(0, 0, 0))
+        band = a[960 + 70:960 + 130]  # the labels' line, under the emoji
+        lit = np.where((band.max(axis=2) > 128).any(axis=0))[0]
+        gap = min(320, 1080 * 0.86 / 4)
+        left_cell_right_edge = 540 - 1.5 * gap + gap / 2
+        self.assertLess(lit.max(), left_cell_right_edge)  # only the first cell has a label
+
+    def test_the_closing_question_takes_the_title_band(self):
+        from studio.drawn.engine import render_frame
+        film = copy.deepcopy(BENCH["film"])
+        film["scenes"][-1]["title"] = {"text": "YOUR MOVE", "sub": "A speck on a speck"}
+        comp = compile_film(load(film), Clock(spoken(BENCH["narration"])))
+        t = comp.end - 1.0
+        band = slice(int(1920 * 0.078) + 70, int(1920 * 0.13) + 45)  # the title's line, below the pill; the scene's own label sits lower
+        with_ask = render_frame(comp, t)[band, :, :3].astype(int)
+        comp.film.ask = None
+        without = render_frame(comp, t)[band, :, :3].astype(int)
+        lit_with = int((with_ask.max(axis=2) > 200).sum())
+        lit_without = int((without.max(axis=2) > 200).sum())
+        self.assertGreater(lit_without, 2000)  # the title is there without a closing question
+        self.assertLess(lit_with, lit_without * 0.15)
